@@ -58,3 +58,58 @@ await test('store: reading again is announced, and makes no needless copy', () =
   equal([seen, stock(store.state).length, [...storage.items.keys()]], [['reload'], 2, [KEY]]);
   equal([KEY, `${KEY}-synchro`, null].map(store.isSavedUnder), [true, false, false]);
 });
+await test('store: each cellar has its own bottles, and the choice is remembered', () => {
+  const storage = memory();
+  const store = createStore(storage);
+  store.change((state) => addBottles(state, wine, 2));
+  store.create('Chalet');
+  equal([stock(store.state).length, store.cellars().map((c) => c.name)], [0, [null, 'Chalet']]);
+  store.change((state) => addBottles(state, wine));
+  throws(() => store.create(' chalet '), 'cellarExists');
+  const chalet = store.current;
+  const reopened = createStore(storage);
+  equal([reopened.current, stock(reopened.state).length, stock(reopened.stateOf('main')).length], [chalet, 1, 2]);
+  reopened.select('main');
+  reopened.rename('Maison');
+  throws(() => reopened.rename('Chalet'), 'cellarExists');
+  equal(reopened.cellars().map((c) => c.name), ['Maison', 'Chalet']);
+});
+await test('store: an unshared cellar is erased, a shared one is only marked, the first one stays', () => {
+  const storage = memory();
+  const store = createStore(storage);
+  store.remove();
+  store.create('Chalet');
+  const chalet = store.current;
+  store.remove();
+  equal([store.current, store.ids(), storage.getItem(`${KEY}:${chalet}`)], ['main', ['main'], null]);
+  store.create('Grange');
+  const barn = store.current;
+  store.publish(barn, 'a/b', 'cave/grange');
+  store.remove();
+  equal([store.current, store.ids(), store.cellars().length, Boolean(store.stateOf(barn).cellar.deletedAt)], ['main', ['main', barn], 1, true]);
+  store.forget(barn);
+  equal([store.ids(), store.isIgnored('a/b', 'cave/grange'), storage.getItem(`${KEY}:${barn}`)], [['main'], true, null]);
+});
+await test('store: the screen is told about every change of cellar', () => {
+  const storage = memory();
+  const store = createStore(storage);
+  const origins = [];
+  store.subscribe((origin) => origins.push(origin));
+  store.create('Chalet');
+  const chalet = store.current;
+  store.select('main');
+  store.select('unknown');
+  store.replaceIn(chalet, store.stateOf(chalet), 'sync');
+  store.forget(chalet);
+  equal([origins, store.current], [['reload', 'user', 'reload', 'sync', 'sync'], 'main']);
+});
+await test('store: a cellar removed in another tab gives way to the first one', () => {
+  const storage = memory();
+  const [a, b] = [createStore(storage), createStore(storage)];
+  a.create('Chalet');
+  b.reload();
+  b.select(a.current);
+  a.remove();
+  b.reload();
+  equal([b.current, b.ids()], ['main', ['main']]);
+});

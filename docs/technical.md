@@ -43,7 +43,9 @@ Rules, checked by `tests/architecture.test.js`:
 
 | `localStorage` key | Content |
 |---|---|
-| `cave-a-vin` | The cellar |
+| `cave-a-vin` | The first cellar |
+| `cave-a-vin:<id>` | Another cellar |
+| `cave-a-vin-caves` | List of the other cellars, their branch, and the cellar displayed |
 | `cave-a-vin-synchro` | Repository and token, never exported |
 | `cave-a-vin-language` | Language chosen on this device |
 | `cave-a-vin-vN` | Copy of the data in format N, before migration |
@@ -76,6 +78,8 @@ The local copy, the exports and the shared `cave.json` file use the same format,
 - A drunk bottle has `consumedAt`, and optionally `rating` (1 to 5) and `comment`.
 - A deleted record is kept with `deletedAt`, so that another device cannot bring it back.
 - Dates are in UTC, in ISO 8601 format with milliseconds.
+- A named cellar also has `"cellar": { "id", "name", "updatedAt" }`, and `deletedAt` once deleted. The first cellar only
+  gets this section when it is renamed.
 
 `version` is the format number, not the app version. The rules for changing it are in
 [AGENTS.md](../AGENTS.md#changing-the-data-format).
@@ -102,9 +106,23 @@ for display only, so the language never affects the data.
 
 Each upload is a commit, so the repository keeps every previous state.
 
+### Several cellars
+
+The first cellar stays in `cave.json` on the default branch, so that older versions keep working. Each other cellar is a
+`cave.json` on a branch `cave/<name>`, derived from its name, with a history of its own.
+
+- A new branch starts from an empty history, never from another cellar. If the name is taken by another cellar, `-2`,
+  `-3`… are added.
+- Every synchronization handles all the cellars, then looks for new `cave/` branches.
+- Renaming changes the name in the file, not the branch.
+- Deleting only marks the cellar. The branch stays, with its history. To erase it for good, delete the branch on GitHub
+  once every device has synchronized.
+- A branch that disappeared is not created again: the device keeps its copy and reports the problem.
+
 ### Merge rules
 
 - Records are matched by `id`. The one with the latest `updatedAt` wins as a whole.
+- The name and the deletion of a cellar follow the same rule.
 - On equal dates, the choice is arbitrary but identical on every device.
 - A local change is always dated later than the version it replaces, even if the clock is behind.
 - Two bottles in the same slot: the most recently changed one keeps it, the other becomes unplaced.

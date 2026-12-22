@@ -21,7 +21,7 @@ const now = () => new Date().toISOString();
 // Always later than the previous change, even if a phone's clock is behind.
 /** @param {string} previous */
 const after = (previous) => new Date(Date.parse(previous) + 1).toISOString();
-/** @param {Shelf | Bottle} item */
+/** @param {Shelf | Bottle | CellarInfo} item */
 const stamp = (item) => {
   const next = item.updatedAt ? after(item.updatedAt) : '';
   item.updatedAt = now() > next ? now() : next;
@@ -258,6 +258,8 @@ export function canonical(value) {
  */
 export function merge(a, b) {
   const state = structuredClone({ ...a, ...b, version: Math.max(a.version, b.version), shelves: latest(a.shelves, b.shelves), bottles: latest(a.bottles, b.bottles) });
+  // The name of the cellar follows the same rule as records.
+  if (a.cellar && b.cellar) state.cellar = structuredClone(latest([a.cellar], [b.cellar])[0]);
   repair(state);
   state.shelves.sort((x, y) => x.name.localeCompare(y.name, 'fr') || compare(x.id, y.id));
   return state;
@@ -270,7 +272,7 @@ export function merge(a, b) {
 const compare = (x, y) => (x < y ? -1 : Number(x > y));
 
 /**
- * @template {Shelf | Bottle} T
+ * @template {Shelf | Bottle | CellarInfo} T
  * @param {T[]} a
  * @param {T[]} b
  */
@@ -317,6 +319,57 @@ function repair(state) {
   }
 }
 
+// Named cellars. The first cellar of a device needs no "cellar" section until it is renamed.
+/** @param {string} name */
+export function cellarName(name) {
+  const text = name.trim().replace(/\s+/g, ' ').slice(0, 40);
+  if (!text) throw new AppError('cellarName');
+  return text;
+}
+
+/**
+ * @param {string} name
+ * @returns {Cellar}
+ */
+export function createNamedCellar(name) {
+  return { ...createCellar(1, 8), cellar: { id: newId(), name: cellarName(name), updatedAt: now() } };
+}
+
+/**
+ * @param {Cellar} state
+ * @param {string} name
+ */
+export function renameCellar(state, name) {
+  const text = cellarName(name);
+  state.cellar ??= { id: 'main', name: text, updatedAt: '' };
+  state.cellar.name = text;
+  stamp(state.cellar);
+}
+
+// Marked, never erased, so that every device learns it.
+/** @param {Cellar} state */
+export function deleteCellar(state) {
+  if (!state.cellar) return;
+  state.cellar.deletedAt = now();
+  stamp(state.cellar);
+}
+
+// An imported backup brings its bottles, not the identity of the cellar it comes from.
+/**
+ * @param {Cellar} backup
+ * @param {Cellar} current
+ * @returns {Cellar}
+ */
+export function adopt(backup, current) {
+  const content = { ...backup };
+  delete content.cellar;
+  return current.cellar ? { ...content, cellar: current.cellar } : content;
+}
+
+// The name of a cellar as part of a branch name.
+/** @param {string} name */
+export const slug = (name) => fold(name).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'cave';
+
 // Validates an imported or received file before it is used.
 // An older format is migrated; a newer one is rejected with the "newerData" error.
 /**
@@ -335,6 +388,7 @@ export function parseBackup(text) {
   }
   data = migrate(data);
   if (!Array.isArray(data.shelves) || !Array.isArray(data.bottles)) fail();
+  const info = data.cellar;
   /** @param {unknown} v */
   const isId = (v) => typeof v === 'string' && v.length > 0;
   /** @param {unknown} v */
@@ -349,6 +403,7 @@ export function parseBackup(text) {
     if (p && !(isId(p.shelfId) && Number.isInteger(p.level) && Number.isInteger(p.slot))) fail();
     for (const key of NUMBER_FIELDS) if (b[key] != null && !Number.isFinite(b[key])) fail();
   }
+  if (info !== undefined && !(isId(info?.id) && isDate(info.updatedAt) && typeof info.name === 'string')) fail();
   return data;
 }
 

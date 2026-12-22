@@ -30,6 +30,7 @@ class FakeGitHub:
     def __init__(self):
         self.private, self.content, self.sha, self.uploads, self.tokens = True, None, 0, 0, set()
         self.port = 0
+        self.branches, self.trees, self.commits = {}, {}, {}  # other branches: name -> (content, sha)
         self.start()
 
     def start(self):
@@ -40,11 +41,11 @@ class FakeGitHub:
                 pass
 
             def reply(self, status, body=None):
-                data = json.dumps(body or {}).encode()
+                data = json.dumps({} if body is None else body).encode()
                 self.send_response(status)
                 self.send_header('Access-Control-Allow-Origin', '*')
                 self.send_header('Access-Control-Allow-Headers', 'authorization, content-type')
-                self.send_header('Access-Control-Allow-Methods', 'GET, PUT')
+                self.send_header('Access-Control-Allow-Methods', 'GET, PUT, POST')
                 self.send_header('Content-Length', str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
@@ -54,15 +55,53 @@ class FakeGitHub:
 
             def do_GET(self):
                 hub.tokens.add(self.headers['Authorization'])
-                if '/contents/' not in self.path:
+                path, _, ref = self.path.partition('?ref=')
+                if '/git/matching-refs/' in path:
+                    self.reply(200, [{'ref': f'refs/heads/{name}'} for name in hub.branches])
+                elif '/contents/' not in path:
                     self.reply(200, {'private': hub.private})
+                elif ref:
+                    if ref in hub.branches:
+                        content, sha = hub.branches[ref]
+                        self.reply(200, {'content': content, 'sha': str(sha)})
+                    else:
+                        self.reply(404)
                 elif hub.content:
                     self.reply(200, {'content': hub.content, 'sha': str(hub.sha)})
                 else:
                     self.reply(404)
 
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                if self.path.endswith('/git/trees'):
+                    sha = f't{len(hub.trees)}'
+                    hub.trees[sha] = base64.b64encode(body['tree'][0]['content'].encode()).decode()
+                elif self.path.endswith('/git/commits'):
+                    assert body['parents'] == []
+                    sha = f'c{len(hub.commits)}'
+                    hub.commits[sha] = body['tree']
+                else:
+                    name = body['ref'].removeprefix('refs/heads/')
+                    if name in hub.branches:
+                        self.reply(422)
+                        return
+                    hub.branches[name] = (hub.trees[hub.commits[body['sha']]], 1)
+                    hub.uploads += 1
+                    sha = body['sha']
+                self.reply(201, {'sha': sha})
+
             def do_PUT(self):
                 body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                if branch := body.get('branch'):
+                    if branch not in hub.branches:
+                        self.reply(404)
+                    elif body.get('sha') != str(hub.branches[branch][1]):
+                        self.reply(409)
+                    else:
+                        hub.branches[branch] = (body['content'], hub.branches[branch][1] + 1)
+                        hub.uploads += 1
+                        self.reply(200)
+                    return
                 if hub.content and body.get('sha') != str(hub.sha):
                     self.reply(409)
                     return
@@ -74,6 +113,9 @@ class FakeGitHub:
 
     def stop(self):
         self.server.close()
+
+    def branch(self, name):
+        return json.loads(base64.b64decode(self.branches[name][0]))
 
     @property
     def data(self):

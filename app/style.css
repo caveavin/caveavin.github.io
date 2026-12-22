@@ -46,6 +46,7 @@ fieldset label { display: inline-block; margin: 0 .75rem .5rem 0; }
 fieldset input { display: block; width: 5rem; }
 header { margin: .6rem 0; }
 header h1 { margin-block: 0; }
+#cellar { max-width: 100%; }
 @media (max-width: 40rem) { #sync { order: 1; flex: 1 0 100%; padding: .25rem; } }
 footer { margin-top: 1.5rem; text-align: center; font-size: .85rem; opacity: .7; }
 @media (max-width: 30rem) {
