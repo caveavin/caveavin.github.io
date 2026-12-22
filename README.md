@@ -40,7 +40,7 @@ private GitHub repository you choose. Clearing the browser's data erases the loc
 
 | Path | Content |
 |---|---|
-| `app/` | The app, deployed as is |
+| `app/` | The app, deployed with the files that `scripts/vendor.py` downloads |
 | `tests/` | Tests, and one sample file per data format |
 | `docs/` | Documentation |
 | `scripts/` | Version management, measurement of the tests |
