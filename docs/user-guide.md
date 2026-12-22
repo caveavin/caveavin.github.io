@@ -32,7 +32,7 @@ Five tabs, at the bottom of the screen on a phone and on the left on a computer:
 
 | Tab | Content |
 |---|---|
-| "Map" | The wine shelves, with the number of bottles and those to drink soon |
+| "Cellar" | The map of the wine shelves, with the number of bottles and those to drink soon |
 | "Bottles" | The wines, with their number of bottles in the cellar and consumed and their average rating, and the search |
 | "Wishes" | The wines you would like to buy |
 | "Consumed" | The bottles you drank, by month |
@@ -52,8 +52,8 @@ An address such as `A-2-05` means wine shelf A, row 2 from the top, slot 5.
 
 ## Several cellars
 
-Tap the name of the cellar, above the map, to see all your cellars and switch between them. "New cellar" creates an empty
-one with a name of your choice, such as "Country house".
+Tap the name of the cellar, at the top of the "Cellar" tab, to see all your cellars and switch between them. "New cellar"
+creates an empty one with a name of your choice, such as "Country house".
 
 "Settings" applies to the cellar shown: "Rename this cellar" changes its name, "Delete this cellar" removes it. Your first
 cellar cannot be deleted.
@@ -67,7 +67,7 @@ Update every device before creating a cellar: an older version of the app only s
 
 ## Managing bottles
 
-- **Add**: tap an empty slot in "Map". With a quantity above 1, the bottles fill the next free slots. The
+- **Add**: tap an empty slot in "Cellar". With a quantity above 1, the bottles fill the next free slots. The
   "Add" button adds bottles without a slot: they appear under "Unplaced".
 - **Buy a wine again**: in the add form, choose it under "Use a wine already known", even if it is finished. Its details are
   filled in: complete the quantity and price. For another vintage, change it in the form.
@@ -76,8 +76,9 @@ Update every device before creating a cellar: an older version of the app only s
   Prices and notes are only copied if you change them. Uncheck the box to change this bottle only: with another vintage,
   for example, it joins another wine.
 - **Move**: tap a bottle, then "Move", then the destination. If the slot is taken, the two bottles swap places.
-- **Store an unplaced bottle**: tap it, on the map or in its wine, then "Place on the map" and the destination. You can also
-  tap an empty slot and pick the bottle from the list.
+- **Store an unplaced bottle**: tap it, in "Cellar" or in its wine, then "Place in the cellar" and the destination.
+  You can also tap an empty slot and pick the bottle from the list.
+- **Take a bottle out of its slot**: tap it, then "Free the slot". It stays in the cellar, under "Unplaced".
 - **Drink**: tap a bottle, then "I drank this bottle". Rating and impressions are optional. The bottle moves to
   "Consumed bottles". This cannot be undone.
 - **Delete**: "Delete" removes a record created by mistake, without counting it as consumed.
@@ -96,13 +97,13 @@ its bottles, in the cellar and consumed, and its average rating. From a bottle, 
 
 ## Finding a bottle
 
-On the map, each bottle shows the last two digits of its vintage. An orange dot marks the bottles to drink by the end of
+In "Cellar", each bottle shows the last two digits of its vintage. An orange dot marks the bottles to drink by the end of
 next year at the latest.
 
-- **Filters**: "Drink soon" and the colors work on the map, where the other bottles fade, and in "Bottles". Tap a filter
+- **Filters**: "Drink soon" and the colors work in "Cellar", where the other bottles fade, and in "Bottles". Tap a filter
   again to remove it.
 - **Search**: in "Bottles", it covers the name, estate, appellation, vintage and notes, and ignores accents. Tap a wine,
-  then "See on the map" to find its bottles.
+  then "See in the cellar" to find its bottles.
 
 ## Wishlist
 
@@ -140,7 +141,8 @@ Never share a token by email or text message: use a password manager. Note its e
 Backups are in "Settings" and only concern the cellar shown: with several cellars, export each of them.
 
 "Export the cellar" saves a JSON file with your wine shelves and bottles, including the consumed ones but not the deleted
-ones. The token is never included.
+ones. The token is never included. An older version of the app cannot read a file exported by a newer one if the data
+format has changed.
 
 "Import a backup" **replaces** the cellar when synchronization is off, and **merges** with it when synchronization is on:
 merging adds and updates, but deletes nothing. The app asks for confirmation first, and the cellar keeps its name.

@@ -12,7 +12,7 @@ consumed bottles. It works offline, with no mandatory account, no dependency and
 - Visual map: as many wine shelves as needed, of 4 rows each, with an adjustable number of slots per row.
 - Several cellars, each with its own wine shelves and bottles.
 - Records: estate, appellation, vintage, color, price, drinking window and notes. The bottles of a wine are edited together.
-- Search by text, and filters by color or "drink soon", in the list and on the map.
+- Search by text, and filters by color or "drink soon", in the list and in the cellar.
 - Consumed bottles, with rating and impressions.
 - Wishlist of the wines to buy.
 - JSON export and import.

@@ -151,10 +151,10 @@ def everyday_use(firefox):
         page.js("$('#due-count').click(); $('[data-color=blanc]').click()")
 
         # From a bottle of the list to its place on the map.
-        page.js("tab('list'); $('main .row').click(); press('Voir sur le plan')")
+        page.js("tab('list'); $('main .row').click(); press('Voir dans la cave')")
         equal(page.js("return [document.querySelectorAll('.target').length, $('.target').title.includes('Imaginaire'), $('dialog').open]"), [3, True, False])
         page.js("$('.target').click()")
-        equal(page.js("return [...document.querySelectorAll('dialog button')].some((b) => title(b) === 'Voir sur le plan')"), False)
+        equal(page.js("return [...document.querySelectorAll('dialog button')].some((b) => title(b) === 'Voir dans la cave')"), False)
         page.js("$('dialog').close(); typed('#search', '', 'input')")
 
         # A rejected action explains itself and changes nothing.
@@ -187,8 +187,8 @@ def everyday_use(firefox):
         firefox.wait("history.state.view === 'plan'", 'the history to follow')
 
         # Moving an unplaced bottle does not point at the bottle shown before.
-        page.js("slot(31).click(); press('Sortir du plan'); tab('list'); $('main .row').click(); press('Voir sur le plan')")
-        page.js("$('main .row').click(); press('Ranger sur le plan')")
+        page.js("slot(31).click(); press(\"Libérer l'emplacement\"); tab('list'); $('main .row').click(); press('Voir dans la cave')")
+        page.js("$('main .row').click(); press('Ranger dans la cave')")
         equal(page.js("return [$('#moving').hidden, document.querySelectorAll('.target').length]"), [False, 0])
         page.js("slot(31).click()")
         equal(page.js("return slot(31).title"), 'A-4-08 : Domaine Fictif 2018')
@@ -211,7 +211,7 @@ def everyday_use(firefox):
         page.js("$('dialog [name=appellation]').value = 'Partout'; press('Enregistrer')")
 
         # Every tab shows the version and fits a narrow phone, in both languages.
-        for code, first in (('en', 'Map'), ('fr', 'Plan')):
+        for code, first in (('en', 'Cellar'), ('fr', 'Cave')):
             page.js(f"tab('settings'); const s = $('main select'); s.value = '{code}'; s.dispatchEvent(new Event('change'))")
             page.open(url)
             equal(page.js("return [document.documentElement.lang, $('nav button').textContent]"), [code, first])
@@ -504,8 +504,8 @@ def wines(firefox):
         page.confirm('Supprimer')
 
         # From the wine, an unplaced bottle is put in the slot that is tapped.
-        page.js("tab('plan'); slot(1).click(); press('Sortir du plan'); tab('list'); $('main .row').click()")
-        page.js("[...document.querySelectorAll('dialog .bottle')].find((b) => b.textContent.includes('Non rangée')).click(); press('Ranger sur le plan')")
+        page.js("tab('plan'); slot(1).click(); press(\"Libérer l'emplacement\"); tab('list'); $('main .row').click()")
+        page.js("[...document.querySelectorAll('dialog .bottle')].find((b) => b.textContent.includes('Non rangée')).click(); press('Ranger dans la cave')")
         equal(page.js("return [$('#moving').hidden, slot(9).title]"), [False, 'A-2-02 : libre'])
         page.js("slot(9).click()")
         equal(page.js("return [$('#moving').hidden, slot(9).title]"), [True, 'A-2-02 : Vin corrigé 2015'])

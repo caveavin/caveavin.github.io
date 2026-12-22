@@ -35,5 +35,5 @@ await test('data and merging do not depend on the language', () => {
 });
 await test('an unknown language is ignored', () => {
   setLanguage('toString');
-  equal(t('tab.plan'), 'Plan');
+  equal(t('tab.plan'), 'Cave');
 });

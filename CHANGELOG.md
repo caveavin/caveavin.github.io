@@ -23,7 +23,9 @@ synchronizing until it is updated. The original data is kept, on the device and 
 - "Bottles" shows one line per wine, with the number of bottles in the cellar and consumed, and the average
   rating.
   ([#45](https://github.com/caveavin/caveavin.github.io/issues/45))
-- An unplaced bottle has a "Place on the map" button.
+- The "Map" tab is now called "Cellar", and "Take off the map" is now "Free the slot".
+  ([#45](https://github.com/caveavin/caveavin.github.io/issues/45))
+- An unplaced bottle has a "Place in the cellar" button.
   ([#45](https://github.com/caveavin/caveavin.github.io/issues/45))
 - The drinking window is common to the bottles of a wine. When they differed, the most recently changed one is kept.
   ([#45](https://github.com/caveavin/caveavin.github.io/issues/45))
