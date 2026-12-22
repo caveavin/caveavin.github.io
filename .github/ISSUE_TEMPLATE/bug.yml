@@ -1,0 +1,24 @@
+name: Signaler un problème
+description: Quelque chose ne fonctionne pas comme prévu
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Ne joignez ni jeton, ni sauvegarde réelle de votre cave."
+  - type: textarea
+    id: description
+    attributes:
+      label: Que se passe-t-il, et qu'attendiez-vous ?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Étapes pour reproduire
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Appareil et navigateur
+      placeholder: "Exemple : iPhone, Safari"

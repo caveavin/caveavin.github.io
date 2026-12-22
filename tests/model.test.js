@@ -1,4 +1,4 @@
-// À ouvrir dans le navigateur : http://localhost:8000/tests/
+// Dans le navigateur : http://localhost:8000/tests/ — en ligne de commande : npm test
 import * as cave from '../model.js';
 
 const results = [];
@@ -65,4 +65,10 @@ test('sauvegarde relue, fichier invalide refusé', () => {
   throws(() => cave.parseBackup('pas du json'));
 });
 
-document.getElementById('out').textContent = results.join('\n');
+const report = results.join('\n');
+if (globalThis.document) {
+  document.getElementById('out').textContent = report;
+} else {
+  console.log(report);
+  if (results.some((line) => line.startsWith('ÉCHEC'))) process.exitCode = 1;
+}
