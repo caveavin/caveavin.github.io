@@ -1,6 +1,6 @@
 // The screens. Each function returns the elements to display.
 import { cap, group, icon, iconButton, row, rowText, shortVintage, starRating } from './components.js';
-import { attempt, cellarLabel, compareNames, errorText, FIRST, formatDate, formatMonth, formatPrice, label, place, store, syncer, tried, ui } from './context.js';
+import { attempt, cellarLabel, compareNames, errorText, FIRST, formatDate, formatMonth, formatPrice, formatRating, label, place, store, syncer, tried, ui } from './context.js';
 import { ask, openBottle, openCellarName, openDrunk, openForm, openSyncForm, openWine, openWish } from './dialogs.js';
 import { button, compact, el, toast } from './dom.js';
 import { LANGUAGES, language, t } from './i18n.js';
@@ -103,12 +103,19 @@ const counts = (stock, drunk) => compact([stock.length > 0 && t('wine.stock', st
 
 /** @param {WineView} view */
 function renderWine({ wine, stock, drunk }) {
+  const average = cave.averageRating(drunk);
+  const rating = average && el('span', { className: 'stars', textContent: `★ ${formatRating(average.value)}` });
+  if (average && rating) {
+    rating.setAttribute('role', 'img');
+    rating.setAttribute('aria-label', t('wine.averageValue', formatRating(average.value), average.count));
+  }
   return el('button', { type: 'button', className: 'row wine', onclick: () => openWine(wine.id) },
     cap(wine),
     rowText(label(wine), [wine.appellation, wine.producer, stock.length === 1 && place(stock[0].position)].filter(Boolean).join(' · ')),
     el('span', { className: 'amount' },
       stock.length > 0 && cave.isDue(wine) && el('span', { className: 'tag', textContent: t('list.due') }),
-      ...counts(stock, drunk).map((text) => el('span', { textContent: text }))));
+      ...counts(stock, drunk).map((text) => el('span', { textContent: text })),
+      rating));
 }
 
 function renderWishes() {

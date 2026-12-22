@@ -484,6 +484,7 @@ def wines(firefox):
         equal(page.js("return JSON.parse(localStorage.getItem('cave-a-vin-v1')).bottles.length"), 4)
         equal(page.js("tab('list'); return [...document.querySelectorAll('main .row .name, main .section')].map((n) => n.textContent)"),
               ['2 en cave · 2 consommées', 'Vin ancien 2015', 'Vins épuisés', 'Vin bu 2015'])
+        equal(page.js("return [...document.querySelectorAll('main .row .stars')].map((n) => n.textContent)"), ['★ 4', '★ 5'])
         page.js(SET_UP)
         page.status('Synchronisé', 'the conversion of the shared file')
 

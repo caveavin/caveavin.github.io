@@ -1,8 +1,8 @@
 // Bottom sheets: records, forms, choices and confirmations.
 import { cap, group, icon, iconButton, row, rowText, starRating } from './components.js';
-import { attempt, cellarLabel, FIRST, formatDate, formatPrice, label, place, store, syncer, tried, ui } from './context.js';
+import { attempt, cellarLabel, FIRST, formatDate, formatPrice, formatRating, label, place, store, syncer, tried, ui } from './context.js';
 import { button, closeDialog, compact, el, showDialog, toast } from './dom.js';
-import { locale, t } from './i18n.js';
+import { t } from './i18n.js';
 import * as cave from './model.js';
 import { isRepo } from './sync.js';
 
@@ -88,7 +88,7 @@ export function openWine(id) {
     terms([
       [t('bottle.color'), t(`color.${wine.color}`)],
       [t('bottle.window'), drinkingWindow(wine)],
-      [t('wine.average'), average && t('wine.averageValue', average.value.toLocaleString(locale(), { maximumFractionDigits: 1 }), average.count)],
+      [t('wine.average'), average && t('wine.averageValue', formatRating(average.value), average.count)],
       [t('wine.notes'), wine.notes],
     ]),
     placed > 0 && button(t('plan.show'), () => { ui.highlight = wine.id; closeDialog(); ui.go('plan'); }, 'tonal wide'),

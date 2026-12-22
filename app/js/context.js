@@ -56,6 +56,8 @@ export const label = (bottle) => [bottle.name, bottle.vintage].filter(Boolean).j
 export const place = (position) => address(store.state, position) ?? t('plan.unplacedOne');
 /** @param {number} price */
 export const formatPrice = (price) => price.toLocaleString(locale(), { style: 'currency', currency: 'EUR' });
+/** @param {number} rating */
+export const formatRating = (rating) => rating.toLocaleString(locale(), { maximumFractionDigits: 1 });
 /** @param {string} date */
 export const formatDate = (date, year = false) => new Date(date).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: year ? 'numeric' : undefined });
 /** @param {string} date */
