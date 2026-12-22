@@ -65,6 +65,16 @@ bouteilles sont rangées au même endroit, l'une d'elles devient « non rangée 
 - Les sites publiés sous le même domaine `github.io` partagent ce stockage : n'y publier que du code de confiance.
 - L'historique du dépôt conserve toutes les versions de la cave, y compris les fiches supprimées.
 
+## Évolution des données
+
+Le fichier partagé porte un numéro de format, indépendant de la version de l'application :
+
+- un ancien format est converti automatiquement, après copie de l'original dans `cave-vN.json` ;
+- une application trop ancienne refuse un format plus récent sans rien écraser, et demande sa mise à jour ;
+- les informations qu'une version ne connaît pas sont conservées.
+
+En dernier recours, l'historique du dépôt de données contient tous les états précédents de `cave.json`.
+
 ## Mise en ligne
 
 1. Dans les paramètres du dépôt GitHub, choisir *Pages > Source > GitHub Actions*.

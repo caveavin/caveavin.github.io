@@ -22,6 +22,15 @@ export async function rejects(promise, text) {
   throw new Error('aucune erreur levée');
 }
 
+// Lit un fichier du dossier tests, dans le navigateur comme avec Node.js.
+export async function read(path) {
+  const url = new URL(path, import.meta.url);
+  if (url.protocol === 'file:') return (await import('node:fs/promises')).readFile(url, 'utf8');
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${path} introuvable`);
+  return response.text();
+}
+
 export function report(id) {
   const text = results.splice(0).join('\n');
   if (globalThis.document) {

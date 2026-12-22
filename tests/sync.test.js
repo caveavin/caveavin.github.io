@@ -8,11 +8,18 @@ const wine = { name: 'Château Été', color: 'rouge' };
 const cellarWith = (n) => { const c = cave.createCellar(1, 8); cave.addBottles(c, wine, n); return c; };
 
 function fakeGitHub({ isPrivate = true, putStatus = null, repoStatus = 200 } = {}) {
-  const hub = { file: null, sha: 0, puts: 0, beforePut: null, headers: [] };
+  const hub = { file: null, copies: {}, copyStatus: 200, sha: 0, puts: 0, beforePut: null, headers: [] };
   const reply = (status, body = {}) => ({ ok: status < 300, status, json: async () => body });
   hub.request = async (url, options) => {
     hub.headers.push([new URL(url).origin, options.headers.Authorization]);
     if (!url.includes('/contents/')) return reply(repoStatus, { private: isPrivate });
+    const copy = url.match(/cave-v\d+\.json$/)?.[0];
+    if (copy && options.method !== 'PUT') return hub.copies[copy] ? reply(200, { content: hub.copies[copy] }) : reply(404);
+    if (copy) {
+      if (hub.copies[copy]) return reply(422);
+      if (hub.copyStatus < 300) hub.copies[copy] = JSON.parse(options.body).content;
+      return reply(hub.copyStatus);
+    }
     if (options.method !== 'PUT') return hub.file ? reply(200, { content: hub.file, sha: String(hub.sha) }) : reply(404);
     await hub.beforePut?.();
     if (putStatus) return reply(putStatus);
@@ -55,10 +62,10 @@ await test('dépôt public refusé, rien n’est envoyé', async () => {
   equal(hub.puts, 0);
 });
 await test('fichier distant illisible ou plus récent : jamais écrasé', async () => {
-  for (const content of ['pas du json', '{"version":2,"shelves":[],"bottles":[]}']) {
+  for (const [content, message] of [['pas du json', 'illisible'], [`{"version":${cave.FORMAT + 1},"shelves":[],"bottles":[]}`, 'à jour']]) {
     const hub = fakeGitHub();
     hub.file = btoa(content);
-    await rejects(synchronize(cellarWith(1), config, hub.request), 'illisible');
+    await rejects(synchronize(cellarWith(1), config, hub.request), message);
     equal(hub.puts, 0);
   }
 });
@@ -75,6 +82,34 @@ await test('le jeton ne part que vers api.github.com', async () => {
   await synchronize(cellarWith(1), config, hub.request);
   equal([...new Set(hub.headers.map(String))], ['https://api.github.com,Bearer jeton-fictif']);
   equal(['a/b', 'a/..', 'a/b/c', '../b', 'a/b?x'].map(isRepo), [true, false, false, false, false]);
+});
+
+await test('rubrique ajoutée par une application plus récente : jamais effacée', async () => {
+  const hub = fakeGitHub();
+  hub.file = btoa(JSON.stringify({ ...cave.createCellar(1, 8), achats: [{ id: 'a1' }] }));
+  equal((await synchronize(cellarWith(1), config, hub.request)).achats, [{ id: 'a1' }]);
+  equal([hub.puts, JSON.parse(atob(hub.file)).achats], [1, [{ id: 'a1' }]]);
+});
+await test('conversion : copie intacte de l’ancien format, une seule fois, avant l’envoi', async () => {
+  // Simule une future application dont le format est supérieur d'une unité.
+  const next = cave.FORMAT + 1;
+  const parse = (text) => { const d = JSON.parse(text); return d.version === next ? d : { ...cave.parseBackup(text), version: next }; };
+  const name = `cave-v${cave.FORMAT}.json`;
+  const start = async () => {
+    const hub = fakeGitHub();
+    await synchronize(cellarWith(1), config, hub.request);
+    return [hub, hub.file.replace(/\s/g, ''), { ...cellarWith(1), version: next }];
+  };
+  const [hub, before, state] = await start();
+  const converted = await synchronize(state, config, hub.request, parse);
+  equal([hub.copies[name] === before, JSON.parse(atob(hub.file)).version, cave.stock(converted).length], [true, next, 2]);
+  await synchronize({ ...cave.merge(converted, cellarWith(1)) }, config, hub.request, parse);
+  equal([Object.keys(hub.copies), hub.copies[name] === before], [[name], true]);
+
+  const [refused, original, other] = await start();
+  refused.copyStatus = 403;
+  await rejects(synchronize(other, config, refused.request, parse), 'écrire');
+  equal(refused.file.replace(/\s/g, ''), original);
 });
 
 report('sync');

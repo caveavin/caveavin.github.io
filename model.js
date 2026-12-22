@@ -2,6 +2,12 @@
 // Chaque objet porte « updatedAt » et les suppressions sont marquées (« deletedAt »)
 // afin de permettre la fusion entre deux téléphones.
 
+// Numéro du format des données, distinct de la version de l'application.
+// Ne l'augmenter que pour un changement incompatible (voir AGENTS.md), avec une conversion ci-dessous.
+export const FORMAT = 1;
+// MIGRATIONS[n] convertit des données du format n au format n + 1.
+const MIGRATIONS = {};
+
 export const COLORS = { rouge: 'Rouge', blanc: 'Blanc', rose: 'Rosé', bulles: 'Bulles', autre: 'Autre' };
 export const LEVELS = 4;
 export const MAX_CAPACITY = 20;
@@ -18,7 +24,7 @@ const stamp = (item) => {
 const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`);
 
 export function createCellar(shelfCount = 3, capacity = 10) {
-  const state = { version: 1, shelves: [], bottles: [] };
+  const state = { version: FORMAT, shelves: [], bottles: [] };
   for (let i = 0; i < shelfCount; i++) addShelf(state, capacity);
   // La configuration initiale doit céder devant une configuration déjà modifiée ailleurs.
   state.shelves.forEach((s, i) => { s.id = `initiale-${i}`; s.updatedAt = new Date(0).toISOString(); });
@@ -162,9 +168,11 @@ export function canonical(value) {
 }
 
 // Fusionne deux états : pour chaque objet, la modification la plus récente l'emporte.
-// Le résultat ne dépend pas de l'ordre des arguments, donc les deux téléphones convergent.
+// Pour les étagères et les bouteilles, le résultat ne dépend pas de l'ordre des arguments : les téléphones convergent.
+// Les rubriques inconnues viennent d'une application plus récente : elles sont conservées telles quelles, et celles
+// de « b » (l'état de référence) l'emportent, puisque cette version ne sait pas les modifier.
 export function merge(a, b) {
-  const state = structuredClone({ version: 1, shelves: latest(a.shelves, b.shelves), bottles: latest(a.bottles, b.bottles) });
+  const state = structuredClone({ ...a, ...b, version: Math.max(a.version, b.version), shelves: latest(a.shelves, b.shelves), bottles: latest(a.bottles, b.bottles) });
   repair(state);
   state.shelves.sort((x, y) => x.name.localeCompare(y.name, 'fr') || compare(x.id, y.id));
   return state;
@@ -213,11 +221,17 @@ function repair(state) {
 }
 
 // Vérifie un fichier importé ou reçu avant de l'utiliser.
+// Un format ancien est converti ; un format plus récent est refusé avec l'erreur « newer ».
 export function parseBackup(text) {
   const fail = () => { throw new Error("Ce fichier n'est pas une sauvegarde de cave valide."); };
   let data;
   try { data = JSON.parse(text); } catch { fail(); }
-  if (data?.version !== 1 || !Array.isArray(data.shelves) || !Array.isArray(data.bottles)) fail();
+  if (!Number.isInteger(data?.version) || data.version < 1) fail();
+  if (data.version > FORMAT) {
+    throw Object.assign(new Error("Ces données viennent d'une version plus récente. Mettez l'application à jour."), { newer: true });
+  }
+  data = migrate(data);
+  if (!Array.isArray(data.shelves) || !Array.isArray(data.bottles)) fail();
   const isId = (v) => typeof v === 'string' && v.length > 0;
   const isDate = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v) && !Number.isNaN(Date.parse(v));
   for (const s of data.shelves) {
@@ -230,7 +244,15 @@ export function parseBackup(text) {
     if (p && !(isId(p.shelfId) && Number.isInteger(p.level) && Number.isInteger(p.slot))) fail();
     for (const key of NUMBER_FIELDS) if (b[key] != null && !Number.isFinite(b[key])) fail();
   }
-  return { version: 1, shelves: data.shelves, bottles: data.bottles };
+  return data;
+}
+
+export function migrate(data, migrations = MIGRATIONS, target = FORMAT) {
+  let result = data;
+  for (let version = data.version; version < target; version++) {
+    result = { ...migrations[version](structuredClone(result)), version: version + 1 };
+  }
+  return result;
 }
 
 function clean(fields) {

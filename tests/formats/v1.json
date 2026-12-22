@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "shelves": [
+    {
+      "id": "initiale-0",
+      "name": "A",
+      "levels": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "updatedAt": "1970-01-01T00:00:00.000Z"
+    },
+    {
+      "id": "e2",
+      "name": "B",
+      "levels": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "updatedAt": "2026-12-01T10:00:00.000Z",
+      "deletedAt": "2026-12-01T10:00:00.000Z"
+    }
+  ],
+  "bottles": [
+    {
+      "id": "b1",
+      "name": "Vin fictif b1",
+      "producer": "Domaine Exemple",
+      "appellation": "Appellation test",
+      "notes": "Été, « guillemets »",
+      "vintage": 2019,
+      "price": 12.5,
+      "drinkFrom": 2024,
+      "drinkTo": 2030,
+      "color": "rouge",
+      "position": {
+        "shelfId": "initiale-0",
+        "level": 0,
+        "slot": 7
+      },
+      "updatedAt": "2026-12-01T10:00:00.000Z"
+    },
+    {
+      "id": "b2",
+      "name": "Vin fictif b2",
+      "producer": "Domaine Exemple",
+      "appellation": "Appellation test",
+      "notes": "Été, « guillemets »",
+      "vintage": null,
+      "price": null,
+      "drinkFrom": null,
+      "drinkTo": null,
+      "color": "blanc",
+      "position": null,
+      "updatedAt": "2026-12-01T10:00:00.000Z"
+    },
+    {
+      "id": "b3",
+      "name": "Vin fictif b3",
+      "producer": "Domaine Exemple",
+      "appellation": "Appellation test",
+      "notes": "Été, « guillemets »",
+      "vintage": 2019,
+      "price": 12.5,
+      "drinkFrom": 2024,
+      "drinkTo": 2030,
+      "color": "rouge",
+      "position": null,
+      "updatedAt": "2026-12-01T10:00:00.000Z",
+      "consumedAt": "2026-12-01T10:00:00.000Z",
+      "rating": 4,
+      "comment": "Très bon"
+    },
+    {
+      "id": "b4",
+      "name": "Vin fictif b4",
+      "producer": "Domaine Exemple",
+      "appellation": "Appellation test",
+      "notes": "Été, « guillemets »",
+      "vintage": 2019,
+      "price": 12.5,
+      "drinkFrom": 2024,
+      "drinkTo": 2030,
+      "color": "rouge",
+      "position": null,
+      "updatedAt": "2026-12-01T10:00:00.000Z",
+      "deletedAt": "2026-12-01T10:00:00.000Z"
+    }
+  ]
+}

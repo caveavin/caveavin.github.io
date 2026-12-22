@@ -15,6 +15,7 @@ function el(tag, props = {}, ...children) {
 }
 const button = (text, onclick, className = '') => el('button', { type: 'button', textContent: text, onclick, className });
 
+let blocked = null; // message affiché si les données locales sont plus récentes que l'application
 let state = load();
 let view = 'plan';
 let moving = null; // identifiant de la bouteille en cours de déplacement
@@ -24,8 +25,15 @@ function load() {
   const saved = localStorage.getItem(KEY);
   if (!saved) return cave.createCellar(1, CAPACITY);
   try {
-    return cave.parseBackup(saved);
-  } catch {
+    const data = cave.parseBackup(saved);
+    const { version } = JSON.parse(saved);
+    if (version < data.version) localStorage.setItem(`${KEY}-v${version}`, saved); // copie avant conversion
+    return data;
+  } catch (error) {
+    if (error.newer) {
+      blocked = error.message;
+      return cave.createCellar(1, CAPACITY); // affichage seulement : rien ne sera enregistré
+    }
     localStorage.setItem(`${KEY}-illisible`, saved); // on ne perd pas l'original
     alert('Les données enregistrées sont illisibles. Une copie a été conservée ; une cave vide est affichée.');
     return cave.createCellar(1, CAPACITY);
@@ -34,6 +42,7 @@ function load() {
 
 // Applique une modification, l'enregistre et redessine. Renvoie false en cas de refus.
 function change(action) {
+  if (blocked) { alert(blocked); return false; }
   const before = JSON.stringify(state);
   try {
     action();
@@ -61,7 +70,7 @@ function scheduleSync(delay = 0) {
 
 async function runSync() {
   const config = syncConfig();
-  if (!config) return;
+  if (!config || blocked) return;
   if (sync.running) { sync.again = true; return; }
   sync.running = true;
   renderSync();
@@ -85,9 +94,10 @@ async function runSync() {
 
 function renderSync() {
   const node = $('#sync');
-  node.hidden = !syncConfig();
+  node.hidden = !syncConfig() && !blocked;
   const time = sync.last?.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   if (sync.running) node.textContent = 'Synchronisation…';
+  else if (blocked || sync.error?.newer) node.textContent = "⚠ Mettre l'application à jour";
   else if (sync.error) node.textContent = sync.error.offline ? 'Hors ligne' : '⚠ Synchro en échec';
   else node.textContent = time ? `Synchronisé à ${time}` : 'Synchroniser';
 }
@@ -249,7 +259,7 @@ async function importBackup(event) {
     const data = cave.parseBackup(await file.text());
     if (syncConfig()) {
       if (confirm('Fusionner cette sauvegarde avec la cave synchronisée ? Les modifications les plus récentes sont conservées.')) {
-        change(() => { state = cave.merge(state, data); });
+        change(() => { state = cave.merge(data, state); });
       }
     } else if (confirm('Remplacer toute la cave actuelle par cette sauvegarde ?')) change(() => { state = data; });
   } catch (error) {
@@ -349,13 +359,17 @@ $('#color').append(...Object.entries(cave.COLORS).map(([value, textContent]) => 
 $('#color').onchange = (e) => { filters.color = e.target.value; render(); };
 $('#due').onchange = (e) => { filters.due = e.target.checked; render(); };
 $('#sync').onclick = () => {
+  if (blocked || sync.error?.newer) {
+    if (confirm(`${blocked ?? sync.error.message}\n\nRecharger l'application maintenant ?`)) location.reload();
+    return;
+  }
   if (sync.error) alert(sync.error.message);
   runSync();
 };
 addEventListener('online', () => scheduleSync());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleSync(); });
 // Recharge les données si un autre onglet les a modifiées.
-addEventListener('storage', (e) => { if (e.key === KEY) { state = load(); render(); } });
+addEventListener('storage', (e) => { if (e.key === KEY) { blocked = null; state = load(); render(); renderSync(); } });
 
 render();
 renderSync();

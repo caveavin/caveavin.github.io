@@ -8,7 +8,7 @@ const ATTEMPTS = 4;
 export const isRepo = (repo) => /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo) && !/\/\.{1,2}$/.test(repo);
 
 // Fusionne l'état local avec le fichier distant, l'envoie si nécessaire et renvoie le résultat.
-export async function synchronize(state, { repo, token }, request = (...args) => fetch(...args)) {
+export async function synchronize(state, { repo, token }, request = (...args) => fetch(...args), parse = parseBackup) {
   if (!isRepo(repo)) throw new Error('Le dépôt doit être indiqué sous la forme propriétaire/nom.');
 
   const call = async (path, options = {}) => {
@@ -32,18 +32,43 @@ export async function synchronize(state, { repo, token }, request = (...args) =>
     throw new Error('Synchronisation refusée : ce dépôt est public. Utilisez un dépôt privé.');
   }
 
+  const put = (path, content, message, sha) => call(`/contents/${path}`, {
+    method: 'PUT',
+    body: JSON.stringify({ message, content, sha }),
+  });
+
+  // Avant de convertir le fichier partagé, en garde une copie intacte. Sans copie, pas de conversion.
+  const keepOriginal = async (version, content) => {
+    const path = `cave-v${version}.json`;
+    const exists = async () => {
+      const response = await call(`/contents/${path}`);
+      if (!response.ok && response.status !== 404) throw failure(response.status);
+      return response.ok;
+    };
+    if (await exists()) return;
+    const saved = await put(path, content, `Copie du format ${version} avant conversion`);
+    if (!saved.ok && !(await exists())) throw failure(saved.status, true);
+  };
+
   let merged = state;
   for (let i = 0; i < ATTEMPTS; i++) {
     const response = await call(`/contents/${FILE}`);
     let sha;
     let remote = null;
+    let original = null;
     if (response.ok) {
       const file = await response.json();
       sha = file.sha;
       try {
-        remote = parseBackup(decode(file.content));
-      } catch {
-        throw new Error(`Le fichier ${FILE} du dépôt est illisible ou vient d'une version plus récente. Il n'a pas été modifié.`);
+        const text = decode(file.content);
+        remote = parse(text);
+        original = { version: JSON.parse(text).version, content: file.content.replace(/\s/g, '') };
+      } catch (error) {
+        if (error.newer) {
+          throw Object.assign(new Error("La cave partagée utilise un format plus récent. Mettez l'application à jour : "
+            + 'vos modifications restent en attente sur cet appareil.'), { newer: true });
+        }
+        throw new Error(`Le fichier ${FILE} du dépôt est illisible. Il n'a pas été modifié.`);
       }
       merged = merge(merged, remote);
     } else if (response.status !== 404) {
@@ -51,10 +76,8 @@ export async function synchronize(state, { repo, token }, request = (...args) =>
     }
     if (remote && canonical(remote) === canonical(merged)) return merged;
 
-    const saved = await call(`/contents/${FILE}`, {
-      method: 'PUT',
-      body: JSON.stringify({ message: 'Mise à jour de la cave', content: encode(JSON.stringify(merged, null, 1)), sha }),
-    });
+    if (original && original.version < merged.version) await keepOriginal(original.version, original.content);
+    const saved = await put(FILE, encode(JSON.stringify(merged, null, 1)), 'Mise à jour de la cave', sha);
     if (saved.ok) return merged;
     // 409 ou 422 : l'autre téléphone a écrit entre-temps, on relit et on recommence.
     if (saved.status !== 409 && saved.status !== 422) throw failure(saved.status, true);

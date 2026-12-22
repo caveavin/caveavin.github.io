@@ -5,6 +5,18 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## Non publié
 
+## 0.4.0 - 2026-12-22
+
+### Ajouté
+
+- Conversion automatique des anciens formats de données, avec copie de l'original.
+- Message invitant à mettre l'application à jour si la cave utilise un format plus récent.
+
+### Corrigé
+
+- Les informations ajoutées par une version plus récente ne sont plus effacées par un appareil en retard.
+- Les fichiers de l'application sont revérifiés à chaque ouverture, pour ne pas mélanger deux versions.
+
 ## 0.3.0 - 2026-12-22
 
 ### Ajouté

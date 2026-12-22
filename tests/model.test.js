@@ -1,6 +1,6 @@
 // Dans le navigateur : http://localhost:8000/tests/ — en ligne de commande : npm test
 import * as cave from '../model.js';
-import { equal, report, test, throws } from './harness.js';
+import { equal, read, report, test, throws } from './harness.js';
 
 const wine = { name: 'Château Test', color: 'rouge', vintage: '2019' };
 const first = (c) => ({ shelfId: c.shelves[0].id, level: 0, slot: 0 });
@@ -110,6 +110,37 @@ await test('une modification locale reste la plus récente malgré une horloge e
   const b = structuredClone(a);
   cave.updateBottle(b, x.id, { ...wine, name: 'Corrigé' });
   equal(cave.stock(cave.merge(a, b))[0].name, 'Corrigé');
+});
+
+await test('chaque ancien format reste lisible, sans perte', async () => {
+  for (let version = 1; version <= cave.FORMAT; version++) {
+    const c = cave.parseBackup(await read(`formats/v${version}.json`));
+    equal(c.version, cave.FORMAT);
+    equal(cave.stock(c).map((b) => [b.name, cave.address(c, b.position)]), [['Vin fictif b1', 'A-1-08'], ['Vin fictif b2', 'Non rangée']]);
+    equal(cave.history(c).map((b) => [b.rating, b.comment]), [[4, 'Très bon']]);
+    equal([c.bottles.length, c.bottles[0].vintage, c.bottles[0].price], [4, 2019, 12.5]);
+  }
+});
+await test('champs et rubriques inconnus conservés à la lecture, à la modification et à la fusion', () => {
+  const c = cave.createCellar(1, 8);
+  const [x] = cave.addBottles(c, wine);
+  Object.assign(x, { cepage: 'Merlot' });
+  c.achats = [{ id: 'a1' }];
+  const d = cave.parseBackup(JSON.stringify(c));
+  cave.updateBottle(d, x.id, { ...wine, name: 'Modifié' });
+  const m = cave.merge(d, { ...structuredClone(c), achats: [{ id: 'a1' }, { id: 'a2' }] });
+  equal([m.bottles[0].name, m.bottles[0].cepage, m.achats.length], ['Modifié', 'Merlot', 2]);
+  equal(cave.merge(d, cave.createCellar(1, 8)).achats.length, 1);
+});
+await test('format plus récent refusé avec un motif précis, format absurde invalide', () => {
+  const reason = (version) => { try { cave.parseBackup(JSON.stringify({ version, shelves: [], bottles: [] })); } catch (e) { return Boolean(e.newer); } return null; };
+  equal([cave.FORMAT + 1, 0, '1', null].map(reason), [true, false, false, false]);
+});
+await test('conversions appliquées dans l’ordre, sans modifier l’original', () => {
+  const data = { version: 1, liste: ['x'] };
+  const steps = { 1: (d) => { d.liste.push('un'); return d; }, 2: (d) => { d.liste.push('deux'); return d; } };
+  equal(cave.migrate(data, steps, 3), { version: 3, liste: ['x', 'un', 'deux'] });
+  equal(data.liste, ['x']);
 });
 
 report('model');

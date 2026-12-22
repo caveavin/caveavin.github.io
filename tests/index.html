@@ -3,5 +3,7 @@
 <title>Tests</title>
 <pre id="model">Tests en cours…</pre>
 <pre id="sync">Tests en cours…</pre>
-<script type="module" src="model.test.js"></script>
-<script type="module" src="sync.test.js"></script>
+<script type="module">
+  await import('./model.test.js');
+  await import('./sync.test.js');
+</script>
