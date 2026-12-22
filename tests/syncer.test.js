@@ -69,3 +69,24 @@ await test('syncer: stopping erases the token and ignores a pending result', asy
   await running;
   equal([syncer.config, syncer.last, stock(store.state).length, [...items.values()].join().includes('fake-token')], [null, null, 0, false]);
 });
+await test('syncer: the start, the end and the stop are announced', async () => {
+  const { syncer } = setUp(async (state) => state);
+  const seen = [];
+  syncer.subscribe(() => seen.push(syncer.running));
+  await syncer.configure(config);
+  equal(seen, [true, false]);
+  syncer.stop();
+  equal([seen.length, syncer.last], [3, null]);
+});
+await test('syncer: one exchange at a time, and close changes are grouped', async () => {
+  let active = 0;
+  let most = 0;
+  let calls = 0;
+  const { store, syncer } = setUp(async (state) => { calls++; most = Math.max(most, ++active); await wait(5); active--; return state; });
+  await Promise.all([syncer.configure(config), syncer.run(), syncer.run()]);
+  await wait(30);
+  equal([most, calls], [1, 2]);
+  for (let i = 0; i < 3; i++) store.change((state) => addBottles(state, wine));
+  await wait(30);
+  equal([most, calls], [1, 3]);
+});

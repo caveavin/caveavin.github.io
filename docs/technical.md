@@ -12,6 +12,7 @@ The content of `app/` is deployed as is.
 | `app/js/` | JavaScript modules, described below |
 | `tests/` | Unit tests, run in the browser or with Node.js |
 | `tests/e2e/` | End-to-end tests in a real Firefox |
+| `scripts/mutate.py` | Measures which errors the unit tests detect |
 | `types/app.d.ts` | Types of the data and services, used for checking only |
 | `eslint.config.js`, `tsconfig.json` | Configuration of the development tools |
 
@@ -145,6 +146,15 @@ Each upload is a commit, so the repository keeps every previous state.
 | `pages.yml` | Manual | Runs the tests, then deploys to GitHub Pages |
 
 CodeQL also analyzes the code on each pull request and every week. It is set up in the repository settings, without a file.
+
+### Measuring the tests
+
+`python3 scripts/mutate.py` introduces one error at a time in a temporary copy of the logic and services, and lists the
+errors that no unit test detects. It takes about a minute and is not a required check: run it after a significant change to
+these modules. Some errors have no real effect, so the goal is not 100%. There is no coverage threshold, because a line can
+be run without its result being checked.
+
+The interface is only exercised by the end-to-end tests, and is not measured.
 
 ### Repository settings
 

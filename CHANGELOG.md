@@ -9,6 +9,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 - User guide: installing the app with Firefox on Linux.
 - End-to-end test of the procedure that restores an earlier state of the cellar.
+- More unit tests on dates, damaged files, GitHub errors and limits, and a script that measures what the tests detect.
 
 ### Changed
 

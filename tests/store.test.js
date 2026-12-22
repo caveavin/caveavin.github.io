@@ -46,3 +46,15 @@ await test('store: unreadable data is kept aside', () => {
   store.reload();
   equal([store.problem, stock(store.state).length], [null, 1]);
 });
+await test('store: reading again is announced, and makes no needless copy', () => {
+  const storage = memory();
+  const store = createStore(storage);
+  store.change((state) => addBottles(state, wine));
+  const other = createStore(storage);
+  const seen = [];
+  store.subscribe((origin) => seen.push(origin));
+  other.change((state) => addBottles(state, wine));
+  store.reload();
+  equal([seen, stock(store.state).length, [...storage.items.keys()]], [['reload'], 2, [KEY]]);
+  equal([KEY, `${KEY}-synchro`, null].map(store.isSavedUnder), [true, false, false]);
+});

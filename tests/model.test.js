@@ -143,3 +143,100 @@ await test('migrations run in order and leave the original untouched', () => {
   equal(cave.migrate(data, steps, 3), { version: 3, liste: ['x', 'un', 'deux'] });
   equal(data.liste, ['x']);
 });
+
+await test('every change is dated after what it replaces, and wins the merge', () => {
+  const late = '2999-01-01T00:00:00.000Z'; // the other phone's clock is ahead
+  const changes = {
+    update: ([a], c) => { cave.updateBottle(c, a.id, { ...wine, name: 'Corrigé' }); return [a]; },
+    move: ([a], c) => { cave.moveBottle(c, a.id, { ...first(c), slot: 5 }); return [a]; },
+    unplace: ([a], c) => { cave.moveBottle(c, a.id, null); return [a]; },
+    swap: ([a, b], c) => { cave.moveBottle(c, a.id, b.position); return [a, b]; },
+    drink: ([a], c) => { cave.drinkBottle(c, a.id); return [a]; },
+    delete: ([a], c) => { cave.deleteBottle(c, a.id); return [a]; },
+    resize: (_, c) => { cave.resizeLevel(c, c.shelves[0].id, 1, 6); return [c.shelves[0]]; },
+    removeShelf: (_, c) => { cave.removeShelf(c, c.shelves[1].id); return [c.shelves[1]]; },
+  };
+  for (const [name, change] of Object.entries(changes)) {
+    const c = cave.createCellar(2, 8);
+    const bottles = cave.addBottles(c, wine, 2, first(c));
+    for (const item of [...c.shelves, ...c.bottles]) item.updatedAt = late;
+    const stale = structuredClone(c);
+    const changed = change(bottles, c);
+    equal([name, changed.every((item) => item.updatedAt > late)], [name, true]);
+    const expected = cave.canonical(cave.merge(c, c));
+    equal([name, cave.canonical(cave.merge(c, stale)) === expected, cave.canonical(cave.merge(stale, c)) === expected], [name, true, true]);
+  }
+});
+await test('merge: the last bottle placed keeps the slot, a slot that does not exist is left', () => {
+  const at = (id, updatedAt, slot = 0) => ({ ...wine, id, updatedAt, position: { shelfId: 'initiale-0', level: 0, slot } });
+  const placed = (...bottles) => {
+    const c = { ...cave.createCellar(1, 8), bottles };
+    return cave.stock(cave.merge(c, c)).filter((b) => b.position).map((b) => b.id);
+  };
+  const [old, recent] = ['2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.000Z'];
+  equal(placed(at('a', old), at('b', recent)), ['b']);
+  equal(placed(at('b', old), at('a', old)), ['a']);
+  equal(placed(at('a', old, 7), at('b', old, 8), at('c', old, -1)), ['a']);
+});
+await test('every kind of damage in a backup is rejected', () => {
+  const c = cave.createCellar(1, 8);
+  c.shelves[0].levels = [1, cave.MAX_CAPACITY, 8, 8];
+  const [bottle] = cave.addBottles(c, wine, 1, first(c));
+  cave.drinkBottle(c, cave.addBottles(c, wine)[0].id);
+  const load = (damage) => { const copy = structuredClone(c); damage(copy); return cave.parseBackup(JSON.stringify(copy)); };
+  equal(load(() => {}).bottles[0].id, bottle.id);
+  const damages = [
+    (d) => { d.shelves = {}; }, (d) => { d.bottles = null; }, (d) => { d.shelves[0] = null; }, (d) => { d.bottles[0] = null; },
+    ...['', 7, undefined].flatMap((id) => [(d) => { d.shelves[0].id = id; }, (d) => { d.bottles[0].id = id; }, (d) => { d.bottles[0].position.shelfId = id; }]),
+    ...['2026-01-01', 'hier', '2026-99-01T00:00:00.000Z', 5].flatMap((date) => [
+      (d) => { d.shelves[0].updatedAt = date; }, (d) => { d.bottles[0].updatedAt = date; }, (d) => { d.bottles[1].consumedAt = date; }]),
+    (d) => { d.shelves[0].name = 1; }, (d) => { d.bottles[0].name = null; }, (d) => { d.bottles[0].color = 'vert'; },
+    (d) => { d.shelves[0].levels = 8; },
+    ...[0, cave.MAX_CAPACITY + 1, 2.5, '8'].map((n) => (d) => { d.shelves[0].levels[2] = n; }),
+    (d) => { d.bottles[0].position.level = '0'; }, (d) => { d.bottles[0].position.slot = 0.5; },
+    (d) => { d.bottles[0].price = '12'; }, (d) => { d.bottles[0].vintage = 'vieux'; },
+  ];
+  for (const damage of damages) throws(() => load(damage), 'invalidBackup');
+});
+await test('limits: quantity, capacity and slots', () => {
+  const c = cave.createCellar(1, 8);
+  equal(cave.addBottles(c, wine, 100).length, 100);
+  for (const n of [101, 1.5, -1]) throws(() => cave.addBottles(c, wine, n), 'quantity');
+  const shelfId = c.shelves[0].id;
+  for (const n of [1, cave.MAX_CAPACITY, 8]) cave.resizeLevel(c, shelfId, 0, n);
+  for (const n of [cave.MAX_CAPACITY + 1, 2.5]) throws(() => cave.resizeLevel(c, shelfId, 0, n), 'capacity');
+  const [{ id }] = c.bottles;
+  for (const wrong of [{ slot: 8 }, { slot: -1 }, { level: cave.LEVELS }]) throws(() => cave.moveBottle(c, id, { ...first(c), ...wrong }), 'noSlot');
+  throws(() => cave.moveBottle(c, id, { ...first(c), shelfId: 'x' }), 'noShelf');
+  throws(() => cave.moveBottle(c, 'x', null), 'noBottle');
+  cave.moveBottle(c, id, first(c));
+  cave.moveBottle(c, id, { ...first(c), slot: 7 });
+  throws(() => cave.resizeLevel(c, shelfId, 0, 7), 'levelInUse');
+  equal(cave.address(c, c.bottles[0].position), 'A-1-08');
+  equal(cave.address(c, { ...first(c), shelfId: 'x' }), null);
+});
+await test('drink soon: until the end of next year', () => {
+  equal([2029, 2030, 2031, 2032, null].map((drinkTo) => cave.isDue({ drinkTo }, 2030)), [true, true, true, false, false]);
+  const b = { ...wine, drinkTo: null };
+  equal([cave.matches(b, ''), cave.matches(b, '', '', true), cave.matches(b, '', 'rouge'), cave.matches(b, 'test absent')], [true, false, true, false]);
+});
+await test('typed values are cleaned', () => {
+  const c = cave.createCellar(1, 8);
+  const [b] = cave.addBottles(c, { name: ' Vin ', vintage: '2019', price: '12.5', drinkFrom: '', drinkTo: 'bientôt', color: 'vert' });
+  equal([b.name, b.vintage, b.price, b.drinkFrom, b.drinkTo, b.color, b.notes], ['Vin', 2019, 12.5, null, null, 'autre', '']);
+  cave.updateBottle(c, b.id, { name: 'Vin', price: null, vintage: '0' });
+  equal([b.price, b.vintage], [null, 0]);
+});
+await test('free slots start from the chosen one, history from the latest', () => {
+  const c = cave.createCellar(1, 2);
+  equal(cave.freeSlots(c, { ...first(c), level: 3, slot: 1 }).slice(0, 2).map((p) => cave.address(c, p)), ['A-4-02', 'A-1-01']);
+  const [a, b] = cave.addBottles(c, wine, 2);
+  cave.drinkBottle(c, a.id);
+  cave.drinkBottle(c, b.id);
+  a.consumedAt = '2026-01-01T00:00:00.000Z';
+  b.consumedAt = '2026-01-02T00:00:00.000Z';
+  equal(cave.history(c).map((x) => x.id), [b.id, a.id]);
+  c.bottles.reverse();
+  equal(cave.history(c).map((x) => x.id), [b.id, a.id]);
+  equal(cave.createCellar(28).shelves.slice(25).map((s) => s.name), ['Z', 'E27', 'E28']);
+});
