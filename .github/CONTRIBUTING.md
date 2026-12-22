@@ -26,7 +26,7 @@ has one category:
 ## Submitting a change
 
 1. Choose or open the issue, then create a branch from `main`, named after the category and the subject, such as
-   `feature/csv-export` or `fix/search-accents`.
+   `feature/label-photo` or `fix/search-accents`.
 2. Change the code, and add a unit test for any new rule. Add an end-to-end test for a new user journey.
 3. Check that the tests pass (see the [README](../README.md#tests)).
 4. Update `docs/` if needed, and the "Unreleased" section of the [changelog](../CHANGELOG.md).

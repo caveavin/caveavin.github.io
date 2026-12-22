@@ -10,7 +10,8 @@ The repository is meant to be enough to pick up the work. Read, in this order:
 2. [docs/technical.md](docs/technical.md): scope, architecture, data format, design choices and repository settings;
 3. the current state: `git status`, `gh issue list`, `gh pr list` and the "Unreleased" section of `CHANGELOG.md`.
 
-Talk to the maintainer in French, in plain words, and explain the consequences of a choice before asking for a decision.
+The maintainer speaks French and English: answer in the language they use, in plain words, and explain the consequences of
+a choice before asking for a decision.
 
 When a rule or a decision is agreed in a conversation, write it in the repository in the same piece of work. What only
 exists in a conversation is lost for the next person.
