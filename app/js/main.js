@@ -2,7 +2,7 @@
 import { icon } from './components.js';
 import { cellarLabel, errorText, formatTime, label, store, syncer, ui } from './context.js';
 import { ask, openCellars, openForm, openMessage } from './dialogs.js';
-import { $, $$, closeDialog, el } from './dom.js';
+import { $, $$, closeDialog, el, toast } from './dom.js';
 import { codeOf } from './errors.js';
 import { isLanguage, language, preferredLanguage, setLanguage, t } from './i18n.js';
 import { COLORS, isDue, stock } from './model.js';
@@ -111,11 +111,22 @@ ui.changeLanguage = (code) => {
 };
 ui.go = (view) => {
   if (view !== 'plan') ui.highlight = null;
-  // The "back" gesture of the phone leaves these screens, not the app.
-  if (INSIDE_SETTINGS.includes(view)) history.pushState({ view }, '');
-  else history.replaceState({ view }, '');
+  const leaves = INSIDE_SETTINGS.includes(ui.view) && !INSIDE_SETTINGS.includes(view);
   show(view);
+  if (leaving) return; // recorded once the browser has gone back
+  if (leaves) {
+    leaving = true;
+    history.back();
+  } else record();
 };
+
+// The "back" gesture of the phone leaves the screens inside the settings, not the app. They have an entry of their own in the
+// browser's history, which is removed when they are left through a tab.
+let leaving = false;
+function record() {
+  if (INSIDE_SETTINGS.includes(ui.view)) history.pushState({ view: ui.view }, '');
+  else history.replaceState({ view: ui.view }, '');
+}
 
 /** @param {string} view */
 function show(view) {
@@ -134,7 +145,15 @@ for (const tab of $$('nav button')) {
 }
 $('#back').append(icon('back'));
 $('#back').onclick = () => history.back();
-addEventListener('popstate', (e) => { closeDialog(); show(e.state?.view ?? 'plan'); });
+addEventListener('popstate', (e) => {
+  if (leaving) {
+    leaving = false;
+    record();
+    return;
+  }
+  closeDialog();
+  show(e.state?.view ?? 'plan');
+});
 $('#search-field').prepend(icon('search'));
 $('#cellar').onclick = openCellars;
 $('#add').onclick = () => openForm(null);
@@ -158,7 +177,17 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) sync
 // Reload the data when another tab has changed it.
 addEventListener('storage', (e) => { if (store.isSavedUnder(e.key)) store.reload(); });
 
-store.subscribe(render);
+// An open dialog is about the cellar on screen. If synchronization removes that cellar, nothing may be applied to the next one.
+let shown = store.current;
+store.subscribe(() => {
+  const removed = !store.ids().includes(shown);
+  if (shown !== store.current && $('dialog').open) {
+    closeDialog();
+    if (removed) toast(t('cellar.removed'));
+  }
+  shown = store.current;
+  render();
+});
 syncer.subscribe(renderSync);
 
 const savedLanguage = localStorage.getItem(LANGUAGE_KEY);

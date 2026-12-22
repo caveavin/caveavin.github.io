@@ -3,6 +3,7 @@
 
 No external network access: GitHub is replaced by a local server.
 """
+import base64
 import json
 import shutil
 import sys
@@ -163,6 +164,34 @@ def everyday_use(firefox):
         equal(page.js("return $('fieldset input').value"), '9')
         page.js("$('[data-key^=less]').click(); $('#back').click()")
         firefox.wait("document.querySelector('#title').textContent === 'Réglages'", 'the settings, after going back')
+
+        # A tap on "+" just after typing a number, with a real mouse.
+        def find(selector):
+            return next(iter(firefox.command('WebDriver:FindElement', using='css selector', value=selector)['value'].values()))
+        page.js("tab('shelves'); $('fieldset input').select()")
+        firefox.command('WebDriver:ElementSendKeys', id=find('fieldset input'), text='10')
+        typed = page.js("return $('fieldset input').value")
+        firefox.command('WebDriver:ElementClick', id=find('[data-key^=more]'))
+        equal(page.js("return $('fieldset input').value"), str(int(typed) + 1))
+        page.js("const i = $('fieldset input'); i.value = 8; i.dispatchEvent(new Event('change'))")
+
+        # Leaving a screen of the settings through a tab leaves nothing behind in the browser's history.
+        lengths = []
+        for _ in range(3):
+            page.js("tab('plan')")
+            firefox.wait("history.state.view === 'plan'", 'the history to follow')
+            page.js("tab('settings'); tab('about')")
+            lengths.append(page.js('return history.length'))
+        equal(len(set(lengths)), 1)
+        page.js("tab('plan')")
+        firefox.wait("history.state.view === 'plan'", 'the history to follow')
+
+        # Moving an unplaced bottle does not point at the bottle shown before.
+        page.js("slot(31).click(); press('Sortir du plan'); tab('list'); $('main .row').click(); press('Voir sur le plan')")
+        page.js("$('main .row').click(); press('Déplacer')")
+        equal(page.js("return [$('#moving').hidden, document.querySelectorAll('.target').length]"), [False, 0])
+        page.js("slot(31).click()")
+        equal(page.js("return slot(31).title"), 'A-4-08 : Domaine Fictif 2018')
 
         # A field hidden under "more details" is shown when it is wrong.
         page.js("tab('plan'); slot(0).click(); $('dialog [name=name]').value = 'Prix faux'; $('dialog [name=price]').value = '-1'; press('Enregistrer')")
@@ -406,6 +435,19 @@ def several_cellars(firefox):
         page.open(second)
         page.status('échec', 'the missing branch')
         equal([list(hub.branches), cellars()], [['cave/maison-de-campagne'], ['Ma cave', 'Maison de campagne']])
+
+        # A cellar deleted elsewhere while it is being renamed here: the first cellar is not renamed instead.
+        create('Grange')
+        wait_for(lambda: 'cave/grange' in hub.branches, 'the branch of the third cellar')
+        firefox.wait("!document.querySelector('#sync').classList.contains('running')", 'an idle state')
+        page.js("tab('settings'); press('Renommer cette cave', 'main'); $('dialog input').value = 'Erreur'")
+        data = hub.branch('cave/grange')
+        now = time.strftime('%Y-%m-%dT%H:%M:%S.999Z', time.gmtime())
+        data['cellar'].update(deletedAt=now, updatedAt=now)
+        hub.branches['cave/grange'] = (base64.b64encode(json.dumps(data).encode()).decode(), 99)
+        page.js("$('#sync').click()")
+        firefox.wait("document.querySelector('#toast')?.textContent.startsWith('Cette cave a été supprimée')", 'the explanation')
+        equal([page.js("return $('dialog').open && Boolean($('dialog form'))"), cellars()], [False, ['Ma cave', 'Maison de campagne']])
 
 
 def run(scenario):

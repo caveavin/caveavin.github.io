@@ -82,7 +82,7 @@ export function openBottle(bottle) {
     button(t('bottle.drink'), () => openDrink(bottle), 'primary wide'),
     position && ui.view !== 'plan' && button(t('plan.show'), () => { ui.highlight = bottle.id; closeDialog(); ui.go('plan'); }, 'tonal wide'),
     el('div', { className: 'tools' },
-      iconButton('move', t('bottle.move'), () => { ui.moving = bottle.id; closeDialog(); ui.go('plan'); }),
+      iconButton('move', t('bottle.move'), () => { ui.moving = bottle.id; ui.highlight = null; closeDialog(); ui.go('plan'); }),
       position && iconButton('unplace', t('bottle.unplace'), () => { closeDialog(); attempt((state) => cave.moveBottle(state, bottle.id, null)); }),
       iconButton('edit', t('common.edit'), () => openForm(bottle)),
       iconButton('remove', t('common.delete'), () => ask(t('bottle.confirmDelete'), t('common.delete'),

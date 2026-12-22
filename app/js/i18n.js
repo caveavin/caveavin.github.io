@@ -93,6 +93,7 @@ export const MESSAGES = {
     'cellar.rename': 'Renommer cette cave',
     'cellar.delete': 'Supprimer cette cave',
     'cellar.namePrompt': 'Nom de la cave',
+    'cellar.removed': "Cette cave a été supprimée sur un autre appareil. Rien n'a été modifié.",
     'cellar.confirmDelete': (name) => `Supprimer la cave « ${name} » sur tous les appareils ? Son historique reste dans le dépôt GitHub.`,
     'cellar.confirmErase': (name) => `Effacer définitivement la cave « ${name} » ? Elle n'a pas de copie partagée.`,
 
@@ -252,6 +253,7 @@ export const MESSAGES = {
     'cellar.rename': 'Rename this cellar',
     'cellar.delete': 'Delete this cellar',
     'cellar.namePrompt': 'Name of the cellar',
+    'cellar.removed': 'This cellar was deleted on another device. Nothing has been changed.',
     'cellar.confirmDelete': (name) => `Delete the cellar "${name}" on all devices? Its history stays in the GitHub repository.`,
     'cellar.confirmErase': (name) => `Permanently erase the cellar "${name}"? It has no shared copy.`,
 

@@ -139,7 +139,7 @@ function renderSettings() {
 
 function confirmDeleteCellar() {
   const shared = store.entry(store.current)?.branch;
-  ask(shared ? t('cellar.confirmDelete', currentName()) : t('cellar.confirmErase', currentName()), t('common.delete'), () => store.remove(), 'danger');
+  ask(shared ? t('cellar.confirmDelete', currentName()) : t('cellar.confirmErase', currentName()), t('common.delete'), () => tried(() => store.remove()), 'danger');
 }
 
 function renderShelves() {
@@ -162,8 +162,15 @@ function renderShelves() {
 function renderCapacity(shelf, capacity, level) {
   /** @param {number} next */
   const resize = (next) => { if (!attempt((state) => cave.resizeLevel(state, shelf.id, level, next))) ui.refresh(); };
-  const less = iconButton('less', t('settings.fewerSlots', level + 1), () => resize(capacity - 1), 'step');
-  const more = iconButton('add', t('settings.moreSlots', level + 1), () => resize(capacity + 1), 'step');
+  /** @param {number} change */
+  const step = (change) => {
+    field.onchange = null; // what was typed is included here
+    resize(Number(field.value || capacity) + change);
+  };
+  const less = iconButton('less', t('settings.fewerSlots', level + 1), () => step(-1), 'step');
+  const more = iconButton('add', t('settings.moreSlots', level + 1), () => step(1), 'step');
+  // Leaving the field would save it and draw the screen again, before the tap on the button is complete.
+  for (const node of [less, more]) node.onmousedown = (e) => e.preventDefault();
   // Keeps the keyboard focus on the button when the screen is drawn again.
   less.dataset.key = `less-${shelf.id}-${level}`;
   more.dataset.key = `more-${shelf.id}-${level}`;
