@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#5b1a2b">
+  <title>Cave à vin</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Cave à vin</h1>
+    <span id="count"></span>
+    <button type="button" id="add" class="primary">+ Ajouter</button>
+  </header>
+  <nav>
+    <button type="button" data-view="plan">Plan</button>
+    <button type="button" data-view="list">Liste</button>
+    <button type="button" data-view="history">Bues</button>
+    <button type="button" data-view="settings">Réglages</button>
+  </nav>
+  <div id="filters">
+    <input type="search" id="search" placeholder="Rechercher un vin…" aria-label="Rechercher un vin">
+    <select id="color" aria-label="Couleur"><option value="">Toutes les couleurs</option></select>
+    <label><input type="checkbox" id="due"> À boire bientôt</label>
+  </div>
+  <div id="moving" hidden><span id="moving-text"></span><button type="button" id="cancel-move">Annuler</button></div>
+  <main></main>
+  <dialog></dialog>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

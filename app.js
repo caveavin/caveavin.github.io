@@ -1,0 +1,270 @@
+import * as cave from './model.js';
+
+const KEY = 'cave-a-vin';
+const $ = (selector) => document.querySelector(selector);
+
+// Crée un élément. Les textes saisis passent toujours par textContent, jamais par innerHTML.
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter(Boolean));
+  return node;
+}
+const button = (text, onclick, className = '') => el('button', { type: 'button', textContent: text, onclick, className });
+
+let state = load();
+let view = 'plan';
+let moving = null; // identifiant de la bouteille en cours de déplacement
+const filters = { query: '', color: '', due: false };
+
+function load() {
+  const saved = localStorage.getItem(KEY);
+  if (!saved) return cave.createCellar();
+  try {
+    return cave.parseBackup(saved);
+  } catch {
+    localStorage.setItem(`${KEY}-illisible`, saved); // on ne perd pas l'original
+    alert('Les données enregistrées sont illisibles. Une copie a été conservée ; une cave vide est affichée.');
+    return cave.createCellar();
+  }
+}
+
+// Applique une modification, l'enregistre et redessine. Renvoie false en cas de refus.
+function change(action) {
+  const before = JSON.stringify(state);
+  try {
+    action();
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch (error) {
+    state = JSON.parse(before);
+    alert(error.message);
+    return false;
+  }
+  render();
+  return true;
+}
+
+const label = (b) => [b.name, b.vintage].filter(Boolean).join(' ');
+const filtering = () => filters.query || filters.color || filters.due;
+const found = (b) => cave.matches(b, filters.query, filters.color, filters.due);
+
+function render() {
+  const bottles = cave.stock(state);
+  $('#count').textContent = `${bottles.length} bouteille${bottles.length > 1 ? 's' : ''}`;
+  for (const tab of document.querySelectorAll('nav button')) tab.classList.toggle('active', tab.dataset.view === view);
+  $('#filters').hidden = view === 'settings' || view === 'history';
+  $('#moving').hidden = !moving;
+  if (moving) {
+    const bottle = state.bottles.find((b) => b.id === moving);
+    $('#moving-text').textContent = `Touchez la destination de « ${label(bottle)} »`;
+  }
+  const main = $('main');
+  const scroll = main.querySelector('.shelves')?.scrollLeft ?? 0;
+  main.replaceChildren(...{ plan: renderPlan, list: renderList, history: renderHistory, settings: renderSettings }[view]());
+  const plan = main.querySelector('.shelves');
+  if (plan) plan.scrollLeft = scroll;
+}
+
+function renderPlan() {
+  const cellar = el('div', { className: 'shelves' });
+  for (const shelf of cave.shelves(state)) {
+    const card = el('section', { className: 'shelf' }, el('h2', { textContent: `Étagère ${shelf.name}` }));
+    shelf.levels.forEach((capacity, level) => {
+      const row = el('div', { className: 'level' });
+      row.style.setProperty('--slots', capacity);
+      for (let slot = 0; slot < capacity; slot++) row.append(renderSlot({ shelfId: shelf.id, level, slot }));
+      card.append(el('div', { className: 'row' }, el('span', { textContent: level + 1 }), row));
+    });
+    cellar.append(card);
+  }
+  const loose = cave.unplaced(state);
+  return [
+    cellar,
+    loose.length ? el('section', {}, el('h2', { textContent: `Non rangées (${loose.length})` }), bottleList(loose.filter(found))) : null,
+  ].filter(Boolean);
+}
+
+function renderSlot(position) {
+  const bottle = cave.bottleAt(state, position.shelfId, position.level, position.slot);
+  const where = cave.address(state, position);
+  const node = button('', () => {
+    if (moving) {
+      if (change(() => cave.moveBottle(state, moving, position))) { moving = null; render(); }
+    } else if (bottle) openBottle(bottle);
+    else openForm(null, position);
+  }, 'slot');
+  node.textContent = position.slot + 1;
+  node.title = bottle ? `${where} : ${label(bottle)}` : `${where} : libre`;
+  node.setAttribute('aria-label', node.title);
+  if (bottle) {
+    node.classList.add('full', bottle.color);
+    if (cave.isDue(bottle)) node.classList.add('due');
+    if (filtering()) node.classList.add(found(bottle) ? 'found' : 'dimmed');
+    if (bottle.id === moving) node.classList.add('found');
+  }
+  return node;
+}
+
+function bottleList(bottles) {
+  if (!bottles.length) return el('p', { className: 'empty', textContent: 'Aucune bouteille.' });
+  return el('ul', {}, ...bottles.map((b) => {
+    const item = button('', () => openBottle(b), 'item');
+    item.append(
+      el('span', { className: `dot ${b.color}` }),
+      el('span', {}, el('strong', { textContent: label(b) }),
+        el('small', { textContent: [b.appellation, b.producer, cave.address(state, b.position), cave.isDue(b) && 'à boire'].filter(Boolean).join(' · ') })),
+    );
+    return el('li', {}, item);
+  }));
+}
+
+function renderList() {
+  const sorted = cave.stock(state).filter(found).sort((a, b) => a.name.localeCompare(b.name, 'fr') || (a.vintage ?? 0) - (b.vintage ?? 0));
+  return [bottleList(sorted)];
+}
+
+function renderHistory() {
+  const drunk = cave.history(state);
+  if (!drunk.length) return [el('p', { className: 'empty', textContent: "Aucune bouteille bue pour l'instant." })];
+  return [el('ul', {}, ...drunk.map((b) => el('li', { className: 'item' }, el('span', { className: `dot ${b.color}` }),
+    el('span', {}, el('strong', { textContent: label(b) }),
+      el('small', { textContent: [new Date(b.consumedAt).toLocaleDateString('fr-FR'), b.rating && '★'.repeat(b.rating), b.comment].filter(Boolean).join(' · ') })))))];
+}
+
+function renderSettings() {
+  const shelfSettings = cave.shelves(state).map((shelf) => el('fieldset', {},
+    el('legend', { textContent: `Étagère ${shelf.name}` }),
+    ...shelf.levels.map((capacity, level) => el('label', { textContent: `Niveau ${level + 1}` },
+      el('input', {
+        type: 'number', min: 1, max: cave.MAX_CAPACITY, value: capacity,
+        onchange: (e) => { if (!change(() => cave.resizeLevel(state, shelf.id, level, Number(e.target.value)))) render(); },
+      }))),
+    button("Supprimer l'étagère", () => {
+      if (confirm(`Supprimer l'étagère ${shelf.name} ?`)) change(() => cave.removeShelf(state, shelf.id));
+    }, 'danger'),
+  ));
+  const file = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: importBackup });
+  return [
+    ...shelfSettings,
+    button('Ajouter une étagère', () => change(() => cave.addShelf(state))),
+    el('h2', { textContent: 'Sauvegarde' }),
+    el('p', { textContent: "Les données restent sur cet appareil. Exportez-les régulièrement : vider les données du navigateur les efface." }),
+    button('Exporter la cave', exportBackup),
+    button('Importer une sauvegarde', () => file.click()),
+    file,
+  ];
+}
+
+function exportBackup() {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+  el('a', { href: url, download: `cave-${new Date().toISOString().slice(0, 10)}.json` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function importBackup(event) {
+  const [file] = event.target.files;
+  if (!file) return;
+  try {
+    const data = cave.parseBackup(await file.text());
+    if (confirm('Remplacer toute la cave actuelle par cette sauvegarde ?')) change(() => { state = data; });
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+function showDialog(...content) {
+  const dialog = $('dialog');
+  dialog.replaceChildren(...content);
+  if (!dialog.open) dialog.showModal();
+}
+const closeDialog = () => $('dialog').close();
+
+function openBottle(bottle) {
+  const rows = [
+    ['Emplacement', cave.address(state, bottle.position)],
+    ['Couleur', cave.COLORS[bottle.color]],
+    ['Domaine', bottle.producer],
+    ['Appellation', bottle.appellation],
+    ['Prix', bottle.price != null && `${bottle.price} €`],
+    ['À boire', (bottle.drinkFrom || bottle.drinkTo) && `${bottle.drinkFrom ?? '…'} – ${bottle.drinkTo ?? '…'}`],
+    ['Notes', bottle.notes],
+  ].filter(([, value]) => value);
+  showDialog(
+    el('h2', { textContent: label(bottle) }),
+    el('dl', {}, ...rows.flatMap(([term, value]) => [el('dt', { textContent: term }), el('dd', { textContent: value })])),
+    el('div', { className: 'actions' },
+      button("J'ai bu cette bouteille", () => openDrink(bottle), 'primary'),
+      button('Déplacer', () => { moving = bottle.id; view = 'plan'; closeDialog(); render(); }),
+      bottle.position && button('Sortir du plan', () => { closeDialog(); change(() => cave.moveBottle(state, bottle.id, null)); }),
+      button('Modifier', () => openForm(bottle)),
+      button('Supprimer', () => {
+        if (confirm('Supprimer cette fiche sans la compter comme bue ?')) { closeDialog(); change(() => cave.deleteBottle(state, bottle.id)); }
+      }, 'danger'),
+      button('Fermer', closeDialog)),
+  );
+}
+
+function openDrink(bottle) {
+  const rating = el('select', { name: 'rating' }, el('option', { value: '', textContent: 'Sans note' }),
+    ...[1, 2, 3, 4, 5].map((n) => el('option', { value: n, textContent: '★'.repeat(n) })));
+  const comment = el('textarea', { rows: 3 });
+  const form = el('form', {
+    onsubmit: (e) => {
+      e.preventDefault();
+      if (change(() => cave.drinkBottle(state, bottle.id, Number(rating.value), comment.value))) closeDialog();
+    },
+  },
+  el('h2', { textContent: label(bottle) }),
+  el('label', { textContent: 'Note' }, rating),
+  el('label', { textContent: 'Impressions' }, comment),
+  el('div', { className: 'actions' }, el('button', { textContent: 'Valider', className: 'primary' }), button('Annuler', closeDialog)));
+  showDialog(form);
+}
+
+function openForm(bottle, position = null) {
+  const input = (name, text, type = 'text', extra = {}) => el('label', { textContent: text },
+    el('input', { name, type, value: bottle?.[name] ?? '', ...extra }));
+  const color = el('select', { name: 'color' }, ...Object.entries(cave.COLORS).map(([value, textContent]) => el('option', { value, textContent })));
+  color.value = bottle?.color ?? 'rouge';
+  const year = { min: 1800, max: 2200 };
+  const loose = !bottle && position ? cave.unplaced(state) : [];
+  const form = el('form', {
+    onsubmit: (e) => {
+      e.preventDefault();
+      const fields = Object.fromEntries(new FormData(form));
+      const ok = change(() => (bottle
+        ? cave.updateBottle(state, bottle.id, fields)
+        : cave.addBottles(state, fields, Number(fields.quantity), position)));
+      if (ok) closeDialog();
+    },
+  },
+  el('h2', { textContent: bottle ? 'Modifier' : `Ajouter ${position ? `en ${cave.address(state, position)}` : 'sans emplacement'}` }),
+  loose.length ? el('label', { textContent: 'Ranger ici une bouteille existante' }, el('select', {
+    onchange: (e) => { if (change(() => cave.moveBottle(state, e.target.value, position))) closeDialog(); },
+  }, el('option', { value: '', textContent: 'Choisir…' }), ...loose.map((b) => el('option', { value: b.id, textContent: label(b) })))) : null,
+  input('name', 'Nom du vin', 'text', { required: true }),
+  el('label', { textContent: 'Couleur' }, color),
+  input('vintage', 'Millésime', 'number', year),
+  input('producer', 'Domaine'),
+  input('appellation', 'Appellation'),
+  bottle ? null : input('quantity', 'Quantité', 'number', { min: 1, max: 100, value: 1, required: true }),
+  input('price', 'Prix (€)', 'number', { min: 0, step: '0.01' }),
+  input('drinkFrom', 'À boire à partir de', 'number', year),
+  input('drinkTo', 'À boire avant', 'number', year),
+  el('label', { textContent: 'Notes' }, el('textarea', { name: 'notes', rows: 3, value: bottle?.notes ?? '' })),
+  el('div', { className: 'actions' }, el('button', { textContent: 'Enregistrer', className: 'primary' }), button('Annuler', closeDialog)));
+  showDialog(form);
+}
+
+for (const tab of document.querySelectorAll('nav button')) tab.onclick = () => { view = tab.dataset.view; render(); };
+$('#add').onclick = () => openForm(null);
+$('#cancel-move').onclick = () => { moving = null; render(); };
+$('#search').oninput = (e) => { filters.query = e.target.value; render(); };
+$('#color').append(...Object.entries(cave.COLORS).map(([value, textContent]) => el('option', { value, textContent })));
+$('#color').onchange = (e) => { filters.color = e.target.value; render(); };
+$('#due').onchange = (e) => { filters.due = e.target.checked; render(); };
+// Recharge les données si un autre onglet les a modifiées.
+addEventListener('storage', (e) => { if (e.key === KEY) { state = load(); render(); } });
+
+render();
+navigator.serviceWorker?.register('sw.js');
+navigator.storage?.persist?.();
