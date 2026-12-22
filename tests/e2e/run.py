@@ -80,8 +80,9 @@ def two_devices():
         for name in ('index.html', 'js/sync.js'):
             path = folder / 'app' / name
             source = path.read_text()
-            assert 'https://api.github.com' in source
-            path.write_text(source.replace('https://api.github.com', f'http://127.0.0.1:{hub.port}'))
+            redirected = source.replace('https://api.github.com', f'http://127.0.0.1:{hub.port}')
+            assert redirected != source
+            path.write_text(redirected)
         site = static(folder / 'app')
         yield hub, f'http://localhost:{site.port}/', f'http://127.0.0.1:{site.port}/'
     finally:
