@@ -2,6 +2,7 @@ import * as cave from './model.js';
 import { VERSION } from './version.js';
 
 const KEY = 'cave-a-vin';
+const CAPACITY = 8; // emplacements par niveau d'une nouvelle étagère
 const $ = (selector) => document.querySelector(selector);
 
 // Crée un élément. Les textes saisis passent toujours par textContent, jamais par innerHTML.
@@ -19,13 +20,13 @@ const filters = { query: '', color: '', due: false };
 
 function load() {
   const saved = localStorage.getItem(KEY);
-  if (!saved) return cave.createCellar();
+  if (!saved) return cave.createCellar(1, CAPACITY);
   try {
     return cave.parseBackup(saved);
   } catch {
     localStorage.setItem(`${KEY}-illisible`, saved); // on ne perd pas l'original
     alert('Les données enregistrées sont illisibles. Une copie a été conservée ; une cave vide est affichée.');
-    return cave.createCellar();
+    return cave.createCellar(1, CAPACITY);
   }
 }
 
@@ -146,7 +147,7 @@ function renderSettings() {
   const file = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: importBackup });
   return [
     ...shelfSettings,
-    button('Ajouter une étagère', () => change(() => cave.addShelf(state))),
+    button('Ajouter une étagère', () => change(() => cave.addShelf(state, CAPACITY))),
     el('h2', { textContent: 'Sauvegarde' }),
     el('p', { textContent: "Les données restent sur cet appareil. Exportez-les régulièrement : vider les données du navigateur les efface." }),
     button('Exporter la cave', exportBackup),

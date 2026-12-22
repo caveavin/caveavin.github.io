@@ -7,6 +7,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ### Modifié
 
+- Une nouvelle cave commence avec une étagère de 4 niveaux de 8 emplacements.
 - Actions GitHub mises à jour, et prochaines mises à jour regroupées chaque mois.
 
 ## 0.2.0 - 2026-12-22
