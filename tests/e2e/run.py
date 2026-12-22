@@ -209,14 +209,16 @@ def everyday_use(firefox):
             equal(page.js("return [...document.querySelectorAll('nav button')].every((b) => b.scrollWidth <= b.clientWidth + 1)"), True)
             page.js("tab('settings')")
 
-        # Export, erase, import.
+        # Export, erase, import. A deleted bottle is not in the file.
+        page.js("tab('plan'); add(20, { name: 'Erreur de saisie' }); slot(20).click(); press('Supprimer')")
+        page.confirm('Supprimer')
         page.js("tab('settings'); press('Exporter la cave', 'main')")
         deadline = time.time() + 10
         while not (files := list(firefox.downloads.glob('*.json'))) and time.time() < deadline:
             time.sleep(.1)
         time.sleep(.3)
         backup = files[0].read_text()
-        equal(len(json.loads(backup)['bottles']), 9)
+        equal([len(json.loads(backup)['bottles']), 'Erreur de saisie' in backup], [9, False])
         page.js('localStorage.clear()')
         page.open(url)
         page.count(0, 'an empty cellar')

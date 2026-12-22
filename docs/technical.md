@@ -80,7 +80,8 @@ The local copy, the exports and the shared `cave.json` file use the same format,
 - `level` and `slot` start at 0. `position` is `null` for an unplaced bottle.
 - `color` is `rouge`, `blanc`, `rose`, `bulles` or `autre`.
 - A drunk bottle has `consumedAt`, and optionally `rating` (1 to 5) and `comment`.
-- A deleted record is kept with `deletedAt`, so that another device cannot bring it back.
+- A deleted record is kept with `deletedAt`, so that another device cannot bring it back. Exports leave these records out:
+  importing one never deletes anything.
 - Dates are in UTC, in ISO 8601 format with milliseconds.
 - A named cellar also has `"cellar": { "id", "name", "updatedAt" }`, and `deletedAt` once deleted. The first cellar only
   gets this section when it is renamed.

@@ -270,3 +270,17 @@ await test('merge: the latest name of a cellar wins, a deletion is kept', () => 
   cave.deleteCellar(c);
   equal([Boolean(cave.merge(c, b).cellar.deletedAt), Boolean(cave.merge(b, c).cellar.deletedAt)], [true, true]);
 });
+await test('export: no deleted bottle or shelf, but consumed bottles and unknown sections are kept', () => {
+  const state = { ...cave.createCellar(2, 8), purchases: [{ id: 'p1' }] };
+  cave.addBottles(state, { name: 'Gardée', color: 'rouge' }, 3);
+  cave.deleteBottle(state, state.bottles[0].id);
+  cave.drinkBottle(state, state.bottles[1].id, 4, 'Bon');
+  cave.removeShelf(state, state.shelves[1].id);
+  const before = JSON.stringify(state);
+  const file = cave.parseBackup(JSON.stringify(cave.backup(state)));
+  equal([file.shelves.length, file.bottles.length, cave.history(file).length, file.purchases], [1, 2, 1, [{ id: 'p1' }]]);
+  equal(JSON.stringify(file).includes('deletedAt'), false);
+  equal(JSON.stringify(state), before);
+  // Merged where the deletion is known, the file does not bring the bottle back.
+  equal(cave.stock(cave.merge(file, state)).length, 1);
+});

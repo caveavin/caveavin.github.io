@@ -109,6 +109,8 @@ Never share a token by email or text message: use a password manager. Note its e
 
 Backups are in "Settings" and only concern the cellar shown: with several cellars, export each of them.
 
-"Export the cellar" saves a JSON file. "Import a backup" **replaces** the cellar when synchronization is off, and **merges**
-with it when synchronization is on. The app asks for confirmation first. The cellar keeps its name, and the token is never
-included in the export.
+"Export the cellar" saves a JSON file with your wine shelves and bottles, including the consumed ones but not the deleted
+ones. The token is never included.
+
+"Import a backup" **replaces** the cellar when synchronization is off, and **merges** with it when synchronization is on:
+merging adds and updates, but deletes nothing. The app asks for confirmation first, and the cellar keeps its name.

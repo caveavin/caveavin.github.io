@@ -366,6 +366,13 @@ export function adopt(backup, current) {
   return current.cellar ? { ...content, cellar: current.cellar } : content;
 }
 
+// The content of an export: what the app shows, without the marks left by deletions. Only synchronization needs those.
+/**
+ * @param {Cellar} state
+ * @returns {Cellar}
+ */
+export const backup = (state) => ({ ...state, shelves: shelves(state), bottles: state.bottles.filter((b) => !b.deletedAt) });
+
 // The name of a cellar as part of a branch name.
 /** @param {string} name */
 export const slug = (name) => fold(name).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'cave';
