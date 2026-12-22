@@ -495,6 +495,14 @@ def wines(firefox):
         page.js("press('Modifier'); $('dialog [name=name]').value = 'Vin corrigé'; $('dialog [name=notes]').value = 'Carafer'; press('Enregistrer')")
         equal(page.names(), ['Vin corrigé 2015'] * 2)
 
+        # Bought again: a known wine fills in the form, even a finished one, and gets the new bottles.
+        page.js("tab('plan'); slot(5).click(); const s = $('dialog select'); s.value = [...s.options].find((o) => o.textContent.startsWith('Vin corrigé')).value; s.dispatchEvent(new Event('change'))")
+        equal(page.js("const f = $('dialog form').elements; return [f.name.value, f.vintage.value, f.color.value, f.price.value, f.quantity.value]"), ['Vin corrigé', '2015', 'rouge', '', '1'])
+        page.js("$('dialog [name=price]').value = '20'; press('Enregistrer'); tab('list')")
+        equal(page.js("return [document.querySelectorAll('main .row').length, $('main .row .amount').textContent]"), [2, '3 en cave1 consommée★ 4'])
+        page.js("$('main .row').click(); [...document.querySelectorAll('dialog .bottle')].find((b) => b.textContent.includes('A-1-06')).click(); press('Supprimer')")
+        page.confirm('Supprimer')
+
         # A finished wine goes back in the wishes.
         page.js("tab('list'); [...document.querySelectorAll('main .row')].at(-1).click(); press('Remettre dans les envies'); press('Enregistrer')")
         equal(page.js("tab('wishes'); return [...document.querySelectorAll('.wish')].map(title)"), ['Vin bu 2015'])

@@ -1,6 +1,6 @@
 // Bottom sheets: records, forms, choices and confirmations.
 import { cap, group, icon, iconButton, row, rowText, starRating } from './components.js';
-import { attempt, cellarLabel, FIRST, formatDate, formatPrice, formatRating, label, place, store, syncer, tried, ui } from './context.js';
+import { attempt, cellarLabel, compareNames, FIRST, formatDate, formatPrice, formatRating, label, place, store, syncer, tried, ui } from './context.js';
 import { button, closeDialog, compact, el, showDialog, toast } from './dom.js';
 import { t } from './i18n.js';
 import * as cave from './model.js';
@@ -192,6 +192,7 @@ function openDrink(bottle) {
  * @param {string} options.title
  * @param {Record<string, any>} options.current values shown at first
  * @param {(Node | null)[]} [options.before] fields placed before the name
+ * @param {Wine[]} [options.known] wines that can be chosen to fill in the form
  * @param {boolean} [options.quantity] whether to ask for a number of bottles
  * @param {string} [options.quantityText]
  * @param {string} [options.notesText]
@@ -201,7 +202,7 @@ function openDrink(bottle) {
  * @param {Node | null} [options.after] shown just before the buttons
  * @param {(fields: Fields) => boolean} options.save returns true to close the form
  */
-function openWineForm({ title, current, before = [], quantity = true, quantityText = t('bottle.quantity'), notesText = t('bottle.notes'), main = () => [], more, details, after = null, save }) {
+function openWineForm({ title, current, before = [], known = [], quantity = true, quantityText = t('bottle.quantity'), notesText = t('bottle.notes'), main = () => [], more, details, after = null, save }) {
   const input = inputs(current);
   const hidden = el('details', { open: ['producer', 'appellation', 'notes', ...details].some((name) => current[name]) },
     el('summary', {}, el('span', { textContent: t('form.more') }), icon('down')),
@@ -217,7 +218,10 @@ function openWineForm({ title, current, before = [], quantity = true, quantityTe
   },
   heading(title),
   ...before,
-  input('name', t('bottle.name'), 'text', { required: true, autofocus: true }),
+  known.length > 0 && el('label', { className: 'field', textContent: t('form.known') }, el('select', { onchange: (e) => fill(known[Number(e.target.value)]) },
+    el('option', { value: '', textContent: t('form.choose') }), ...known.map((wine, i) => el('option', { value: i, textContent: [label(wine), origin(wine)].filter(Boolean).join(' · ') })))),
+  // With wines to choose from, the keyboard of the phone must not cover them.
+  input('name', t('bottle.name'), 'text', { required: true, autofocus: !known.length }),
   el('fieldset', { className: 'choices' },
     el('legend', { textContent: t('bottle.color') }),
     ...cave.COLORS.map((color) => el('label', { className: 'chip' },
@@ -230,11 +234,19 @@ function openWineForm({ title, current, before = [], quantity = true, quantityTe
   hidden,
   after,
   actions(t('common.save')));
+  /** @param {Wine | undefined} wine */
+  const fill = (wine) => {
+    if (!wine) return;
+    for (const name of WINE_FIELDS) /** @type {any} */ (form.elements.namedItem(name)).value = wine[name] ?? '';
+    if (wine.producer || wine.appellation || wine.drinkFrom || wine.drinkTo) hidden.open = true;
+  };
   // An invalid field must be visible for the browser to explain the problem.
   form.addEventListener('invalid', (e) => { if (hidden.contains(/** @type {Node} */ (e.target))) hidden.open = true; }, true);
   showDialog(form);
 }
 
+/** @type {(keyof WineDetails)[]} */
+const WINE_FIELDS = ['name', 'color', 'vintage', 'producer', 'appellation', 'drinkFrom', 'drinkTo'];
 const YEAR = { min: 1800, max: 2200, inputMode: 'numeric' };
 const PRICE = { min: 0, step: '0.01', inputMode: 'decimal' };
 
@@ -271,6 +283,7 @@ export function openForm(bottle, position = null) {
     before: [loose.length ? el('label', { className: 'field', textContent: t('form.existing') }, el('select', {
       onchange: (e) => { if (attempt((state) => cave.moveBottle(state, e.target.value, position))) closeDialog(); },
     }, el('option', { value: '', textContent: t('form.choose') }), ...loose.map((b) => el('option', { value: b.id, textContent: label(b) })))) : null],
+    known: bottle ? [] : cave.wines(store.state).map(({ wine }) => wine).sort(compareNames),
     quantity: !bottle,
     more: bottleDetails,
     details: ['price', 'drinkFrom', 'drinkTo'],

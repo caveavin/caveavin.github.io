@@ -69,6 +69,8 @@ Update every device before creating a cellar: an older version of the app only s
 
 - **Add**: tap an empty slot in "Map". With a quantity above 1, the bottles fill the next free slots. The
   "Add" button adds bottles without a slot: they appear under "Unplaced".
+- **Buy a wine again**: in the add form, choose it under "Use a wine already known", even if it is finished. Its details are
+  filled in: complete the quantity and price. For another vintage, change it in the form.
 - **View or edit**: tap a bottle, then "Edit". The less common fields are under "More details".
 - **Edit the other bottles of the wine too**: a box in the form, checked at first, does it, even for the consumed ones.
   Prices and notes are only copied if you change them. Uncheck the box to change this bottle only: with another vintage,

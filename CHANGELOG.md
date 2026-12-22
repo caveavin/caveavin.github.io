@@ -15,6 +15,8 @@ synchronizing until it is updated. The original data is kept, on the device and 
   ([#45](https://github.com/caveavin/caveavin.github.io/issues/45))
 - Finished wines are listed in "Bottles". They can be edited, and put back in the wishes.
   ([#45](https://github.com/caveavin/caveavin.github.io/issues/45))
+- When adding bottles, a wine already known can be chosen to fill in the form.
+  ([#47](https://github.com/caveavin/caveavin.github.io/issues/47))
 
 ### Changed
 
