@@ -210,7 +210,7 @@ function renderAbout() {
 }
 
 function exportBackup() {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(store.state, null, 2)], { type: 'application/json' }));
+  const url = URL.createObjectURL(new Blob([JSON.stringify(cave.backup(store.state), null, 2)], { type: 'application/json' }));
   el('a', { href: url, download: `cave-${cave.slug(store.state.cellar?.name ?? '')}-${new Date().toISOString().slice(0, 10)}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

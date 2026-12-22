@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+### Fixed
+
+- An export no longer contains the deleted bottles and wine shelves.
+  ([#36](https://github.com/caveavin/caveavin.github.io/issues/36))
+
 ## 0.8.0 - 2026-12-22
 
 ### Added
