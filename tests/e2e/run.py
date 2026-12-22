@@ -10,6 +10,7 @@ import tempfile
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 
 from firefox import Firefox
@@ -52,6 +53,51 @@ class Page:
 
     def status(self, text, what):
         self.firefox.wait(f"document.querySelector('#sync').textContent.includes({json.dumps(text)})", what)
+
+
+    def import_backup(self, text):
+        self.js("tab('settings'); const input = $('input[type=file]'); const d = new DataTransfer();"
+                f"d.items.add(new File([{json.dumps(text)}], 'backup.json')); input.files = d.files; input.dispatchEvent(new Event('change'))")
+        self.firefox.accept_alert()
+
+    def names(self):
+        """Names of the bottles on the map, in slot order."""
+        return self.js("tab('plan'); return [...document.querySelectorAll('.slot')].map((s) => s.title.split(' : ')[1]).filter((n) => n !== 'libre')")
+
+
+SET_UP = """tab('settings'); press('Configurer', 'main'); const [repo, token] = document.querySelectorAll('dialog input');
+            repo.value = 'example/cave-data'; token.value = 'fake-token'; press('Enregistrer'); tab('plan')"""
+
+
+@contextmanager
+def two_devices():
+    """The app talking to a fake GitHub, at two addresses. Two origins have separate storage, like two phones."""
+    hub = FakeGitHub()
+    folder = Path(tempfile.mkdtemp(prefix='cave-e2e-app-'))
+    site = None
+    try:
+        shutil.copytree(ROOT / 'app', folder / 'app')
+        for name in ('index.html', 'js/sync.js'):
+            path = folder / 'app' / name
+            source = path.read_text()
+            redirected = source.replace('https://api.github.com', f'http://127.0.0.1:{hub.port}')
+            assert redirected != source
+            path.write_text(redirected)
+        site = static(folder / 'app')
+        yield hub, f'http://localhost:{site.port}/', f'http://127.0.0.1:{site.port}/'
+    finally:
+        hub.stop()
+        if site:
+            site.close()
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def uploaded(hub, before):
+    deadline = time.time() + 12
+    while hub.uploads == before:
+        if time.time() > deadline:
+            raise AssertionError('nothing was uploaded')
+        time.sleep(.1)
 
 
 def unit_tests(firefox):
@@ -111,9 +157,7 @@ def everyday_use(firefox):
         page.js('localStorage.clear()')
         page.open(url)
         page.count(0, 'an empty cellar')
-        page.js("tab('settings'); const input = $('input[type=file]'); const d = new DataTransfer();"
-                f"d.items.add(new File([{json.dumps(backup)}], 'backup.json')); input.files = d.files; input.dispatchEvent(new Event('change'))")
-        firefox.accept_alert()
+        page.import_backup(backup)
         page.count(8, 'the imported cellar')
 
         # Offline: the server is gone, the service worker answers.
@@ -128,40 +172,18 @@ def everyday_use(firefox):
 
 
 def two_phones(firefox):
-    hub = FakeGitHub()
-    folder = Path(tempfile.mkdtemp(prefix='cave-e2e-app-'))
-    api = f'http://127.0.0.1:{hub.port}'
-    shutil.copytree(ROOT / 'app', folder / 'app')
-    for name in ('index.html', 'js/sync.js'):
-        path = folder / 'app' / name
-        source = path.read_text()
-        assert 'https://api.github.com' in source
-        path.write_text(source.replace('https://api.github.com', api))
-    site, real = static(folder / 'app'), static(ROOT / 'app')
     page = Page(firefox)
-    # Two origins have separate storage, like two phones.
-    first, second = f'http://localhost:{site.port}/', f'http://127.0.0.1:{site.port}/'
-    set_up = """tab('settings'); press('Configurer', 'main'); const [repo, token] = document.querySelectorAll('dialog input');
-                repo.value = 'example/cave-data'; token.value = 'fake-token'; press('Enregistrer'); tab('plan')"""
-
-    def uploaded(before):
-        deadline = time.time() + 12
-        while hub.uploads == before:
-            if time.time() > deadline:
-                raise AssertionError('nothing was uploaded')
-            time.sleep(.1)
-
-    try:
+    with two_devices() as (hub, first, second):
         page.open(first)
         equal(page.js("return $('#sync').hidden"), True)
-        page.js("add(0, { name: 'Vin A' });" + set_up)
+        page.js("add(0, { name: 'Vin A' });" + SET_UP)
         page.status('Synchronisé', 'the first upload')
         page.open(second)
-        page.js(set_up)
+        page.js(SET_UP)
         page.count(1, 'the bottle of the other phone')
         before = hub.uploads
         page.js("add(5, { name: 'Vin B' })")
-        uploaded(before)
+        uploaded(hub, before)
         page.open(first)
         page.count(2, 'the bottle added on the second phone')
 
@@ -178,7 +200,7 @@ def two_phones(firefox):
 
         before = hub.uploads
         page.js("slot(0).click(); press(\"J'ai bu cette bouteille\"); press('Valider')")
-        uploaded(before)
+        uploaded(hub, before)
         page.open(first)
         page.count(2, 'the drunk bottle to leave')
 
@@ -187,7 +209,7 @@ def two_phones(firefox):
         hub.data = {**hub.data, 'purchases': [{'id': 'p1'}]}
         before = hub.uploads
         page.js("add(12, { name: 'Vin C' })")
-        uploaded(before)
+        uploaded(hub, before)
         equal(hub.data['purchases'], [{'id': 'p1'}])
         page.status('Synchronisé', 'an idle state')
 
@@ -214,17 +236,67 @@ def two_phones(firefox):
         equal([hub.tokens, b'fake-token' in json.dumps(hub.data).encode()], [{'Bearer fake-token'}, False])
 
         # The published app may not contact any other server.
-        page.open(f'http://localhost:{real.port}/')
-        blocked = firefox.command('WebDriver:ExecuteAsyncScript', args=[api], script="""
+        real = static(ROOT / 'app')
+        try:
+            page.open(f'http://localhost:{real.port}/')
+            blocked = firefox.command('WebDriver:ExecuteAsyncScript', args=[f'http://127.0.0.1:{hub.port}'], script="""
             const done = arguments[arguments.length - 1];
             document.addEventListener('securitypolicyviolation', (e) => done(e.effectiveDirective));
             fetch(arguments[0] + '/repos/x').then(() => done('allowed'), () => {});""")['value']
+        finally:
+            real.close()
         equal(blocked, 'connect-src')
-    finally:
-        hub.stop()
-        site.close()
-        real.close()
-        shutil.rmtree(folder, ignore_errors=True)
+
+
+def restore_earlier_state(firefox):
+    """Follows "Restoring an earlier state" in docs/troubleshooting.md, step by step."""
+    page = Page(firefox)
+    with two_devices() as (hub, first, second):
+        page.open(first)
+        page.js("add(0, { name: 'Vin A' }); add(1, { name: 'Vin B' });" + SET_UP)
+        page.status('Synchronisé', 'the first upload')
+        page.open(second)
+        page.js(SET_UP)
+        page.count(2, 'the shared cellar')
+        wanted = json.dumps(hub.data)
+
+        # A mistake reaches both phones: one bottle deleted, one drunk, one added.
+        before = hub.uploads
+        firefox.js("setTimeout(() => { document.querySelectorAll('.slot')[0].click();"
+                   "[...document.querySelectorAll('dialog button')].find((b) => b.textContent === 'Supprimer').click(); })")
+        firefox.accept_alert()
+        page.js("slot(1).click(); press(\"J'ai bu cette bouteille\"); press('Valider'); add(2, { name: 'Erreur' })")
+        uploaded(hub, before)
+        page.open(first)
+        page.count(1, 'the mistake on the other phone')
+        equal(page.names(), ['Erreur'])
+
+        # Steps 1 and 3: on each device, stop synchronization, then import the earlier file.
+        for url in (first, second):
+            page.open(url)
+            page.status('Synchronisé', 'an idle state')
+            firefox.js("setTimeout(() => { document.querySelector('[data-view=settings]').click();"
+                       "[...document.querySelectorAll('main button')].find((b) => b.textContent === 'Arrêter la synchronisation').click(); })")
+            firefox.accept_alert()
+            page.import_backup(wanted)
+            page.count(2, 'the earlier cellar')
+
+        # Step 4: delete the shared file. Step 5: set up synchronization again.
+        hub.content, before = None, hub.uploads
+        for url in (first, second):
+            page.open(url)
+            page.js(SET_UP)
+            page.status('Synchronisé', 'the synchronization to resume')
+            equal(page.names(), ['Vin A', 'Vin B'])
+        equal([hub.uploads - before, hub.data['bottles'] == json.loads(wanted)['bottles']], [1, True])
+
+        # Both phones keep working together.
+        before = hub.uploads
+        page.js("add(3, { name: 'Vin C' })")
+        uploaded(hub, before)
+        page.open(first)
+        page.count(3, 'a change made after the restoration')
+        equal(page.names(), ['Vin A', 'Vin B', 'Vin C'])
 
 
 def run(scenario):
@@ -242,7 +314,7 @@ def run(scenario):
 
 if __name__ == '__main__':
     with ThreadPoolExecutor() as pool:
-        outcomes = list(pool.map(run, (unit_tests, everyday_use, two_phones)))
+        outcomes = list(pool.map(run, (unit_tests, everyday_use, two_phones, restore_earlier_state)))
     for text, _ in outcomes:
         print(text)
     sys.exit(not all(ok for _, ok in outcomes))
