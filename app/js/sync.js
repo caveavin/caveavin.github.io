@@ -1,6 +1,6 @@
 // Synchronization with a JSON file stored in a private GitHub repository.
 import { AppError, codeOf } from './errors.js';
-import { canonical, merge, parseBackup } from './model.js';
+import { canonical, merge, parseBackup, slug } from './model.js';
 
 const API = 'https://api.github.com';
 const FILE = 'cave.json';
@@ -9,15 +9,16 @@ const ATTEMPTS = 4;
 /** @param {string} repo */
 export const isRepo = (repo) => /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo) && !/\/\.{1,2}$/.test(repo);
 
-// Merges the local state with the remote file, uploads it if needed and returns the result.
+/** @typedef {(url: string, options: RequestInit) => Promise<Response>} Request */
+/** @type {Request} */
+const send = (url, options) => fetch(url, options);
+
+// Returns a function calling the API of the repository, once it is known to be private.
 /**
- * @param {Cellar} state
  * @param {SyncConfig} config
- * @param {(url: string, options: RequestInit) => Promise<Response>} request
- * @param {(text: string) => Cellar} parse
- * @returns {Promise<Cellar>}
+ * @param {Request} request
  */
-export async function synchronize(state, { repo, token }, request = (url, options) => fetch(url, options), parse = parseBackup) {
+async function connect({ repo, token }, request) {
   if (!isRepo(repo)) throw new AppError('repoFormat');
 
   /**
@@ -44,7 +45,46 @@ export async function synchronize(state, { repo, token }, request = (url, option
   if ((await info.json()).private !== true) {
     throw new AppError('publicRepo');
   }
+  return call;
+}
 
+/** @typedef {Awaited<ReturnType<typeof connect>>} Call */
+
+const reference = (/** @type {string | null} */ branch) => (branch ? `?ref=${branch}` : '');
+
+// The cellar file of a branch, or null if there is none.
+/**
+ * @param {Call} call
+ * @param {string | null} branch
+ * @param {(text: string) => Cellar} parse
+ */
+async function readFile(call, branch, parse) {
+  const response = await call(`/contents/${FILE}${reference(branch)}`);
+  if (response.status === 404) return null;
+  if (!response.ok) throw failure(response.status);
+  const file = await response.json();
+  const content = file.content.replace(/\s/g, '');
+  try {
+    const text = decode(content);
+    return { state: parse(text), sha: /** @type {string} */ (file.sha), version: JSON.parse(text).version, content };
+  } catch (error) {
+    if (codeOf(error) === 'newerData') throw new AppError('newerShared');
+    throw new AppError('unreadableShared', FILE);
+  }
+}
+
+// Merges the local state with the remote file, uploads it if needed and returns the result.
+// Without "branch", the file of the default branch is used.
+/**
+ * @param {Cellar} state
+ * @param {SyncConfig} config
+ * @param {Request} request
+ * @param {(text: string) => Cellar} parse
+ * @param {string | null} branch
+ * @returns {Promise<Cellar>}
+ */
+export async function synchronize(state, config, request = send, parse = parseBackup, branch = null) {
+  const call = await connect(config, request);
   /**
    * @param {string} path
    * @param {string} content
@@ -53,7 +93,7 @@ export async function synchronize(state, { repo, token }, request = (url, option
    */
   const put = (path, content, message, sha) => call(`/contents/${path}`, {
     method: 'PUT',
-    body: JSON.stringify({ message, content, sha }),
+    body: JSON.stringify({ message, content, sha, branch: branch ?? undefined }),
   });
 
   // Before migrating the shared file, keep an untouched copy. No copy, no migration.
@@ -64,7 +104,7 @@ export async function synchronize(state, { repo, token }, request = (url, option
   const keepOriginal = async (version, content) => {
     const path = `cave-v${version}.json`;
     const exists = async () => {
-      const response = await call(`/contents/${path}`);
+      const response = await call(`/contents/${path}${reference(branch)}`);
       if (!response.ok && response.status !== 404) throw failure(response.status);
       return response.ok;
     };
@@ -75,36 +115,76 @@ export async function synchronize(state, { repo, token }, request = (url, option
 
   let merged = state;
   for (let i = 0; i < ATTEMPTS; i++) {
-    const response = await call(`/contents/${FILE}`);
-    let sha;
-    let remote = null;
-    let original = null;
-    if (response.ok) {
-      const file = await response.json();
-      sha = file.sha;
-      try {
-        const text = decode(file.content);
-        remote = parse(text);
-        original = { version: JSON.parse(text).version, content: file.content.replace(/\s/g, '') };
-      } catch (error) {
-        if (codeOf(error) === 'newerData') {
-          throw new AppError('newerShared');
-        }
-        throw new AppError('unreadableShared', FILE);
-      }
-      merged = merge(merged, remote);
-    } else if (response.status !== 404) {
-      throw failure(response.status);
-    }
+    const file = await readFile(call, branch, parse);
+    // A branch that disappeared is never created again by this way.
+    if (!file && branch) throw new AppError('noCellar');
+    const remote = file?.state;
+    if (remote) merged = merge(merged, remote);
     if (remote && canonical(remote) === canonical(merged)) return merged;
 
-    if (original && original.version < merged.version) await keepOriginal(original.version, original.content);
-    const saved = await put(FILE, encode(JSON.stringify(merged, null, 1)), 'Update the cellar', sha);
+    if (file && file.version < merged.version) await keepOriginal(file.version, file.content);
+    const saved = await put(FILE, encode(JSON.stringify(merged, null, 1)), 'Update the cellar', file?.sha);
     if (saved.ok) return merged;
     // 409 or 422: the other phone wrote in the meantime, so read again and retry.
     if (saved.status !== 409 && saved.status !== 422) throw failure(saved.status, true);
   }
   throw new AppError('busy');
+}
+
+// Creates the branch of a new cellar, with no history of the other cellars. Returns its name.
+/**
+ * @param {Cellar} state
+ * @param {SyncConfig} config
+ * @param {Request} request
+ */
+export async function publish(state, config, request = send) {
+  const call = await connect(config, request);
+  const post = async (/** @type {string} */ path, /** @type {object} */ body) => {
+    const response = await call(path, { method: 'POST', body: JSON.stringify(body) });
+    if (!response.ok) throw failure(response.status, true);
+    return (await response.json()).sha;
+  };
+  const base = `cave/${slug(state.cellar?.name ?? '')}`;
+  for (let n = 1; n <= 9; n++) {
+    const branch = n > 1 ? `${base}-${n}` : base;
+    const existing = await readFile(call, branch, parseBackup);
+    // Already published, unless the branch belongs to another cellar with the same name.
+    if (existing) {
+      if (existing.state.cellar?.id === state.cellar?.id) return branch;
+      continue;
+    }
+    const tree = await post('/git/trees', { tree: [{ path: FILE, mode: '100644', type: 'blob', content: JSON.stringify(state, null, 1) }] });
+    const commit = await post('/git/commits', { message: 'Create a cellar', tree, parents: [] });
+    const created = await call('/git/refs', { method: 'POST', body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: commit }) });
+    if (created.ok) return branch;
+    if (created.status !== 422) throw failure(created.status, true);
+  }
+  throw new AppError('busy');
+}
+
+// The branches holding a cellar.
+/**
+ * @param {SyncConfig} config
+ * @param {Request} request
+ * @returns {Promise<string[]>}
+ */
+export async function branches(config, request = send) {
+  const call = await connect(config, request);
+  const response = await call('/git/matching-refs/heads/cave/');
+  if (!response.ok) throw failure(response.status);
+  /** @type {{ ref: string }[]} */
+  const refs = await response.json();
+  return refs.map(({ ref }) => ref.replace('refs/heads/', '')).filter((name) => /^cave\/[a-z0-9-]+$/.test(name));
+}
+
+/**
+ * @param {SyncConfig} config
+ * @param {string} branch
+ * @param {Request} request
+ */
+export async function download(config, branch, request = send) {
+  const call = await connect(config, request);
+  return (await readFile(call, branch, parseBackup))?.state ?? null;
 }
 
 /**

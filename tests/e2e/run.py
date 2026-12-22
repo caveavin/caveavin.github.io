@@ -191,6 +191,7 @@ def two_phones(firefox):
         page.count(2, 'the bottle added on the second phone')
 
         # Network failure, then recovery.
+        page.status('Synchronisé', 'the end of the synchronization')
         hub.stop()
         page.js("$('#sync').click()")
         page.status('Hors ligne', 'the offline status')
@@ -302,6 +303,92 @@ def restore_earlier_state(firefox):
         equal(page.names(), ['Vin A', 'Vin B', 'Vin C'])
 
 
+def several_cellars(firefox):
+    page = Page(firefox)
+
+    def prompt(label, answer):
+        firefox.js("setTimeout(() => { document.querySelector('[data-view=settings]').click();"
+                   f"[...document.querySelectorAll('main button')].find((b) => b.textContent === {json.dumps(label)}).click(); }})")
+        deadline = time.time() + 5
+        while True:
+            try:
+                firefox.command('WebDriver:SendAlertText', text=answer)
+                break
+            except RuntimeError:
+                if time.time() > deadline:
+                    raise
+                time.sleep(.1)
+        firefox.command('WebDriver:AcceptAlert')
+
+    def cellars():
+        return page.js("return $('#cellar').hidden ? [] : [...$('#cellar').options].map((o) => o.textContent)")
+
+    def choose(name):
+        page.js(f"const s = $('#cellar'); s.value = [...s.options].find((o) => o.textContent === {json.dumps(name)}).value;"
+                "s.dispatchEvent(new Event('change')); tab('plan')")
+
+    def wait_for(condition, what):
+        deadline = time.time() + 12
+        while not condition():
+            if time.time() > deadline:
+                raise AssertionError(f'timed out waiting for: {what}')
+            time.sleep(.1)
+
+    with two_devices() as (hub, first, second):
+        page.open(first)
+        page.js("add(0, { name: 'Vin maison' });" + SET_UP)
+        page.status('Synchronisé', 'the first upload')
+        main = hub.content
+        equal(cellars(), [])
+        prompt('Nouvelle cave', 'Maison de campagne')
+        page.js("tab('plan')")
+        page.count(0, 'the new, empty cellar')
+        page.js("add(3, { name: 'Vin campagne' })")
+        wait_for(lambda: 'cave/maison-de-campagne' in hub.branches
+                 and len(hub.branch('cave/maison-de-campagne')['bottles']) == 1, 'the branch of the new cellar')
+        # The first cellar is untouched: older versions keep using it.
+        equal([hub.content == main, cellars()], [True, ['Ma cave', 'Maison de campagne']])
+
+        page.open(second)
+        page.js(SET_UP)
+        wait_for(lambda: cellars() == ['Ma cave', 'Maison de campagne'], 'the other device to find the cellar')
+        equal(page.names(), ['Vin maison'])
+        choose('Maison de campagne')
+        equal(page.names(), ['Vin campagne'])
+        page.open(second)
+        equal(page.names(), ['Vin campagne'])
+
+        prompt('Renommer cette cave', 'Chalet')
+        wait_for(lambda: hub.branch('cave/maison-de-campagne')['cellar']['name'] == 'Chalet', 'the new name')
+        page.open(first)
+        wait_for(lambda: cellars() == ['Ma cave', 'Chalet'], 'the new name on the other device')
+
+        choose('Chalet')
+        firefox.js("setTimeout(() => { document.querySelector('[data-view=settings]').click();"
+                   "[...document.querySelectorAll('main button')].find((b) => b.textContent === 'Supprimer cette cave').click(); })")
+        equal(firefox.accept_alert().startswith('Supprimer la cave « Chalet »'), True)
+        wait_for(lambda: hub.branch('cave/maison-de-campagne')['cellar'].get('deletedAt'), 'the deletion to be sent')
+        equal(cellars(), [])
+        page.open(second)
+        wait_for(lambda: cellars() == [], 'the deletion on the other device')
+        equal(page.names(), ['Vin maison'])
+        # Nothing is erased from the repository, and the deleted cellar does not come back.
+        equal(len(hub.branch('cave/maison-de-campagne')['bottles']), 1)
+        page.open(second)
+        page.status('Synchronisé', 'another synchronization')
+        equal([cellars(), page.js("return Object.keys(localStorage).filter((k) => k.startsWith('cave-a-vin:'))")], [[], []])
+
+        # A cellar with the same name as a deleted one gets a branch of its own.
+        prompt('Nouvelle cave', 'Maison de campagne')
+        wait_for(lambda: 'cave/maison-de-campagne-2' in hub.branches, 'a second branch')
+
+        # A branch removed by hand is not created again, and nothing is erased on the device.
+        del hub.branches['cave/maison-de-campagne-2']
+        page.open(second)
+        page.status('échec', 'the missing branch')
+        equal([list(hub.branches), cellars()], [['cave/maison-de-campagne'], ['Ma cave', 'Maison de campagne']])
+
+
 def run(scenario):
     firefox = None
     try:
@@ -317,7 +404,7 @@ def run(scenario):
 
 if __name__ == '__main__':
     with ThreadPoolExecutor() as pool:
-        outcomes = list(pool.map(run, (unit_tests, everyday_use, two_phones, restore_earlier_state)))
+        outcomes = list(pool.map(run, (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars)))
     for text, _ in outcomes:
         print(text)
     sys.exit(not all(ok for _, ok in outcomes))

@@ -36,6 +36,22 @@ Move the bottles first if the slots or the shelf you want to remove are in use.
 
 An address such as `A-2-05` means shelf A, level 2 from the top, slot 5.
 
+## Several cellars
+
+In "Settings", under "Cellars":
+
+- "New cellar" creates an empty cellar with a name of your choice, such as "Country house", and shows it;
+- "Rename this cellar" changes the name of the cellar shown;
+- "Delete this cellar" removes it. This is not possible for your first cellar.
+
+Once there are two cellars, a list at the top of the screen lets you switch between them. Each one has its own shelves,
+bottles, history and backups. A bottle cannot be moved from one cellar to another.
+
+With synchronization, new cellars appear on the other devices. A deleted cellar disappears from all of them, but its
+bottles stay in the history of the data repository. Without synchronization, deleting a cellar erases it for good.
+
+Update every device before creating a cellar: an older version of the app only sees the first one.
+
 ## Managing bottles
 
 - **Add**: tap an empty slot in "Map". With a quantity above 1, the bottles fill the next free slots. The

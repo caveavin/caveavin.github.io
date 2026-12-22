@@ -248,3 +248,25 @@ await test('an invalid rating is ignored, and stays in the data', () => {
   b.rating = -1;
   equal(cave.parseBackup(JSON.stringify(c)).bottles[0].rating, -1);
 });
+await test('named cellars: name, branch name and identity', () => {
+  equal(['Maison de campagne', 'Été 2030 !', '  ', '🍷'].map(cave.slug), ['maison-de-campagne', 'ete-2030', 'cave', 'cave']);
+  throws(() => cave.createNamedCellar('  '), 'cellarName');
+  const c = cave.createNamedCellar('  Chalet   du lac ');
+  equal([c.cellar.name, c.shelves.length, cave.parseBackup(JSON.stringify(c)).cellar.name], ['Chalet du lac', 1, 'Chalet du lac']);
+  for (const cellar of [null, {}, { ...c.cellar, name: 2 }, { ...c.cellar, updatedAt: 'x' }]) {
+    throws(() => cave.parseBackup(JSON.stringify({ ...c, cellar })), 'invalidBackup');
+  }
+  const other = cave.createNamedCellar('Autre');
+  equal([cave.adopt(other, c).cellar.name, cave.adopt(other, cave.createCellar()).cellar], ['Chalet du lac', undefined]);
+});
+await test('merge: the latest name of a cellar wins, a deletion is kept', () => {
+  const a = cave.createCellar(1, 8);
+  const b = structuredClone(a);
+  cave.renameCellar(a, 'Ancien');
+  a.cellar.updatedAt = '2026-01-01T00:00:00.000Z';
+  cave.renameCellar(b, 'Récent');
+  equal([cave.merge(a, b).cellar.name, cave.merge(b, a).cellar.name], ['Récent', 'Récent']);
+  const c = structuredClone(b);
+  cave.deleteCellar(c);
+  equal([Boolean(cave.merge(c, b).cellar.deletedAt), Boolean(cave.merge(b, c).cellar.deletedAt)], [true, true]);
+});

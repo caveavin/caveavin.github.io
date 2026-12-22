@@ -1,6 +1,6 @@
 // Synchronization against an in-memory fake GitHub: no network access.
 import * as cave from '../app/js/model.js';
-import { isRepo, synchronize } from '../app/js/sync.js';
+import { branches, download, isRepo, publish, synchronize } from '../app/js/sync.js';
 import { equal, rejects, test } from './harness.js';
 
 const config = { repo: 'exemple/cave-data', token: 'fake-token' };
@@ -162,4 +162,69 @@ await test('migration: never sent if the copy cannot be checked, continues if th
   // The other phone creates the copy between the check and the upload.
   equal(await run((hub, method, n) => { if (n === 2) hub.copies[name] = 'copy'; return 0; }), [null, 'GET,PUT,GET', next]);
   equal(await run((hub) => { hub.copies[name] = 'copy'; return 0; }), [null, 'GET', next]);
+});
+
+// Branches, as the GitHub API shows them.
+function fakeBranches({ isPrivate = true, taken = null } = {}) {
+  const hub = { files: new Map(), trees: [], commits: [], writes: 0 };
+  const reply = (status, body = {}) => ({ ok: status < 300, status, json: async () => body });
+  hub.request = async (url, options) => {
+    const [path, branch] = url.split('?ref=');
+    const body = options.body ? JSON.parse(options.body) : null;
+    if (path.includes('/git/matching-refs/')) return reply(200, [...hub.files.keys(), 'cave/Not valid'].map((b) => ({ ref: `refs/heads/${b}` })));
+    if (options.method === 'POST') hub.writes++;
+    if (path.endsWith('/git/trees')) return reply(201, { sha: String(hub.trees.push(body.tree[0].content) - 1) });
+    if (path.endsWith('/git/commits')) { equal(body.parents, []); return reply(201, { sha: String(hub.commits.push(body.tree) - 1) }); }
+    if (path.endsWith('/git/refs')) {
+      const name = body.ref.replace('refs/heads/', '');
+      if (name === taken) return reply(422);
+      hub.files.set(name, btoa(hub.trees[hub.commits[body.sha]]));
+      return reply(201);
+    }
+    if (!path.includes('/contents/')) return reply(200, { private: isPrivate });
+    return hub.files.has(branch) ? reply(200, { content: hub.files.get(branch), sha: '1' }) : reply(404);
+  };
+  return hub;
+}
+
+await test('publish: its own branch, reused by the same cellar, numbered for another one', async () => {
+  const hub = fakeBranches();
+  const chalet = cave.createNamedCellar('Chalet');
+  equal([await publish(chalet, config, hub.request), await publish(chalet, config, hub.request), hub.files.size], ['cave/chalet', 'cave/chalet', 1]);
+  equal(await publish(cave.createNamedCellar('Chalet'), config, hub.request), 'cave/chalet-2');
+  equal(await branches(config, hub.request), ['cave/chalet', 'cave/chalet-2']);
+  equal((await download(config, 'cave/chalet', hub.request)).cellar.id, chalet.cellar.id);
+  equal(await download(config, 'cave/none', hub.request), null);
+  equal(await publish(cave.createNamedCellar('Grange'), config, fakeBranches({ taken: 'cave/grange' }).request), 'cave/grange-2');
+});
+await test('publish: nothing is written to a public repository', async () => {
+  const hub = fakeBranches({ isPrivate: false });
+  await rejects(publish(cave.createNamedCellar('Chalet'), config, hub.request), 'publicRepo');
+  equal(hub.writes, 0);
+});
+await test('a cellar whose branch disappeared is not created again', async () => {
+  const hub = fakeGitHub();
+  await rejects(synchronize(cellarWith(1), config, hub.request, undefined, 'cave/gone'), 'noCellar');
+  equal(hub.puts, 0);
+});
+await test('a cellar is only written to its own branch', async () => {
+  const hub = fakeBranches();
+  const chalet = cave.createNamedCellar('Chalet');
+  const branch = await publish(chalet, config, hub.request);
+  cave.addBottles(chalet, { name: 'Vin', color: 'rouge' });
+  const written = [];
+  const request = async (url, options) => {
+    if (options.method !== 'PUT') return hub.request(url, options);
+    written.push(JSON.parse(options.body).branch);
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  await synchronize(chalet, config, request, undefined, branch);
+  equal(written, ['cave/chalet']);
+});
+await test('publish: a read-only token is reported', async () => {
+  const hub = fakeBranches();
+  for (const refused of ['/git/trees', '/git/refs']) {
+    const request = async (url, options) => (url.endsWith(refused) ? { ok: false, status: 403, json: async () => ({}) } : hub.request(url, options));
+    await rejects(publish(cave.createNamedCellar('Chalet'), config, request), 'readOnly');
+  }
 });

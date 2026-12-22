@@ -15,7 +15,20 @@ interface Bottle extends BottleDetails {
   consumedAt?: string; rating?: number | null; comment?: string; deletedAt?: string;
 }
 
-interface Cellar { version: number; shelves: Shelf[]; bottles: Bottle[] }
+interface CellarInfo { id: string; name: string; updatedAt: string; deletedAt?: string }
+
+interface Cellar { version: number; shelves: Shelf[]; bottles: Bottle[]; cellar?: CellarInfo }
+
+/** Where another cellar than the first one is shared. */
+interface CellarEntry { id: string; repo?: string; branch?: string }
+
+interface CellarIndex { current: string; others: CellarEntry[]; ignored: string[] }
+
+interface Remote {
+  publish(state: Cellar, config: SyncConfig): Promise<string>;
+  branches(config: SyncConfig): Promise<string[]>;
+  download(config: SyncConfig, branch: string): Promise<Cellar | null>;
+}
 
 /** Values typed in a form, before they are checked. */
 type Fields = Record<string, unknown>;
@@ -30,6 +43,21 @@ interface Store {
   state: Cellar;
   problem: import('../app/js/errors.js').AppError | null;
   readonly blocked: boolean;
+  readonly current: string;
+  ids(): string[];
+  entry(id: string): CellarEntry | undefined;
+  stateOf(id: string): Cellar;
+  replaceIn(id: string, next: Cellar, origin: ChangeOrigin): void;
+  cellars(): { id: string; name: string | null }[];
+  select(id: string): void;
+  create(name: string): void;
+  rename(name: string): void;
+  remove(): void;
+  add(state: Cellar, repo: string, branch: string): void;
+  publish(id: string, repo: string, branch: string): void;
+  ignore(repo: string, branch: string): void;
+  isIgnored(repo: string, branch: string): boolean;
+  forget(id: string): void;
   subscribe(listener: (origin: ChangeOrigin) => void): void;
   change(action: (state: Cellar) => void): void;
   replace(next: Cellar, origin: ChangeOrigin): void;

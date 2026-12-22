@@ -1,5 +1,5 @@
 // The five screens. Each function returns the elements to display.
-import { attempt, compareNames, errorText, formatDate, label, place, store, syncer, ui } from './context.js';
+import { attempt, cellarLabel, compareNames, errorText, formatDate, label, place, store, syncer, tried, ui } from './context.js';
 import { openBottle, openForm, openSyncForm } from './dialogs.js';
 import { button, compact, el } from './dom.js';
 import { LANGUAGES, language, t } from './i18n.js';
@@ -85,6 +85,8 @@ function renderHistory() {
       el('small', { textContent: [b.consumedAt && formatDate(b.consumedAt), '★'.repeat(cave.stars(b)), b.comment].filter(Boolean).join(' · ') })))))];
 }
 
+const currentName = () => cellarLabel(store.cellars().find((c) => c.id === store.current)?.name ?? null);
+
 function renderSettings() {
   const shelfSettings = cave.shelves(store.state).map((shelf) => el('fieldset', {},
     el('legend', { textContent: t('plan.shelf', shelf.name) }),
@@ -103,6 +105,20 @@ function renderSettings() {
   languages.value = language();
   return compact([
     el('label', { textContent: `${t('settings.language')} ` }, languages),
+    el('h2', { textContent: t('cellar.title') }),
+    el('p', { textContent: t('cellar.current', currentName()) }),
+    button(t('cellar.new'), () => {
+      const name = prompt(t('cellar.namePrompt'));
+      if (name !== null && tried(() => store.create(name))) syncer.schedule();
+    }),
+    button(t('cellar.rename'), () => {
+      const name = prompt(t('cellar.namePrompt'), currentName());
+      if (name !== null) tried(() => store.rename(name));
+    }),
+    store.current !== 'main' && button(t('cellar.delete'), () => {
+      const shared = store.entry(store.current)?.branch;
+      if (confirm(shared ? t('cellar.confirmDelete', currentName()) : t('cellar.confirmErase', currentName()))) tried(() => store.remove());
+    }, 'danger'),
     ...shelfSettings,
     button(t('settings.addShelf'), () => attempt((state) => cave.addShelf(state, CAPACITY))),
     el('h2', { textContent: t('sync.title') }),
@@ -149,7 +165,7 @@ function renderAbout() {
 
 function exportBackup() {
   const url = URL.createObjectURL(new Blob([JSON.stringify(store.state, null, 2)], { type: 'application/json' }));
-  el('a', { href: url, download: `cave-${new Date().toISOString().slice(0, 10)}.json` }).click();
+  el('a', { href: url, download: `cave-${cave.slug(store.state.cellar?.name ?? '')}-${new Date().toISOString().slice(0, 10)}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
@@ -158,7 +174,7 @@ async function importBackup(event) {
   const [file] = event.target.files;
   if (!file) return;
   try {
-    const data = cave.parseBackup(await file.text());
+    const data = cave.adopt(cave.parseBackup(await file.text()), store.state);
     if (syncer.config) {
       if (confirm(t('backup.confirmMerge'))) {
         store.replace(cave.merge(data, store.state), 'user');

@@ -13,6 +13,7 @@ Tap the button at the top of the screen to read the full message.
 | "this repository is public" | Make the data repository private, then try again |
 | "Access denied by GitHub" | Insufficient permissions or too many requests. Check the token, or wait |
 | "The file cave.json in the repository cannot be read" | The shared file is damaged. The app leaves it untouched. See [Restoring an earlier state](#restoring-an-earlier-state) |
+| "The branch of this cellar no longer exists" | The `cave/` branch was deleted on GitHub. Export the cellar if you want to keep it, then delete it in "Settings" and create it again |
 | "⚠ Update the app" | See [Updating the app](#updating-the-app) |
 
 ## Replacing a token

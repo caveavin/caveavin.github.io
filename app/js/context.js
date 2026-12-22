@@ -3,12 +3,12 @@ import { AppError } from './errors.js';
 import { language, locale, t } from './i18n.js';
 import { address, COLORS } from './model.js';
 import { createStore } from './store.js';
-import { synchronize } from './sync.js';
+import { branches, download, publish, synchronize } from './sync.js';
 import { createSyncer } from './syncer.js';
 import { el } from './dom.js';
 
 export const store = createStore(localStorage);
-export const syncer = createSyncer({ store, storage: localStorage, synchronize });
+export const syncer = createSyncer({ store, storage: localStorage, synchronize, remote: { publish, branches, download } });
 
 /** @type {Interface} */
 export const ui = {
@@ -28,14 +28,22 @@ export const errorText = (error) => (error instanceof AppError
 // Changes the cellar, or explains why it is not possible. Returns true on success.
 /** @param {(state: Cellar) => void} action */
 export function attempt(action) {
+  return tried(() => store.change(action));
+}
+
+/** @param {() => void} work */
+export function tried(work) {
   try {
-    store.change(action);
+    work();
     return true;
   } catch (error) {
     alert(errorText(error));
     return false;
   }
 }
+
+/** @param {string | null} name the first cellar has no name until it is renamed */
+export const cellarLabel = (name) => name ?? t('cellar.main');
 
 /** @param {Bottle} bottle */
 export const label = (bottle) => [bottle.name, bottle.vintage].filter(Boolean).join(' ');

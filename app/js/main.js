@@ -1,5 +1,5 @@
 // Starts the app: language, redrawing and events.
-import { colorOptions, errorText, formatTime, label, store, syncer, ui } from './context.js';
+import { cellarLabel, colorOptions, errorText, formatTime, label, store, syncer, ui } from './context.js';
 import { openForm } from './dialogs.js';
 import { $, $$, el } from './dom.js';
 import { codeOf } from './errors.js';
@@ -10,7 +10,16 @@ import { views } from './views.js';
 
 const LANGUAGE_KEY = 'cave-a-vin-language'; // on this device only: each person chooses their own
 
+function renderCellars() {
+  const cellars = store.cellars();
+  const select = $('#cellar');
+  select.hidden = cellars.length < 2;
+  select.replaceChildren(...cellars.map((c) => el('option', { value: c.id, textContent: cellarLabel(c.name) })));
+  select.value = store.current;
+}
+
 function render() {
+  renderCellars();
   const bottles = stock(store.state);
   const moving = bottles.find((b) => b.id === ui.moving);
   if (!moving) ui.moving = null; // drunk or deleted on the other phone
@@ -57,6 +66,10 @@ ui.changeLanguage = (code) => {
 };
 
 for (const tab of $$('nav button')) tab.onclick = () => { ui.view = tab.dataset.view ?? 'plan'; render(); };
+$('#cellar').onchange = () => {
+  store.select($('#cellar').value);
+  syncer.schedule();
+};
 $('#add').onclick = () => openForm(null);
 $('#cancel-move').onclick = () => { ui.moving = null; render(); };
 $('#search').oninput = () => { ui.filters.query = $('#search').value; render(); };

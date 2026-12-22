@@ -1,6 +1,6 @@
 // When synchronization runs, with a fake exchange.
 import { AppError } from '../app/js/errors.js';
-import { addBottles, merge, stock } from '../app/js/model.js';
+import { addBottles, merge, slug, stock } from '../app/js/model.js';
 import { createStore } from '../app/js/store.js';
 import { createSyncer } from '../app/js/syncer.js';
 import { equal, test } from './harness.js';
@@ -90,3 +90,130 @@ await test('syncer: one exchange at a time, and close changes are grouped', asyn
   await wait(30);
   equal([most, calls], [1, 3]);
 });
+await test('syncer: a cellar erased during the exchanges leaves nothing behind', async () => {
+  // The shared file of the first cellar holds a bottle: it must not end up in a copy of the erased cellar.
+  const { items, store, syncer } = setUp(async (state) => { await wait(10); const shared = structuredClone(state); addBottles(shared, wine); return shared; });
+  store.create('Chalet');
+  const chalet = store.current;
+  const running = syncer.configure(config);
+  store.remove();
+  await running;
+  await wait(40);
+  equal([store.ids(), items.has(`cave-a-vin:${chalet}`), syncer.error], [['main'], false, null]);
+});
+
+// Several cellars: a fake repository holding one file per branch (null is the default branch).
+function repository() {
+  const hub = { files: new Map(), down: new Set(), during: null, published: 0 };
+  hub.synchronize = async (state, _config, _request, _parse, branch = null) => {
+    if (hub.down.has(branch)) throw new AppError('unreadableShared', 'cave.json');
+    if (branch && !hub.files.has(branch)) throw new AppError('noCellar');
+    const result = hub.files.has(branch) ? merge(state, hub.files.get(branch)) : structuredClone(state);
+    hub.files.set(branch, structuredClone(result));
+    await hub.during?.(branch);
+    return result;
+  };
+  hub.remote = {
+    publish: async (state) => {
+      const branch = `cave/${slug(state.cellar.name)}`;
+      hub.published++;
+      hub.files.set(branch, structuredClone(state));
+      return branch;
+    },
+    branches: async () => [...hub.files.keys()].filter(Boolean),
+    download: async (_config, branch) => structuredClone(hub.files.get(branch)),
+  };
+  hub.device = () => {
+    const items = new Map();
+    const storage = { getItem: (k) => items.get(k) ?? null, setItem: (k, v) => items.set(k, v), removeItem: (k) => items.delete(k) };
+    const store = createStore(storage);
+    const syncer = createSyncer({ store, storage, synchronize: hub.synchronize, remote: hub.remote, delay: 100000 });
+    timers.push(syncer);
+    const sync = async (repo = config.repo) => { storage.setItem('cave-a-vin-synchro', JSON.stringify({ ...config, repo })); await syncer.run(); };
+    return { store, syncer, sync };
+  };
+  return hub;
+}
+const timers = []; // a pending timer would keep Node.js running after the tests
+const names = (device) => device.store.cellars().map((c) => c.name);
+
+await test('several cellars: published once, found by the other device, kept apart', async () => {
+  const hub = repository();
+  const [a, b] = [hub.device(), hub.device()];
+  a.store.create('Chalet');
+  a.store.change((state) => addBottles(state, wine));
+  await a.sync();
+  await a.sync();
+  await b.sync();
+  await b.sync();
+  equal([hub.published, names(b), b.store.ids().length, stock(b.store.state).length], [1, [null, 'Chalet'], 2, 0]);
+  equal(a.syncer.error, null);
+});
+await test('several cellars: a change made while a deletion arrives is sent before the copy is erased', async () => {
+  const hub = repository();
+  const [a, b] = [hub.device(), hub.device()];
+  a.store.create('Chalet');
+  const chalet = a.store.current;
+  await a.sync();
+  await b.sync();
+  b.store.select(chalet);
+  a.store.remove();
+  await a.sync();
+  equal([a.store.ids(), names(a)], [['main'], [null]]);
+  hub.during = async (branch) => { if (branch) { hub.during = null; b.store.change((state) => addBottles(state, wine)); } };
+  await b.sync();
+  equal(b.store.ids().length, 2);
+  await b.sync();
+  equal([b.store.ids(), b.store.current, stock(hub.files.get('cave/chalet')).length], [['main'], 'main', 1]);
+  await b.sync();
+  equal([b.store.ids(), names(b)], [['main'], [null]]);
+});
+await test('several cellars: a missing branch keeps the copy, a failure does not hold back the others', async () => {
+  const hub = repository();
+  const a = hub.device();
+  a.store.create('Chalet');
+  a.store.create('Grange');
+  await a.sync();
+  hub.files.delete('cave/chalet');
+  hub.down.add(null);
+  await a.sync();
+  equal([a.syncer.error.code, a.store.ids().length, hub.files.has('cave/chalet')], ['unreadableShared', 3, false]);
+  hub.down.clear();
+  await a.sync();
+  equal(a.syncer.error.code, 'noCellar');
+  // Deleting it then clears the device.
+  a.store.select(a.store.ids()[1]);
+  a.store.remove();
+  await a.sync();
+  equal([a.syncer.error, names(a), a.store.ids().length], [null, [null, 'Grange'], 2]);
+});
+await test('several cellars: shared again in another repository', async () => {
+  const hub = repository();
+  const a = hub.device();
+  a.store.create('Chalet');
+  await a.sync();
+  await a.sync('example/other-data');
+  equal([hub.published, a.store.entry(a.store.current).repo], [2, 'example/other-data']);
+});
+await test('several cellars: nothing is recorded once synchronization is stopped', async () => {
+  const hub = repository();
+  const [a, b] = [hub.device(), hub.device()];
+  a.store.create('Chalet');
+  const { publish, download } = hub.remote;
+  hub.remote.publish = async (state) => { const branch = await publish(state); a.syncer.stop(); return branch; };
+  await a.sync();
+  equal([a.store.entry(a.store.current).branch, a.syncer.error], [undefined, null]);
+  hub.remote.download = async (...args) => { const state = await download(...args); b.syncer.stop(); return state; };
+  await b.sync();
+  equal([b.store.ids(), b.syncer.error], [['main'], null]);
+});
+await test('several cellars: without network, the other cellars are not tried', async () => {
+  const hub = repository();
+  const a = hub.device();
+  a.store.create('Chalet');
+  hub.during = () => { throw new AppError('unreachable'); };
+  await a.sync();
+  equal([a.syncer.error.code, hub.published], ['unreachable', 0]);
+});
+
+timers.forEach((syncer) => syncer.stop());
