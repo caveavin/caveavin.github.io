@@ -11,7 +11,7 @@ export const MESSAGES = {
   fr: {
     'app.name': 'Cave à vin',
     'tab.plan': 'Cave',
-    'tab.list': 'Bouteilles',
+    'tab.list': 'Vins',
     'tab.wishes': 'Envies',
     'tab.history': 'Consommées',
     'tab.settings': 'Réglages',
@@ -198,7 +198,7 @@ export const MESSAGES = {
   en: {
     'app.name': 'Wine cellar',
     'tab.plan': 'Cellar',
-    'tab.list': 'Bottles',
+    'tab.list': 'Wines',
     'tab.wishes': 'Wishes',
     'tab.history': 'Consumed',
     'tab.settings': 'Settings',

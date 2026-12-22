@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+### Changed
+
+- The "Bottles" tab is now called "Wines".
+  ([#49](https://github.com/caveavin/caveavin.github.io/issues/49))
+
 ## 0.11.0 - 2026-12-22
 
 **Update every device.** This version changes the data format. A device on an older version keeps its data, but stops
