@@ -5,6 +5,26 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-22
+
+### Added
+
+- English interface, in addition to French. The app follows the language of the device, and the choice can be changed in
+  the settings.
+- ESLint and type checking, required for each change. Development only: the published app still has no dependency.
+
+### Changed
+
+- The guides quote the English labels.
+- App split into layered modules, with rules checked by the tests. Errors are identified by codes.
+- End-to-end tests in Firefox, run on GitHub for each change.
+- `main` only accepts pull requests whose tests pass.
+- Prices are displayed in the format of the chosen language.
+
+### Fixed
+
+- Stopping synchronization during an exchange no longer lets its result through.
+
 ## 0.5.0 - 2026-12-22
 
 ### Added

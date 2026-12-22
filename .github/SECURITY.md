@@ -17,7 +17,7 @@ GitHub repository chosen by the user.
 | Cellar sent to a public repository | The app checks that the repository is private before each synchronization |
 | Data or token sent elsewhere | The Content-Security-Policy only allows the app's own site and `api.github.com` |
 | Code injected through user input or an imported file | Files are validated, and text is never interpreted as HTML |
-| Compromised dependency | The app has no dependency |
+| Compromised dependency | The published app has none. Development tools have locked versions and are never published |
 | Token leaked with the data | The token is in neither the export nor the shared file |
 
 ## Accepted risks

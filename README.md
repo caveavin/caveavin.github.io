@@ -3,7 +3,7 @@
 An installable web app (PWA) to organize a wine cellar: shelf map, bottle records, search and history of drunk bottles.
 It works offline, with no mandatory account, no dependency and no build step.
 
-**[Open the app](https://godpo6.github.io/cave-a-vin/)** (the interface is in French)
+**[Open the app](https://godpo6.github.io/cave-a-vin/)** (in English or French)
 
 ![Cellar map with fictional bottles](docs/plan.png)
 
@@ -14,6 +14,7 @@ It works offline, with no mandatory account, no dependency and no build step.
 - Search by text or color, and a "drink soon" filter.
 - History of drunk bottles, with rating and impressions.
 - JSON export and import.
+- English and French interface.
 - Optional synchronization between devices through a private GitHub repository.
 
 ## Documentation
@@ -40,6 +41,7 @@ private GitHub repository you choose. Clearing the browser's data erases the loc
 | `tests/` | Tests, and one sample file per data format |
 | `docs/` | Documentation |
 | `scripts/` | Version management |
+| `types/` | Data types, for checking only |
 | `.github/` | Workflows, templates, contributing and security policies |
 
 ## Running locally
@@ -52,10 +54,17 @@ Then open <http://localhost:8000/app/>.
 
 ## Tests
 
-In the browser, at <http://localhost:8000/tests/>, or with Node.js 20 or later:
+In the browser, at <http://localhost:8000/tests/>, or with Node.js 22 or later:
+
+    npm test
+
+To check the code with ESLint and TypeScript, install the development tools once with `npm ci --ignore-scripts`, then:
 
     npm run check
-    npm test
+
+The end-to-end tests drive a real Firefox and also run the unit tests. They need Python 3 and Firefox:
+
+    python3 tests/e2e/run.py
 
 ## AI assistance
 

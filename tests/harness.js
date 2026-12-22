@@ -9,16 +9,18 @@ export function equal(a, b) {
   if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${JSON.stringify(a)} ≠ ${JSON.stringify(b)}`);
 }
 
-export function throws(fn) {
-  try { fn(); } catch { return; }
+const checkCode = (error, code) => {
+  if (error.code !== code) throw new Error(`expected error "${code}", got "${error.code ?? error.message}"`);
+};
+
+// Both check the error code, never the displayed text.
+export function throws(fn, code) {
+  try { fn(); } catch (error) { checkCode(error, code); return; }
   throw new Error('no error thrown');
 }
 
-export async function rejects(promise, text) {
-  try { await promise; } catch (e) {
-    if (!e.message.includes(text)) throw new Error(`unexpected message: ${e.message}`);
-    return;
-  }
+export async function rejects(promise, code) {
+  try { await promise; } catch (error) { checkCode(error, code); return; }
   throw new Error('no error thrown');
 }
 
@@ -31,12 +33,13 @@ export async function read(path) {
   return response.text();
 }
 
-export function report(id) {
-  const text = results.splice(0).join('\n');
+export function report() {
+  const failures = results.filter((line) => line.startsWith('FAIL')).length;
+  const text = [...results, `${results.length} tests, ${failures} failed`].join('\n');
   if (globalThis.document) {
-    document.getElementById(id).textContent = text;
+    document.getElementById('results').textContent = text;
   } else {
     console.log(text);
-    if (text.includes('FAIL')) process.exitCode = 1;
+    if (failures) process.exitCode = 1;
   }
 }
