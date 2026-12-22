@@ -2,6 +2,8 @@
 
 <!-- What, and why? -->
 
+Closes #
+
 ## Checklist
 
 - [ ] Tests pass

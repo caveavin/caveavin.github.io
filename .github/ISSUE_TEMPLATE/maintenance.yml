@@ -1,0 +1,17 @@
+name: Maintenance
+description: Tests, tooling, workflows, refactoring or hardening
+labels: [maintenance]
+body:
+  - type: markdown
+    attributes:
+      value: "This issue is public: no token and no real cellar data."
+  - type: textarea
+    id: need
+    attributes:
+      label: What needs to be done, and why?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Expected result

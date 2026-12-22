@@ -23,7 +23,8 @@ It works offline, with no mandatory account, no dependency and no build step.
 |---|---|
 | [User guide](docs/user-guide.md) | Installing the app, managing bottles, setting up synchronization |
 | [Troubleshooting](docs/troubleshooting.md) | Messages, expired token, lost phone, recovering data |
-| [Technical documentation](docs/technical.md) | Architecture, data format, merge rules, design choices |
+| [Technical documentation](docs/technical.md) | Scope, architecture, data format, merge rules, design choices, repository settings |
+| [Issues](https://github.com/godpo6/cave-a-vin/issues) | Planned work, ideas and known problems |
 | [Security](.github/SECURITY.md) | Security model, accepted risks, reporting a vulnerability |
 | [Contributing](.github/CONTRIBUTING.md) | Submitting a change, publishing a release |
 | [Changelog](CHANGELOG.md) | Changes in each version |

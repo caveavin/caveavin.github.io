@@ -1,15 +1,37 @@
 # Contributing
 
-Bug reports and suggestions are welcome. For a significant change, please open an issue first.
+Bug reports and suggestions are welcome.
+
+## Issues
+
+Every feature, fix or improvement starts from an issue, which explains the need. Search the existing ones first. Each issue
+has one category:
+
+| Label | Use it for | Changelog section |
+|---|---|---|
+| `feature` | Something the app cannot do yet | Added |
+| `bug` | Something that does not work as expected | Fixed |
+| `enhancement` | Improvement of something that already exists | Changed |
+| `documentation` | Guides and technical documentation | Changed, if useful to readers |
+| `maintenance` | Tests, tooling, workflows, refactoring or hardening | Changed or Security |
+
+`idea` is added to a category when nothing is decided yet. Work only starts once the maintainer has removed this label.
+
+- One issue per need. A problem found along the way gets its own issue, unless it blocks the current one.
+- The list of open issues is the only list of planned work: do not keep another one in the documentation.
+- Issues are public: no token, no real cellar data. Vulnerabilities are never reported in an issue, see the
+  [security policy](SECURITY.md).
+- Exception: the monthly pull requests from Dependabot need no issue.
 
 ## Submitting a change
 
-1. Create a branch from `main`.
+1. Choose or open the issue, then create a branch from `main`, named after the category and the subject, such as
+   `feature/csv-export` or `fix/search-accents`.
 2. Change the code, and add a unit test for any new rule. Add an end-to-end test for a new user journey.
 3. Check that the tests pass (see the [README](../README.md#tests)).
 4. Update `docs/` if needed, and the "Unreleased" section of the [changelog](../CHANGELOG.md).
-5. Open a pull request. `main` only accepts changes that way, once the
-   automatic checks pass.
+5. Open a pull request with `Closes #N` in its description, so that merging it closes the issue. `main` only accepts
+   changes that way, once the automatic checks pass on an up-to-date branch. Merge with a merge commit.
 
 ## Principles
 
@@ -38,7 +60,15 @@ To publish a release, first run `python3 scripts/version.py X.Y.Z` in a pull req
     git push origin vX.Y.Z
 
 GitHub then checks the version numbers, runs the tests and creates the release with the notes from the changelog.
-Deploying the app remains a separate manual step.
+A published version tag can be neither moved nor deleted: a mistake is fixed by a new version.
+
+Deploying the app remains a separate manual step, from `main`:
+
+    gh workflow run pages.yml --ref main
+
+Then check that the *Release* and *Deploy* workflows succeeded, and that
+<https://godpo6.github.io/cave-a-vin/js/version.js> shows the new version. A change that does not touch `app/` needs neither
+a new version nor a deployment: it stays under "Unreleased" until the next one.
 
 ## AI assistance
 

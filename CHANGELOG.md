@@ -10,6 +10,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 - User guide: installing the app with Firefox on Linux.
 - End-to-end test of the procedure that restores an earlier state of the cellar.
 
+### Changed
+
+- Every change starts from an issue with a category. The project rules, scope and repository settings are documented.
+
 ### Security
 
 - Release workflow: third-party tools no longer run in the job that can write to the repository.
