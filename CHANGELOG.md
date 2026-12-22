@@ -8,6 +8,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 ### Added
 
 - User guide: installing the app with Firefox on Linux.
+- End-to-end test of the procedure that restores an earlier state of the cellar.
+
+### Security
+
+- Release workflow: third-party tools no longer run in the job that can write to the repository.
+- GitHub actions are pinned to a commit.
 
 ## 0.6.0 - 2026-12-22
 

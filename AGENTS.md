@@ -19,6 +19,7 @@ These rules come on top of [CONTRIBUTING.md](.github/CONTRIBUTING.md), which mus
 - Pushing code, merging, deploying or publishing a release.
 - Adding a dependency (including a development tool), an external service or a network call.
 - Changing workflows, permissions, the license or repository settings.
+  In workflows, pin actions to a commit and never run third-party tools in a job that can write.
 - Changing the format of saved data, or deleting data.
 
 ## Language
