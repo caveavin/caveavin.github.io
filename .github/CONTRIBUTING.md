@@ -17,7 +17,8 @@ Bug reports and suggestions are welcome. For a significant change, please open a
 - User input is displayed with `textContent`, never with `innerHTML`.
 - Everything in `app/` is published. A new app file must also be added to the list in `app/sw.js`.
 - No real data, backup or token in the repository: use fictional bottles.
-- Documentation, code and comments are in English. The app interface is in French.
+- Documentation, code and comments are in English.
+- Text displayed by the app goes in `app/i18n.js`, in every language. The tests report missing or unused messages.
 
 ## Versions
 

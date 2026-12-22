@@ -16,21 +16,21 @@
     <h1>Cave à vin</h1>
     <span id="count"></span>
     <button type="button" id="sync" hidden></button>
-    <button type="button" id="add" class="primary">+ Ajouter</button>
+    <button type="button" id="add" class="primary" data-i18n="header.add"></button>
   </header>
   <nav>
-    <button type="button" data-view="plan">Plan</button>
-    <button type="button" data-view="list">Liste</button>
-    <button type="button" data-view="history">Bues</button>
-    <button type="button" data-view="settings">Réglages</button>
-    <button type="button" data-view="about">À propos</button>
+    <button type="button" data-view="plan" data-i18n="tab.plan"></button>
+    <button type="button" data-view="list" data-i18n="tab.list"></button>
+    <button type="button" data-view="history" data-i18n="tab.history"></button>
+    <button type="button" data-view="settings" data-i18n="tab.settings"></button>
+    <button type="button" data-view="about" data-i18n="tab.about"></button>
   </nav>
   <div id="filters">
-    <input type="search" id="search" placeholder="Rechercher un vin…" aria-label="Rechercher un vin">
-    <select id="color" aria-label="Couleur"><option value="">Toutes les couleurs</option></select>
-    <label><input type="checkbox" id="due"> À boire bientôt</label>
+    <input type="search" id="search" data-i18n-label="filter.search">
+    <select id="color" data-i18n-label="filter.color"></select>
+    <label><input type="checkbox" id="due"> <span data-i18n="filter.due"></span></label>
   </div>
-  <div id="moving" hidden><span id="moving-text"></span><button type="button" id="cancel-move">Annuler</button></div>
+  <div id="moving" hidden><span id="moving-text"></span><button type="button" id="cancel-move" data-i18n="common.cancel"></button></div>
   <main></main>
   <footer id="version"></footer>
   <dialog></dialog>

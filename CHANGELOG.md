@@ -5,6 +5,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-22
+
+### Added
+
+- English interface, in addition to French. The app follows the language of the device, and the choice can be changed in
+  the settings.
+
+### Changed
+
+- The guides quote the English labels.
+- Prices are displayed in the format of the chosen language.
+
 ## 0.5.0 - 2026-12-22
 
 ### Added

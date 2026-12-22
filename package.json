@@ -1,13 +1,13 @@
 {
   "name": "cave-a-vin",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Web app to organize a wine cellar",
   "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server 8000 --bind 127.0.0.1",
-    "check": "node --check app/app.js && node --check app/model.js && node --check app/sync.js && node --check app/sw.js",
-    "test": "node tests/model.test.js && node tests/sync.test.js"
+    "check": "node --check app/app.js && node --check app/i18n.js && node --check app/model.js && node --check app/sync.js && node --check app/sw.js",
+    "test": "node tests/model.test.js && node tests/sync.test.js && node tests/i18n.test.js"
   }
 }

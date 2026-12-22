@@ -1,3 +1,4 @@
+import { LANGUAGES, isLanguage, language, locale, preferredLanguage, setLanguage, t } from './i18n.js';
 import * as cave from './model.js';
 import { isRepo, synchronize } from './sync.js';
 import { VERSION } from './version.js';
@@ -5,6 +6,7 @@ import { VERSION } from './version.js';
 const KEY = 'cave-a-vin';
 const PROJECT = 'https://github.com/godpo6/cave-a-vin';
 const SYNC_KEY = 'cave-a-vin-synchro'; // repository and token, on this device only
+const LANGUAGE_KEY = 'cave-a-vin-language'; // on this device only: each person chooses their own
 const CAPACITY = 8; // slots per level on a new shelf
 const $ = (selector) => document.querySelector(selector);
 
@@ -15,6 +17,9 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 const button = (text, onclick, className = '') => el('button', { type: 'button', textContent: text, onclick, className });
+
+const savedLanguage = localStorage.getItem(LANGUAGE_KEY);
+setLanguage(isLanguage(savedLanguage) ? savedLanguage : preferredLanguage(navigator.languages));
 
 let blocked = null; // message shown when local data is newer than the app
 let state = load();
@@ -36,7 +41,7 @@ function load() {
       return cave.createCellar(1, CAPACITY); // display only: nothing will be saved
     }
     localStorage.setItem(`${KEY}-illisible`, saved); // never lose the original
-    alert('Les données enregistrées sont illisibles. Une copie a été conservée ; une cave vide est affichée.');
+    alert(t('error.unreadableLocal'));
     return cave.createCellar(1, CAPACITY);
   }
 }
@@ -96,11 +101,11 @@ async function runSync() {
 function renderSync() {
   const node = $('#sync');
   node.hidden = !syncConfig() && !blocked;
-  const time = sync.last?.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  if (sync.running) node.textContent = 'Synchronisation…';
-  else if (blocked || sync.error?.newer) node.textContent = "⚠ Mettre l'application à jour";
-  else if (sync.error) node.textContent = sync.error.offline ? 'Hors ligne' : '⚠ Synchro en échec';
-  else node.textContent = time ? `Synchronisé à ${time}` : 'Synchroniser';
+  const time = sync.last?.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+  if (sync.running) node.textContent = t('sync.running');
+  else if (blocked || sync.error?.newer) node.textContent = t('sync.update');
+  else if (sync.error) node.textContent = sync.error.offline ? t('sync.offline') : t('sync.failed');
+  else node.textContent = time ? t('sync.done', time) : t('sync.now');
 }
 
 const label = (b) => [b.name, b.vintage].filter(Boolean).join(' ');
@@ -109,14 +114,14 @@ const found = (b) => cave.matches(b, filters.query, filters.color, filters.due);
 
 function render() {
   const bottles = cave.stock(state);
-  $('#count').textContent = `${bottles.length} bouteille${bottles.length > 1 ? 's' : ''}`;
+  $('#count').textContent = t('header.count', bottles.length);
   for (const tab of document.querySelectorAll('nav button')) tab.classList.toggle('active', tab.dataset.view === view);
   if (moving && !bottles.some((b) => b.id === moving)) moving = null; // drunk or deleted on the other phone
   $('#filters').hidden = !['plan', 'list'].includes(view);
   $('#moving').hidden = !moving;
   if (moving) {
     const bottle = state.bottles.find((b) => b.id === moving);
-    $('#moving-text').textContent = `Touchez la destination de « ${label(bottle)} »`;
+    $('#moving-text').textContent = t('plan.moving', label(bottle));
   }
   const main = $('main');
   const scroll = main.querySelector('.shelves')?.scrollLeft ?? 0;
@@ -128,7 +133,7 @@ function render() {
 function renderPlan() {
   const cellar = el('div', { className: 'shelves' });
   for (const shelf of cave.shelves(state)) {
-    const card = el('section', { className: 'shelf' }, el('h2', { textContent: `Étagère ${shelf.name}` }));
+    const card = el('section', { className: 'shelf' }, el('h2', { textContent: t('plan.shelf', shelf.name) }));
     shelf.levels.forEach((capacity, level) => {
       const row = el('div', { className: 'level' });
       row.style.setProperty('--slots', capacity);
@@ -140,7 +145,7 @@ function renderPlan() {
   const loose = cave.unplaced(state);
   return [
     cellar,
-    loose.length ? el('section', {}, el('h2', { textContent: `Non rangées (${loose.length})` }), bottleList(loose.filter(found))) : null,
+    loose.length ? el('section', {}, el('h2', { textContent: t('plan.unplaced', loose.length) }), bottleList(loose.filter(found))) : null,
   ].filter(Boolean);
 }
 
@@ -154,7 +159,7 @@ function renderSlot(position) {
     else openForm(null, position);
   }, 'slot');
   node.textContent = position.slot + 1;
-  node.title = bottle ? `${where} : ${label(bottle)}` : `${where} : libre`;
+  node.title = t('plan.slot', where, bottle ? label(bottle) : t('plan.free'));
   node.setAttribute('aria-label', node.title);
   if (bottle) {
     node.classList.add('full', bottle.color);
@@ -166,61 +171,65 @@ function renderSlot(position) {
 }
 
 function bottleList(bottles) {
-  if (!bottles.length) return el('p', { className: 'empty', textContent: 'Aucune bouteille.' });
+  if (!bottles.length) return el('p', { className: 'empty', textContent: t('list.empty') });
   return el('ul', {}, ...bottles.map((b) => {
     const item = button('', () => openBottle(b), 'item');
     item.append(
       el('span', { className: `dot ${b.color}` }),
       el('span', {}, el('strong', { textContent: label(b) }),
-        el('small', { textContent: [b.appellation, b.producer, cave.address(state, b.position), cave.isDue(b) && 'à boire'].filter(Boolean).join(' · ') })),
+        el('small', { textContent: [b.appellation, b.producer, cave.address(state, b.position), cave.isDue(b) && t('list.due')].filter(Boolean).join(' · ') })),
     );
     return el('li', {}, item);
   }));
 }
 
 function renderList() {
-  const sorted = cave.stock(state).filter(found).sort((a, b) => a.name.localeCompare(b.name, 'fr') || (a.vintage ?? 0) - (b.vintage ?? 0));
+  const sorted = cave.stock(state).filter(found).sort((a, b) => a.name.localeCompare(b.name, locale()) || (a.vintage ?? 0) - (b.vintage ?? 0));
   return [bottleList(sorted)];
 }
 
 function renderHistory() {
   const drunk = cave.history(state);
-  if (!drunk.length) return [el('p', { className: 'empty', textContent: "Aucune bouteille bue pour l'instant." })];
+  if (!drunk.length) return [el('p', { className: 'empty', textContent: t('history.empty') })];
   return [el('ul', {}, ...drunk.map((b) => el('li', { className: 'item' }, el('span', { className: `dot ${b.color}` }),
     el('span', {}, el('strong', { textContent: label(b) }),
-      el('small', { textContent: [new Date(b.consumedAt).toLocaleDateString('fr-FR'), b.rating && '★'.repeat(b.rating), b.comment].filter(Boolean).join(' · ') })))))];
+      el('small', { textContent: [new Date(b.consumedAt).toLocaleDateString(locale()), b.rating && '★'.repeat(b.rating), b.comment].filter(Boolean).join(' · ') })))))];
 }
 
 function renderSettings() {
   const shelfSettings = cave.shelves(state).map((shelf) => el('fieldset', {},
-    el('legend', { textContent: `Étagère ${shelf.name}` }),
-    ...shelf.levels.map((capacity, level) => el('label', { textContent: `Niveau ${level + 1}` },
+    el('legend', { textContent: t('plan.shelf', shelf.name) }),
+    ...shelf.levels.map((capacity, level) => el('label', { textContent: t('settings.level', level + 1) },
       el('input', {
         type: 'number', min: 1, max: cave.MAX_CAPACITY, value: capacity,
         onchange: (e) => { if (!change(() => cave.resizeLevel(state, shelf.id, level, Number(e.target.value)))) render(); },
       }))),
-    button("Supprimer l'étagère", () => {
-      if (confirm(`Supprimer l'étagère ${shelf.name} ?`)) change(() => cave.removeShelf(state, shelf.id));
+    button(t('settings.removeShelf'), () => {
+      if (confirm(t('settings.confirmRemoveShelf', shelf.name))) change(() => cave.removeShelf(state, shelf.id));
     }, 'danger'),
   ));
   const file = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: importBackup });
+  const languages = el('select', { onchange: (e) => changeLanguage(e.target.value) },
+    ...Object.entries(LANGUAGES).map(([value, textContent]) => el('option', { value, textContent, lang: value })));
+  languages.value = language();
   return [
+    el('label', { textContent: `${t('settings.language')} ` }, languages),
     ...shelfSettings,
-    button('Ajouter une étagère', () => change(() => cave.addShelf(state, CAPACITY))),
-    el('h2', { textContent: 'Synchronisation' }),
-    el('p', { textContent: syncConfig() ? `Dépôt : ${syncConfig().repo}` : 'Partagez la cave entre plusieurs appareils au moyen d\'un dépôt GitHub privé.' }),
-    button(syncConfig() ? 'Changer le dépôt ou le jeton' : 'Configurer', openSyncForm),
-    syncConfig() && button('Arrêter la synchronisation', () => {
-      if (!confirm('Arrêter la synchronisation et effacer le jeton de cet appareil ? La cave reste enregistrée ici.')) return;
+    button(t('settings.addShelf'), () => change(() => cave.addShelf(state, CAPACITY))),
+    el('h2', { textContent: t('sync.title') }),
+    el('p', { textContent: syncConfig() ? t('sync.repo', syncConfig().repo) : t('sync.intro') }),
+    button(syncConfig() ? t('sync.change') : t('sync.setUp'), openSyncForm),
+    syncConfig() && button(t('sync.stop'), () => {
+      if (!confirm(t('sync.confirmStop'))) return;
       localStorage.removeItem(SYNC_KEY);
       Object.assign(sync, { error: null, last: null });
       renderSync();
       render();
     }, 'danger'),
-    el('h2', { textContent: 'Sauvegarde' }),
-    el('p', { textContent: "Une copie des données reste sur cet appareil. Exportez-la régulièrement : vider les données du navigateur les efface." }),
-    button('Exporter la cave', exportBackup),
-    button('Importer une sauvegarde', () => file.click()),
+    el('h2', { textContent: t('backup.title') }),
+    el('p', { textContent: t('backup.help') }),
+    button(t('backup.export'), exportBackup),
+    button(t('backup.import'), () => file.click()),
     file,
   ].filter(Boolean);
 }
@@ -229,43 +238,43 @@ function renderAbout() {
   const link = (text, path) => el('li', {}, el('a', { href: PROJECT + path, target: '_blank', rel: 'noopener noreferrer', textContent: text }));
   return [
     el('h2', { textContent: 'Cave à vin' }),
-    el('p', { textContent: `Version ${VERSION}. Application libre et gratuite pour organiser une cave à vin.` }),
-    el('h2', { textContent: 'Licence' }),
-    el('p', { textContent: '© 2026 Vivien Godard. Distribuée sous licence MIT : vous pouvez l\'utiliser, la modifier et la partager en conservant cette mention. Elle est fournie sans aucune garantie.' }),
-    el('p', { textContent: 'L\'application n\'utilise aucune bibliothèque tierce.' }),
-    el('h2', { textContent: 'Vos données' }),
-    el('p', { textContent: 'Elles restent sur cet appareil. Si vous activez la synchronisation, elles sont aussi enregistrées dans le dépôt GitHub privé que vous avez choisi. L\'application ne contient ni publicité ni mesure d\'audience.' }),
-    el('h2', { textContent: 'Assistance IA' }),
-    el('p', { textContent: 'Le code est écrit en grande partie avec Claude Code et n\'a pas fait l\'objet d\'un audit de sécurité indépendant. L\'application elle-même n\'utilise aucune IA.' }),
-    el('h2', { textContent: 'Liens' }),
+    el('p', { textContent: t('about.intro', VERSION) }),
+    el('h2', { textContent: t('about.license') }),
+    el('p', { textContent: t('about.licenseText') }),
+    el('p', { textContent: t('about.dependencies') }),
+    el('h2', { textContent: t('about.data') }),
+    el('p', { textContent: t('about.dataText') }),
+    el('h2', { textContent: t('about.ai') }),
+    el('p', { textContent: t('about.aiText') }),
+    el('h2', { textContent: t('about.links') }),
     el('ul', {},
-      link('Texte de la licence (en anglais)', '/blob/main/LICENSE'),
-      link('Guide d\'utilisation (en anglais)', '/blob/main/docs/user-guide.md'),
-      link('Nouveautés de chaque version', '/releases'),
-      link('Code source', ''),
-      link('Signaler un problème', '/issues')),
+      link(t('about.licenseLink'), '/blob/main/LICENSE'),
+      link(t('about.guideLink'), '/blob/main/docs/user-guide.md'),
+      link(t('about.releasesLink'), '/releases'),
+      link(t('about.sourceLink'), ''),
+      link(t('about.issuesLink'), '/issues')),
   ];
 }
 
 function openSyncForm() {
-  const repo = el('input', { value: syncConfig()?.repo ?? '', placeholder: 'propriétaire/nom', required: true, autocapitalize: 'none', autocomplete: 'off', spellcheck: false });
+  const repo = el('input', { value: syncConfig()?.repo ?? '', placeholder: t('sync.repoPlaceholder'), required: true, autocapitalize: 'none', autocomplete: 'off', spellcheck: false });
   const token = el('input', { type: 'password', required: true, autocomplete: 'off' });
   showDialog(el('form', {
     onsubmit: (e) => {
       e.preventDefault();
       const config = { repo: repo.value.trim(), token: token.value.trim() };
-      if (!isRepo(config.repo)) { alert('Indiquez le dépôt sous la forme propriétaire/nom.'); return; }
+      if (!isRepo(config.repo)) { alert(t('error.repoFormat')); return; }
       localStorage.setItem(SYNC_KEY, JSON.stringify(config));
       closeDialog();
       render();
       runSync();
     },
   },
-  el('h2', { textContent: 'Synchronisation' }),
-  el('label', { textContent: 'Dépôt GitHub privé' }, repo),
-  el('label', { textContent: 'Jeton limité à ce dépôt' }, token),
-  el('p', { textContent: 'Le jeton reste sur cet appareil et n\'est envoyé qu\'à GitHub.' }),
-  el('div', { className: 'actions' }, el('button', { textContent: 'Enregistrer', className: 'primary' }), button('Annuler', closeDialog))));
+  el('h2', { textContent: t('sync.title') }),
+  el('label', { textContent: t('sync.repoInput') }, repo),
+  el('label', { textContent: t('sync.tokenInput') }, token),
+  el('p', { textContent: t('sync.tokenHelp') }),
+  el('div', { className: 'actions' }, el('button', { textContent: t('common.save'), className: 'primary' }), button(t('common.cancel'), closeDialog))));
 }
 
 function exportBackup() {
@@ -280,10 +289,10 @@ async function importBackup(event) {
   try {
     const data = cave.parseBackup(await file.text());
     if (syncConfig()) {
-      if (confirm('Fusionner cette sauvegarde avec la cave synchronisée ? Les modifications les plus récentes sont conservées.')) {
+      if (confirm(t('backup.confirmMerge'))) {
         change(() => { state = cave.merge(data, state); });
       }
-    } else if (confirm('Remplacer toute la cave actuelle par cette sauvegarde ?')) change(() => { state = data; });
+    } else if (confirm(t('backup.confirmReplace'))) change(() => { state = data; });
   } catch (error) {
     alert(error.message);
   }
@@ -298,31 +307,31 @@ const closeDialog = () => $('dialog').close();
 
 function openBottle(bottle) {
   const rows = [
-    ['Emplacement', cave.address(state, bottle.position)],
-    ['Couleur', cave.COLORS[bottle.color]],
-    ['Domaine', bottle.producer],
-    ['Appellation', bottle.appellation],
-    ['Prix', bottle.price != null && `${bottle.price} €`],
-    ['À boire', (bottle.drinkFrom || bottle.drinkTo) && `${bottle.drinkFrom ?? '…'} – ${bottle.drinkTo ?? '…'}`],
-    ['Notes', bottle.notes],
+    [t('bottle.location'), cave.address(state, bottle.position)],
+    [t('bottle.color'), t(`color.${bottle.color}`)],
+    [t('bottle.producer'), bottle.producer],
+    [t('bottle.appellation'), bottle.appellation],
+    [t('bottle.price'), bottle.price != null && bottle.price.toLocaleString(locale(), { style: 'currency', currency: 'EUR' })],
+    [t('bottle.window'), (bottle.drinkFrom || bottle.drinkTo) && `${bottle.drinkFrom ?? '…'} – ${bottle.drinkTo ?? '…'}`],
+    [t('bottle.notes'), bottle.notes],
   ].filter(([, value]) => value);
   showDialog(
     el('h2', { textContent: label(bottle) }),
     el('dl', {}, ...rows.flatMap(([term, value]) => [el('dt', { textContent: term }), el('dd', { textContent: value })])),
     el('div', { className: 'actions' },
-      button("J'ai bu cette bouteille", () => openDrink(bottle), 'primary'),
-      button('Déplacer', () => { moving = bottle.id; view = 'plan'; closeDialog(); render(); }),
-      bottle.position && button('Sortir du plan', () => { closeDialog(); change(() => cave.moveBottle(state, bottle.id, null)); }),
-      button('Modifier', () => openForm(bottle)),
-      button('Supprimer', () => {
-        if (confirm('Supprimer cette fiche sans la compter comme bue ?')) { closeDialog(); change(() => cave.deleteBottle(state, bottle.id)); }
+      button(t('bottle.drink'), () => openDrink(bottle), 'primary'),
+      button(t('bottle.move'), () => { moving = bottle.id; view = 'plan'; closeDialog(); render(); }),
+      bottle.position && button(t('bottle.unplace'), () => { closeDialog(); change(() => cave.moveBottle(state, bottle.id, null)); }),
+      button(t('common.edit'), () => openForm(bottle)),
+      button(t('common.delete'), () => {
+        if (confirm(t('bottle.confirmDelete'))) { closeDialog(); change(() => cave.deleteBottle(state, bottle.id)); }
       }, 'danger'),
-      button('Fermer', closeDialog)),
+      button(t('common.close'), closeDialog)),
   );
 }
 
 function openDrink(bottle) {
-  const rating = el('select', { name: 'rating' }, el('option', { value: '', textContent: 'Sans note' }),
+  const rating = el('select', { name: 'rating' }, el('option', { value: '', textContent: t('drink.noRating') }),
     ...[1, 2, 3, 4, 5].map((n) => el('option', { value: n, textContent: '★'.repeat(n) })));
   const comment = el('textarea', { rows: 3 });
   const form = el('form', {
@@ -332,16 +341,16 @@ function openDrink(bottle) {
     },
   },
   el('h2', { textContent: label(bottle) }),
-  el('label', { textContent: 'Note' }, rating),
-  el('label', { textContent: 'Impressions' }, comment),
-  el('div', { className: 'actions' }, el('button', { textContent: 'Valider', className: 'primary' }), button('Annuler', closeDialog)));
+  el('label', { textContent: t('drink.rating') }, rating),
+  el('label', { textContent: t('drink.comment') }, comment),
+  el('div', { className: 'actions' }, el('button', { textContent: t('drink.confirm'), className: 'primary' }), button(t('common.cancel'), closeDialog)));
   showDialog(form);
 }
 
 function openForm(bottle, position = null) {
   const input = (name, text, type = 'text', extra = {}) => el('label', { textContent: text },
     el('input', { name, type, value: bottle?.[name] ?? '', ...extra }));
-  const color = el('select', { name: 'color' }, ...Object.entries(cave.COLORS).map(([value, textContent]) => el('option', { value, textContent })));
+  const color = el('select', { name: 'color' }, ...colorOptions());
   color.value = bottle?.color ?? 'rouge';
   const year = { min: 1800, max: 2200 };
   const loose = !bottle && position ? cave.unplaced(state) : [];
@@ -355,34 +364,53 @@ function openForm(bottle, position = null) {
       if (ok) closeDialog();
     },
   },
-  el('h2', { textContent: bottle ? 'Modifier' : `Ajouter ${position ? `en ${cave.address(state, position)}` : 'sans emplacement'}` }),
-  loose.length ? el('label', { textContent: 'Ranger ici une bouteille existante' }, el('select', {
+  el('h2', { textContent: bottle ? t('common.edit') : position ? t('form.addAt', cave.address(state, position)) : t('form.addUnplaced') }),
+  loose.length ? el('label', { textContent: t('form.existing') }, el('select', {
     onchange: (e) => { if (change(() => cave.moveBottle(state, e.target.value, position))) closeDialog(); },
-  }, el('option', { value: '', textContent: 'Choisir…' }), ...loose.map((b) => el('option', { value: b.id, textContent: label(b) })))) : null,
-  input('name', 'Nom du vin', 'text', { required: true }),
-  el('label', { textContent: 'Couleur' }, color),
-  input('vintage', 'Millésime', 'number', year),
-  input('producer', 'Domaine'),
-  input('appellation', 'Appellation'),
-  bottle ? null : input('quantity', 'Quantité', 'number', { min: 1, max: 100, value: 1, required: true }),
-  input('price', 'Prix (€)', 'number', { min: 0, step: '0.01' }),
-  input('drinkFrom', 'À boire à partir de', 'number', year),
-  input('drinkTo', 'À boire avant', 'number', year),
-  el('label', { textContent: 'Notes' }, el('textarea', { name: 'notes', rows: 3, value: bottle?.notes ?? '' })),
-  el('div', { className: 'actions' }, el('button', { textContent: 'Enregistrer', className: 'primary' }), button('Annuler', closeDialog)));
+  }, el('option', { value: '', textContent: t('form.choose') }), ...loose.map((b) => el('option', { value: b.id, textContent: label(b) })))) : null,
+  input('name', t('bottle.name'), 'text', { required: true }),
+  el('label', { textContent: t('bottle.color') }, color),
+  input('vintage', t('bottle.vintage'), 'number', year),
+  input('producer', t('bottle.producer')),
+  input('appellation', t('bottle.appellation')),
+  bottle ? null : input('quantity', t('bottle.quantity'), 'number', { min: 1, max: 100, value: 1, required: true }),
+  input('price', t('bottle.priceInput'), 'number', { min: 0, step: '0.01' }),
+  input('drinkFrom', t('bottle.drinkFrom'), 'number', year),
+  input('drinkTo', t('bottle.drinkTo'), 'number', year),
+  el('label', { textContent: t('bottle.notes') }, el('textarea', { name: 'notes', rows: 3, value: bottle?.notes ?? '' })),
+  el('div', { className: 'actions' }, el('button', { textContent: t('common.save'), className: 'primary' }), button(t('common.cancel'), closeDialog)));
   showDialog(form);
+}
+
+const colorOptions = () => cave.COLORS.map((value) => el('option', { value, textContent: t(`color.${value}`) }));
+
+// Translates the fixed parts of index.html, marked with data-i18n attributes.
+function translatePage() {
+  document.documentElement.lang = language();
+  for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = t(node.dataset.i18n);
+  for (const node of document.querySelectorAll('[data-i18n-label]')) node.setAttribute('aria-label', t(node.dataset.i18nLabel));
+  $('#search').placeholder = t('filter.search');
+  $('#color').replaceChildren(el('option', { value: '', textContent: t('filter.allColors') }), ...colorOptions());
+  $('#color').value = filters.color;
+}
+
+function changeLanguage(code) {
+  setLanguage(code);
+  localStorage.setItem(LANGUAGE_KEY, code);
+  translatePage();
+  render();
+  renderSync();
 }
 
 for (const tab of document.querySelectorAll('nav button')) tab.onclick = () => { view = tab.dataset.view; render(); };
 $('#add').onclick = () => openForm(null);
 $('#cancel-move').onclick = () => { moving = null; render(); };
 $('#search').oninput = (e) => { filters.query = e.target.value; render(); };
-$('#color').append(...Object.entries(cave.COLORS).map(([value, textContent]) => el('option', { value, textContent })));
 $('#color').onchange = (e) => { filters.color = e.target.value; render(); };
 $('#due').onchange = (e) => { filters.due = e.target.checked; render(); };
 $('#sync').onclick = () => {
   if (blocked || sync.error?.newer) {
-    if (confirm(`${blocked ?? sync.error.message}\n\nRecharger l'application maintenant ?`)) location.reload();
+    if (confirm(t('sync.confirmReload', blocked ?? sync.error.message))) location.reload();
     return;
   }
   if (sync.error) alert(sync.error.message);
@@ -394,6 +422,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) sche
 addEventListener('storage', (e) => { if (e.key === KEY) { blocked = null; state = load(); render(); renderSync(); } });
 
 $('#version').textContent = `Version ${VERSION}`;
+translatePage();
 render();
 renderSync();
 scheduleSync();

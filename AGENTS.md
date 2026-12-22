@@ -23,7 +23,8 @@ These rules come on top of [CONTRIBUTING.md](.github/CONTRIBUTING.md), which mus
 ## Language
 
 - English: documentation, code, comments, tests, tooling and commit messages.
-- French: everything the app displays, including error messages from `model.js` and `sync.js`.
+- Text displayed by the app: only in `app/i18n.js`, in every supported language. No displayed text elsewhere in the code.
+- Saved data and merging must never depend on the language.
 
 ## Changing the data format
 

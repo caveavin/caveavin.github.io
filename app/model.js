@@ -2,13 +2,15 @@
 // Every record carries "updatedAt", and deletions are marked ("deletedAt"),
 // so that two phones can be merged.
 
+import { t } from './i18n.js';
+
 // Data format number, separate from the app version.
 // Only increase it for a breaking change (see AGENTS.md), with a migration below.
 export const FORMAT = 1;
 // MIGRATIONS[n] converts data from format n to format n + 1.
 const MIGRATIONS = {};
 
-export const COLORS = { rouge: 'Rouge', blanc: 'Blanc', rose: 'Rosé', bulles: 'Bulles', autre: 'Autre' };
+export const COLORS = ['rouge', 'blanc', 'rose', 'bulles', 'autre']; // stored values, translated for display
 export const LEVELS = 4;
 export const MAX_CAPACITY = 20;
 const TEXT_FIELDS = ['name', 'producer', 'appellation', 'notes'];
@@ -41,9 +43,9 @@ export const bottleAt = (state, shelfId, level, slot) => stock(state).find(
   (b) => b.position && b.position.shelfId === shelfId && b.position.level === level && b.position.slot === slot);
 
 export function address(state, position) {
-  if (!position) return 'Non rangée';
+  if (!position) return t('plan.unplacedOne');
   const shelf = shelves(state).find((s) => s.id === position.shelfId);
-  if (!shelf) return 'Non rangée';
+  if (!shelf) return t('plan.unplacedOne');
   return `${shelf.name}-${position.level + 1}-${String(position.slot + 1).padStart(2, '0')}`;
 }
 
@@ -60,12 +62,12 @@ const shelfName = (n) => (n < 26 ? String.fromCharCode(65 + n) : `E${n + 1}`);
 
 export function resizeLevel(state, shelfId, level, capacity) {
   if (!Number.isInteger(capacity) || capacity < 1 || capacity > MAX_CAPACITY) {
-    throw new Error(`Le nombre d'emplacements doit être compris entre 1 et ${MAX_CAPACITY}.`);
+    throw new Error(t('error.capacity', MAX_CAPACITY));
   }
   const shelf = findShelf(state, shelfId);
   const blocking = stock(state).some((b) => b.position?.shelfId === shelfId
     && b.position.level === level && b.position.slot >= capacity);
-  if (blocking) throw new Error("Déplacez d'abord les bouteilles des emplacements à supprimer.");
+  if (blocking) throw new Error(t('error.levelInUse'));
   shelf.levels[level] = capacity;
   stamp(shelf);
 }
@@ -73,7 +75,7 @@ export function resizeLevel(state, shelfId, level, capacity) {
 export function removeShelf(state, shelfId) {
   const shelf = findShelf(state, shelfId);
   if (stock(state).some((b) => b.position?.shelfId === shelfId)) {
-    throw new Error("Cette étagère contient des bouteilles : déplacez-les d'abord.");
+    throw new Error(t('error.shelfInUse'));
   }
   shelf.deletedAt = now();
   stamp(shelf);
@@ -98,7 +100,7 @@ export function freeSlots(state, from = null) {
 export function addBottles(state, fields, quantity = 1, from = null) {
   const data = clean(fields);
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
-    throw new Error('La quantité doit être comprise entre 1 et 100.');
+    throw new Error(t('error.quantity'));
   }
   const slots = from ? freeSlots(state, from) : [];
   const added = [];
@@ -120,7 +122,7 @@ export function moveBottle(state, id, position) {
   const bottle = findInStock(state, id);
   if (position) {
     const shelf = findShelf(state, position.shelfId);
-    if (!(position.slot >= 0 && position.slot < shelf.levels[position.level])) throw new Error('Emplacement inexistant.');
+    if (!(position.slot >= 0 && position.slot < shelf.levels[position.level])) throw new Error(t('error.noSlot'));
     const other = bottleAt(state, position.shelfId, position.level, position.slot);
     // Occupied slot: the two bottles swap places.
     if (other && other.id !== id) {
@@ -223,12 +225,12 @@ function repair(state) {
 // Validates an imported or received file before it is used.
 // An older format is migrated; a newer one is rejected with the "newer" error flag.
 export function parseBackup(text) {
-  const fail = () => { throw new Error("Ce fichier n'est pas une sauvegarde de cave valide."); };
+  const fail = () => { throw new Error(t('error.invalidBackup')); };
   let data;
   try { data = JSON.parse(text); } catch { fail(); }
   if (!Number.isInteger(data?.version) || data.version < 1) fail();
   if (data.version > FORMAT) {
-    throw Object.assign(new Error("Ces données viennent d'une version plus récente. Mettez l'application à jour."), { newer: true });
+    throw Object.assign(new Error(t('error.newerData')), { newer: true });
   }
   data = migrate(data);
   if (!Array.isArray(data.shelves) || !Array.isArray(data.bottles)) fail();
@@ -239,7 +241,7 @@ export function parseBackup(text) {
       || !s.levels.every((c) => Number.isInteger(c) && c >= 1 && c <= MAX_CAPACITY)) fail();
   }
   for (const b of data.bottles) {
-    if (!isId(b?.id) || !isDate(b.updatedAt) || (b.consumedAt && !isDate(b.consumedAt)) || typeof b.name !== 'string' || !(b.color in COLORS)) fail();
+    if (!isId(b?.id) || !isDate(b.updatedAt) || (b.consumedAt && !isDate(b.consumedAt)) || typeof b.name !== 'string' || !COLORS.includes(b.color)) fail();
     const p = b.position;
     if (p && !(isId(p.shelfId) && Number.isInteger(p.level) && Number.isInteger(p.slot))) fail();
     for (const key of NUMBER_FIELDS) if (b[key] != null && !Number.isFinite(b[key])) fail();
@@ -262,25 +264,25 @@ function clean(fields) {
     const value = fields[key];
     data[key] = value === '' || value == null || !Number.isFinite(Number(value)) ? null : Number(value);
   }
-  data.color = fields.color in COLORS ? fields.color : 'autre';
-  if (!data.name) throw new Error('Le nom du vin est obligatoire.');
+  data.color = COLORS.includes(fields.color) ? fields.color : 'autre';
+  if (!data.name) throw new Error(t('error.nameRequired'));
   return data;
 }
 
 function findShelf(state, id) {
   const shelf = shelves(state).find((s) => s.id === id);
-  if (!shelf) throw new Error('Étagère introuvable.');
+  if (!shelf) throw new Error(t('error.noShelf'));
   return shelf;
 }
 
 function findBottle(state, id) {
   const bottle = state.bottles.find((b) => b.id === id && !b.deletedAt);
-  if (!bottle) throw new Error('Bouteille introuvable.');
+  if (!bottle) throw new Error(t('error.noBottle'));
   return bottle;
 }
 
 function findInStock(state, id) {
   const bottle = findBottle(state, id);
-  if (bottle.consumedAt) throw new Error('Cette bouteille a déjà été bue.');
+  if (bottle.consumedAt) throw new Error(t('error.alreadyDrunk'));
   return bottle;
 }

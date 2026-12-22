@@ -1,4 +1,5 @@
 // Synchronization with a JSON file stored in a private GitHub repository.
+import { t } from './i18n.js';
 import { canonical, merge, parseBackup } from './model.js';
 
 const API = 'https://api.github.com';
@@ -9,7 +10,7 @@ export const isRepo = (repo) => /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo) &&
 
 // Merges the local state with the remote file, uploads it if needed and returns the result.
 export async function synchronize(state, { repo, token }, request = (...args) => fetch(...args), parse = parseBackup) {
-  if (!isRepo(repo)) throw new Error('Le dépôt doit être indiqué sous la forme propriétaire/nom.');
+  if (!isRepo(repo)) throw new Error(t('error.repoFormat'));
 
   const call = async (path, options = {}) => {
     try {
@@ -21,7 +22,7 @@ export async function synchronize(state, { repo, token }, request = (...args) =>
         referrerPolicy: 'no-referrer',
       });
     } catch {
-      throw Object.assign(new Error('GitHub est injoignable. Les modifications restent sur cet appareil.'), { offline: true });
+      throw Object.assign(new Error(t('error.unreachable')), { offline: true });
     }
   };
 
@@ -29,7 +30,7 @@ export async function synchronize(state, { repo, token }, request = (...args) =>
   if (!info.ok) throw failure(info.status);
   // The cellar must never go to a repository that anyone can read.
   if ((await info.json()).private !== true) {
-    throw new Error('Synchronisation refusée : ce dépôt est public. Utilisez un dépôt privé.');
+    throw new Error(t('error.publicRepo'));
   }
 
   const put = (path, content, message, sha) => call(`/contents/${path}`, {
@@ -46,7 +47,7 @@ export async function synchronize(state, { repo, token }, request = (...args) =>
       return response.ok;
     };
     if (await exists()) return;
-    const saved = await put(path, content, `Copie du format ${version} avant conversion`);
+    const saved = await put(path, content, `Copy of format ${version} before migration`);
     if (!saved.ok && !(await exists())) throw failure(saved.status, true);
   };
 
@@ -65,10 +66,9 @@ export async function synchronize(state, { repo, token }, request = (...args) =>
         original = { version: JSON.parse(text).version, content: file.content.replace(/\s/g, '') };
       } catch (error) {
         if (error.newer) {
-          throw Object.assign(new Error("La cave partagée utilise un format plus récent. Mettez l'application à jour : "
-            + 'vos modifications restent en attente sur cet appareil.'), { newer: true });
+          throw Object.assign(new Error(t('error.newerShared')), { newer: true });
         }
-        throw new Error(`Le fichier ${FILE} du dépôt est illisible. Il n'a pas été modifié.`);
+        throw new Error(t('error.unreadableShared', FILE));
       }
       merged = merge(merged, remote);
     } else if (response.status !== 404) {
@@ -77,20 +77,20 @@ export async function synchronize(state, { repo, token }, request = (...args) =>
     if (remote && canonical(remote) === canonical(merged)) return merged;
 
     if (original && original.version < merged.version) await keepOriginal(original.version, original.content);
-    const saved = await put(FILE, encode(JSON.stringify(merged, null, 1)), 'Mise à jour de la cave', sha);
+    const saved = await put(FILE, encode(JSON.stringify(merged, null, 1)), 'Update the cellar', sha);
     if (saved.ok) return merged;
     // 409 or 422: the other phone wrote in the meantime, so read again and retry.
     if (saved.status !== 409 && saved.status !== 422) throw failure(saved.status, true);
   }
-  throw new Error("L'autre appareil modifie la cave en même temps. Réessayez dans un instant.");
+  throw new Error(t('error.busy'));
 }
 
 function failure(status, writing = false) {
-  if (status === 401) return new Error('Jeton refusé : il est erroné, expiré ou révoqué.');
-  if (writing && (status === 403 || status === 404)) return new Error("Le jeton ne permet pas d'écrire dans ce dépôt.");
-  if (status === 404) return new Error('Dépôt introuvable, ou jeton sans accès à ce dépôt.');
-  if (status === 403 || status === 429) return new Error("Accès refusé par GitHub : droits insuffisants ou trop de requêtes.");
-  return new Error(`Erreur de GitHub (${status}). Réessayez plus tard.`);
+  if (status === 401) return new Error(t('error.token'));
+  if (writing && (status === 403 || status === 404)) return new Error(t('error.readOnly'));
+  if (status === 404) return new Error(t('error.noRepo'));
+  if (status === 403 || status === 429) return new Error(t('error.forbidden'));
+  return new Error(t('error.github', status));
 }
 
 function encode(text) {

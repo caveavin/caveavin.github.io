@@ -3,7 +3,7 @@
 An installable web app (PWA) to organize a wine cellar: shelf map, bottle records, search and history of drunk bottles.
 It works offline, with no mandatory account, no dependency and no build step.
 
-**[Open the app](https://godpo6.github.io/cave-a-vin/)** (the interface is in French)
+**[Open the app](https://godpo6.github.io/cave-a-vin/)** (in English or French)
 
 ![Cellar map with fictional bottles](docs/plan.png)
 
@@ -14,6 +14,7 @@ It works offline, with no mandatory account, no dependency and no build step.
 - Search by text or color, and a "drink soon" filter.
 - History of drunk bottles, with rating and impressions.
 - JSON export and import.
+- English and French interface.
 - Optional synchronization between devices through a private GitHub repository.
 
 ## Documentation
