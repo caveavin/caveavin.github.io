@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+## 0.9.0 - 2026-12-22
+
 ### Added
 
 - Wishlist, in the new "Wishes" tab: wines to buy, with maximum price, where to buy them and number wanted. Once bought, a wine
