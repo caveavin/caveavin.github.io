@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+### Changed
+
+- Editing a bottle can also change the identical ones, in one go. Only the fields that were changed are copied.
+  ([#42](https://github.com/caveavin/caveavin.github.io/issues/42))
+
 ## 0.9.0 - 2026-12-22
 
 ### Added

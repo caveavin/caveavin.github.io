@@ -152,15 +152,39 @@ export function addBottles(state, fields, quantity = 1, from = null) {
   return added;
 }
 
+/** @param {Bottle} bottle */
+const wineKey = (bottle) => [bottle.name, bottle.vintage ?? '', bottle.color, bottle.producer ?? '', bottle.appellation ?? '']
+  .map((value) => fold(String(value)).trim()).join('\n');
+
+// The other bottles of the same wine, consumed or not. Price, drinking window and notes can differ.
+/**
+ * @param {Cellar} state
+ * @param {string} id
+ */
+export function identical(state, id) {
+  const key = wineKey(findBottle(state, id));
+  return state.bottles.filter((b) => b.id !== id && !b.deletedAt && wineKey(b) === key);
+}
+
+// "all" also changes the identical bottles, but only for the fields that differ from the edited bottle: they keep the rest.
 /**
  * @param {Cellar} state
  * @param {string} id
  * @param {Fields} fields
  */
-export function updateBottle(state, id, fields) {
+export function updateBottle(state, id, fields, all = false) {
   const bottle = findBottle(state, id);
-  Object.assign(bottle, clean(fields));
+  const data = clean(fields);
+  const others = all ? identical(state, id) : [];
+  const known = /** @type {Record<string, any>} */ (bottle);
+  const changes = Object.fromEntries(Object.entries(data).filter(([key, value]) => (known[key] ?? '') !== (value ?? '')));
+  Object.assign(bottle, data);
   stamp(bottle);
+  if (!Object.keys(changes).length) return;
+  for (const other of others) {
+    Object.assign(other, changes);
+    stamp(other);
+  }
 }
 
 /**

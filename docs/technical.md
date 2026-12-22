@@ -75,7 +75,8 @@ The local copy, the exports and the shared `cave.json` file use the same format,
 }
 ```
 
-- Each physical bottle is one record.
+- Each physical bottle is one record. Identical bottles are not linked in the data: `identical()` compares their name,
+  vintage, color, estate and appellation, ignoring case and accents.
 - The app displays a shelf as a "wine shelf" (*casier à vin*) and a level as a "row" (*clayette*).
 - `level` and `slot` start at 0. `position` is `null` for an unplaced bottle.
 - `color` is `rouge`, `blanc`, `rose`, `bulles` or `autre`.

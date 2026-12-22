@@ -331,3 +331,34 @@ await test('wishlist: a damaged list is rejected', () => {
   }
   throws(() => cave.parseBackup(JSON.stringify({ ...state, wishes: {} })), 'invalidBackup');
 });
+await test('identical bottles: only the changed fields are copied, consumed ones included', () => {
+  const state = cave.createCellar(1, 8);
+  const lot = { name: 'Côte', color: 'rouge', vintage: 2020, producer: 'Domaine', price: 10, notes: 'Lot 1' };
+  const [a, b] = cave.addBottles(state, lot, 2, { shelfId: state.shelves[0].id, level: 0, slot: 0 });
+  const [later] = cave.addBottles(state, { ...lot, name: 'cote ', price: 15, notes: 'Lot 2' });
+  const [other] = cave.addBottles(state, { ...lot, vintage: 2021 });
+  const [gone] = cave.addBottles(state, lot);
+  cave.deleteBottle(state, gone.id);
+  cave.drinkBottle(state, b.id, 4, 'Bon');
+  equal(cave.identical(state, a.id).map((x) => x.id), [b.id, later.id]);
+  const untouched = JSON.stringify([other, gone]);
+  const [before, position] = [later.updatedAt, { ...a.position }];
+
+  cave.updateBottle(state, a.id, { ...lot, name: 'Côte Fictive', drinkTo: '2030' }, true);
+  equal([a, b, later].map((x) => [x.name, x.drinkTo, x.price, x.notes]),
+    [['Côte Fictive', 2030, 10, 'Lot 1'], ['Côte Fictive', 2030, 10, 'Lot 1'], ['Côte Fictive', 2030, 15, 'Lot 2']]);
+  equal([a.position, b.rating, b.comment, Boolean(b.consumedAt), later.position], [position, 4, 'Bon', true, null]);
+  equal([JSON.stringify([other, gone]) === untouched, later.updatedAt > before], [true, true]);
+
+  // A field can be emptied everywhere, and one bottle can be changed alone.
+  cave.updateBottle(state, a.id, { ...a, drinkTo: '' }, true);
+  equal(later.drinkTo, null);
+  const same = later.updatedAt;
+  cave.updateBottle(state, a.id, { ...a }, true);
+  cave.updateBottle(state, a.id, { ...a, notes: 'Étiquette abîmée' });
+  equal([later.updatedAt, later.notes], [same, 'Lot 2']);
+  // Nothing changes at all when a value is refused.
+  const all = JSON.stringify(state);
+  throws(() => cave.updateBottle(state, a.id, { ...a, name: '' }, true), 'nameRequired');
+  equal(JSON.stringify(state), all);
+});
