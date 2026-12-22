@@ -1,4 +1,4 @@
-// Synchronisation face à un faux GitHub en mémoire : aucun accès au réseau.
+// Synchronization against an in-memory fake GitHub: no network access.
 import * as cave from '../model.js';
 import { isRepo, synchronize } from '../sync.js';
 import { equal, rejects, report, test } from './harness.js';
@@ -26,7 +26,7 @@ function fakeGitHub({ isPrivate = true, putStatus = null, repoStatus = 200 } = {
     const body = JSON.parse(options.body);
     if (hub.file && !body.sha) return reply(422);
     if (hub.file && body.sha !== String(hub.sha)) return reply(409);
-    hub.file = body.content.replace(/.{60}/g, '$&\n'); // GitHub coupe le base64 en lignes
+    hub.file = body.content.replace(/.{60}/g, '$&\n'); // GitHub wraps base64 into lines
     hub.sha++;
     hub.puts++;
     return reply(200);
@@ -34,20 +34,20 @@ function fakeGitHub({ isPrivate = true, putStatus = null, repoStatus = 200 } = {
   return hub;
 }
 
-await test('premier envoi puis réception sur un second appareil', async () => {
+await test('first upload, then download on a second device', async () => {
   const hub = fakeGitHub();
   await synchronize(cellarWith(2), config, hub.request);
   const other = await synchronize(cave.createCellar(1, 8), config, hub.request);
   equal(cave.stock(other).map((b) => b.name), ['Château Été', 'Château Été']);
   equal(hub.puts, 1);
 });
-await test('rien à envoyer : aucun commit inutile', async () => {
+await test('nothing to send: no needless commit', async () => {
   const hub = fakeGitHub();
   const state = await synchronize(cellarWith(1), config, hub.request);
   await synchronize(state, config, hub.request);
   equal(hub.puts, 1);
 });
-await test('écriture simultanée : relecture, fusion et nouvel essai', async () => {
+await test('concurrent write: read again, merge and retry', async () => {
   for (const initial of [0, 1]) {
     const hub = fakeGitHub();
     if (initial) await synchronize(cellarWith(1), config, hub.request);
@@ -56,12 +56,12 @@ await test('écriture simultanée : relecture, fusion et nouvel essai', async ()
     equal(cave.stock(state).length, 2 + initial);
   }
 });
-await test('dépôt public refusé, rien n’est envoyé', async () => {
+await test('public repository rejected, nothing is sent', async () => {
   const hub = fakeGitHub({ isPrivate: false });
   await rejects(synchronize(cellarWith(1), config, hub.request), 'public');
   equal(hub.puts, 0);
 });
-await test('fichier distant illisible ou plus récent : jamais écrasé', async () => {
+await test('unreadable or newer remote file: never overwritten', async () => {
   for (const [content, message] of [['pas du json', 'illisible'], [`{"version":${cave.FORMAT + 1},"shelves":[],"bottles":[]}`, 'à jour']]) {
     const hub = fakeGitHub();
     hub.file = btoa(content);
@@ -69,7 +69,7 @@ await test('fichier distant illisible ou plus récent : jamais écrasé', async 
     equal(hub.puts, 0);
   }
 });
-await test('messages clairs en cas de refus ou de coupure', async () => {
+await test('clear messages on rejection or network failure', async () => {
   const run = (options) => synchronize(cellarWith(1), config, fakeGitHub(options).request);
   await rejects(run({ repoStatus: 401 }), 'Jeton refusé');
   await rejects(run({ repoStatus: 404 }), 'introuvable');
@@ -77,21 +77,21 @@ await test('messages clairs en cas de refus ou de coupure', async () => {
   await rejects(run({ putStatus: 409 }), 'en même temps');
   await rejects(synchronize(cellarWith(1), config, async () => { throw new TypeError(); }), 'injoignable');
 });
-await test('le jeton ne part que vers api.github.com', async () => {
+await test('the token only goes to api.github.com', async () => {
   const hub = fakeGitHub();
   await synchronize(cellarWith(1), config, hub.request);
   equal([...new Set(hub.headers.map(String))], ['https://api.github.com,Bearer jeton-fictif']);
   equal(['a/b', 'a/..', 'a/b/c', '../b', 'a/b?x'].map(isRepo), [true, false, false, false, false]);
 });
 
-await test('rubrique ajoutée par une application plus récente : jamais effacée', async () => {
+await test('section added by a newer app: never erased', async () => {
   const hub = fakeGitHub();
   hub.file = btoa(JSON.stringify({ ...cave.createCellar(1, 8), achats: [{ id: 'a1' }] }));
   equal((await synchronize(cellarWith(1), config, hub.request)).achats, [{ id: 'a1' }]);
   equal([hub.puts, JSON.parse(atob(hub.file)).achats], [1, [{ id: 'a1' }]]);
 });
-await test('conversion : copie intacte de l’ancien format, une seule fois, avant l’envoi', async () => {
-  // Simule une future application dont le format est supérieur d'une unité.
+await test('migration: untouched copy of the old format, only once, before the upload', async () => {
+  // Simulates a future app whose format is one step ahead.
   const next = cave.FORMAT + 1;
   const parse = (text) => { const d = JSON.parse(text); return d.version === next ? d : { ...cave.parseBackup(text), version: next }; };
   const name = `cave-v${cave.FORMAT}.json`;

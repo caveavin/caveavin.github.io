@@ -1,46 +1,47 @@
-# Contribuer
+# Contributing
 
-Les signalements et propositions sont bienvenus. Pour un changement important, ouvrir d'abord une issue.
+Bug reports and suggestions are welcome. For a significant change, please open an issue first.
 
-## Proposer une modification
+## Submitting a change
 
-1. Créer une branche depuis `main`.
-2. Modifier le code, et ajouter un test si une règle de `model.js` change.
-3. Vérifier que les tests passent (voir le [README](README.md#tests)).
-4. Compléter la section « Non publié » du [CHANGELOG](CHANGELOG.md).
-5. Ouvrir une pull request.
+1. Create a branch from `main`.
+2. Change the code, and add a test if a rule in `model.js` or `sync.js` changes.
+3. Check that the tests pass (see the [README](README.md#tests)).
+4. Update `docs/` if needed, and the "Unreleased" section of the [changelog](CHANGELOG.md).
+5. Open a pull request.
+
+## Principles
+
+- No dependency and no build step without a solid reason.
+- Cellar rules go in `model.js`, synchronization in `sync.js` and the interface in `app.js`.
+- User input is displayed with `textContent`, never with `innerHTML`.
+- A new app file must also be added to the list in `sw.js` and to the `pages.yml` workflow.
+- No real data, backup or token in the repository: use fictional bottles.
+- Documentation, code and comments are in English. The app interface is in French.
 
 ## Versions
 
-Le projet suit [SemVer](https://semver.org/lang/fr/) : `MAJEUR.MINEUR.CORRECTIF`.
+The project follows [SemVer](https://semver.org/): `MAJOR.MINOR.PATCH`.
 
-- **Correctif** : correction sans nouvelle fonction.
-- **Mineur** : nouvelle fonction compatible avec les données existantes.
-- **Majeur** : changement incompatible, par exemple du format des sauvegardes. Avant 1.0.0, il passe par le numéro mineur.
+- **Patch**: a fix with no new feature.
+- **Minor**: a new feature compatible with existing data.
+- **Major**: a breaking change, for example to the backup format. Before 1.0.0, it goes in the minor number.
 
-Pour publier, depuis `main` à jour :
+To publish a release from an up-to-date `main`:
 
-    python3 scripts/version.py 0.3.0
-    git commit -am "Version 0.3.0"
-    git tag -a v0.3.0 -m "Version 0.3.0"
-    git push origin main v0.3.0
+    python3 scripts/version.py X.Y.Z
+    git commit -am "Release X.Y.Z"
+    git tag -a vX.Y.Z -m "Version X.Y.Z"
+    git push origin main vX.Y.Z
 
-GitHub vérifie alors les numéros, lance les tests et crée la publication avec les notes du journal.
-La mise en ligne de l'application reste une étape manuelle distincte.
+GitHub then checks the version numbers, runs the tests and creates the release with the notes from the changelog.
+Deploying the app remains a separate manual step.
 
-## Assistance IA
+## AI assistance
 
-Elle est acceptée, à ces conditions :
+It is accepted under these conditions:
 
-- la signaler dans la pull request ;
-- avoir relu, compris et testé le code proposé : son auteur en reste responsable ;
-- ne transmettre à l'assistant ni jeton, ni données réelles ;
-- faire respecter les consignes d'[AGENTS.md](AGENTS.md).
-
-## Principes
-
-- Pas de dépendance ni d'étape de compilation sans raison solide.
-- Les règles de la cave vont dans `model.js`, l'interface dans `app.js`.
-- Les textes saisis sont affichés avec `textContent`, jamais avec `innerHTML`.
-- Un nouveau fichier de l'application s'ajoute aussi à la liste de `sw.js` et au workflow `pages.yml`.
-- Aucune donnée réelle, sauvegarde ni jeton dans le dépôt : utiliser des bouteilles fictives.
+- disclose it in the pull request;
+- review, understand and test the submitted code: its author remains responsible for it;
+- never give the assistant a token or real data;
+- make sure the assistant follows [AGENTS.md](AGENTS.md).

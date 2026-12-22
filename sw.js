@@ -1,4 +1,4 @@
-// Réseau d'abord (les mises à jour arrivent seules), cache en secours hors ligne.
+// Network first (updates arrive on their own), cache as the offline fallback.
 const CACHE = 'cave-a-vin-v1';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'model.js', 'sync.js', 'version.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png'];
 
@@ -6,7 +6,7 @@ self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) 
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  // « no-cache » : revérifie chaque fichier, pour ne jamais mélanger deux versions de l'application.
+  // "no-cache": revalidate every file, so that two app versions are never mixed.
   e.respondWith(fetch(e.request, { cache: 'no-cache' })
     .then((response) => {
       if (response.ok) {

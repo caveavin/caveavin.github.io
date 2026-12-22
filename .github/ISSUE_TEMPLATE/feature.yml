@@ -1,14 +1,14 @@
-name: Proposer une amélioration
-description: Une idée ou un besoin
+name: Suggest an improvement
+description: An idea or a need
 labels: [enhancement]
 body:
   - type: textarea
     id: need
     attributes:
-      label: Quel besoin cela résout-il ?
+      label: What need does it address?
     validations:
       required: true
   - type: textarea
     id: solution
     attributes:
-      label: Solution envisagée
+      label: Possible solution

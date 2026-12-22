@@ -1,44 +1,52 @@
-# Journal des modifications
+# Changelog
 
-Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
-[SemVer](https://semver.org/lang/fr/).
+Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions following
+[SemVer](https://semver.org/).
 
-## Non publié
+## Unreleased
+
+### Added
+
+- User guide, troubleshooting guide and technical documentation in `docs/`.
+
+### Changed
+
+- Documentation, code comments, tests and tooling are now in English. The app interface stays in French.
 
 ## 0.4.0 - 2026-12-22
 
-### Ajouté
+### Added
 
-- Conversion automatique des anciens formats de données, avec copie de l'original.
-- Message invitant à mettre l'application à jour si la cave utilise un format plus récent.
+- Automatic migration of older data formats, with a copy of the original.
+- Message asking to update the app when the cellar uses a newer format.
 
-### Corrigé
+### Fixed
 
-- Les informations ajoutées par une version plus récente ne sont plus effacées par un appareil en retard.
-- Les fichiers de l'application sont revérifiés à chaque ouverture, pour ne pas mélanger deux versions.
+- Information added by a newer version is no longer erased by an outdated device.
+- App files are revalidated each time the app opens, so that two versions are never mixed.
 
 ## 0.3.0 - 2026-12-22
 
-### Ajouté
+### Added
 
-- Synchronisation entre appareils par un dépôt GitHub privé, avec fusion des modifications.
+- Synchronization between devices through a private GitHub repository, with merging of changes.
 
-### Modifié
+### Changed
 
-- Une nouvelle cave commence avec une étagère de 4 niveaux de 8 emplacements.
-- Actions GitHub mises à jour, et prochaines mises à jour regroupées chaque mois.
+- A new cellar starts with one shelf of 4 levels with 8 slots each.
+- GitHub Actions updated, and future updates grouped monthly.
 
 ## 0.2.0 - 2026-12-22
 
-### Ajouté
+### Added
 
-- Documentation, licence, modèles GitHub, intégration continue et workflow de mise en ligne.
-- Consignes et garde-fous pour l'assistance IA.
-- Gestion des versions : numéro affiché dans « Réglages », script de préparation et publication sur GitHub.
+- Documentation, license, GitHub templates, continuous integration and deployment workflow.
+- Rules and guardrails for AI assistance.
+- Version management: number shown in the settings, preparation script and GitHub releases.
 
 ## 0.1.0 - 2026-12-22
 
-### Ajouté
+### Added
 
-- Plan de cave, fiches, recherche, historique des bouteilles bues, export et import.
-- Fonctionnement hors ligne.
+- Cellar map, bottle records, search, history of drunk bottles, export and import.
+- Offline support.

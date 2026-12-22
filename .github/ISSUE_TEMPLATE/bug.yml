@@ -1,24 +1,24 @@
-name: Signaler un problème
-description: Quelque chose ne fonctionne pas comme prévu
+name: Report a problem
+description: Something does not work as expected
 labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: "Ne joignez ni jeton, ni sauvegarde réelle de votre cave."
+      value: "Do not attach a token or a real backup of your cellar."
   - type: textarea
     id: description
     attributes:
-      label: Que se passe-t-il, et qu'attendiez-vous ?
+      label: What happens, and what did you expect?
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Étapes pour reproduire
+      label: Steps to reproduce
     validations:
       required: true
   - type: input
     id: device
     attributes:
-      label: Appareil et navigateur
-      placeholder: "Exemple : iPhone, Safari"
+      label: Device, browser and app version
+      placeholder: "Example: iPhone, Safari, 0.4.0"

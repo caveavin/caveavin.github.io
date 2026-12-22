@@ -1,11 +1,11 @@
-// Logique de la cave, sans accès au DOM ni au stockage.
-// Chaque objet porte « updatedAt » et les suppressions sont marquées (« deletedAt »)
-// afin de permettre la fusion entre deux téléphones.
+// Cellar logic, with no access to the DOM or to storage.
+// Every record carries "updatedAt", and deletions are marked ("deletedAt"),
+// so that two phones can be merged.
 
-// Numéro du format des données, distinct de la version de l'application.
-// Ne l'augmenter que pour un changement incompatible (voir AGENTS.md), avec une conversion ci-dessous.
+// Data format number, separate from the app version.
+// Only increase it for a breaking change (see AGENTS.md), with a migration below.
 export const FORMAT = 1;
-// MIGRATIONS[n] convertit des données du format n au format n + 1.
+// MIGRATIONS[n] converts data from format n to format n + 1.
 const MIGRATIONS = {};
 
 export const COLORS = { rouge: 'Rouge', blanc: 'Blanc', rose: 'Rosé', bulles: 'Bulles', autre: 'Autre' };
@@ -15,7 +15,7 @@ const TEXT_FIELDS = ['name', 'producer', 'appellation', 'notes'];
 const NUMBER_FIELDS = ['vintage', 'price', 'drinkFrom', 'drinkTo'];
 
 const now = () => new Date().toISOString();
-// Date de modification toujours postérieure à la précédente, même si l'horloge d'un téléphone retarde.
+// Always later than the previous change, even if a phone's clock is behind.
 const after = (previous) => new Date(Date.parse(previous) + 1).toISOString();
 const stamp = (item) => {
   const next = item.updatedAt ? after(item.updatedAt) : '';
@@ -26,7 +26,7 @@ const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString
 export function createCellar(shelfCount = 3, capacity = 10) {
   const state = { version: FORMAT, shelves: [], bottles: [] };
   for (let i = 0; i < shelfCount; i++) addShelf(state, capacity);
-  // La configuration initiale doit céder devant une configuration déjà modifiée ailleurs.
+  // The initial layout must give way to a layout already changed elsewhere.
   state.shelves.forEach((s, i) => { s.id = `initiale-${i}`; s.updatedAt = new Date(0).toISOString(); });
   return state;
 }
@@ -93,8 +93,8 @@ export function freeSlots(state, from = null) {
   return start < 0 ? all : [...all.slice(start), ...all.slice(0, start)];
 }
 
-// Ajoute « quantity » bouteilles identiques, rangées à la suite à partir de « from ».
-// Sans « from », ou faute de place, elles restent non rangées.
+// Adds "quantity" identical bottles, stored one after another starting at "from".
+// Without "from", or when space runs out, they stay unplaced.
 export function addBottles(state, fields, quantity = 1, from = null) {
   const data = clean(fields);
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
@@ -122,7 +122,7 @@ export function moveBottle(state, id, position) {
     const shelf = findShelf(state, position.shelfId);
     if (!(position.slot >= 0 && position.slot < shelf.levels[position.level])) throw new Error('Emplacement inexistant.');
     const other = bottleAt(state, position.shelfId, position.level, position.slot);
-    // Emplacement occupé : les deux bouteilles échangent leurs places.
+    // Occupied slot: the two bottles swap places.
     if (other && other.id !== id) {
       other.position = bottle.position;
       stamp(other);
@@ -155,7 +155,7 @@ export function matches(bottle, query, color = '', dueOnly = false) {
   return fold(query).split(/\s+/).every((word) => haystack.includes(word));
 }
 
-// Texte identique pour deux états équivalents, quel que soit l'ordre des objets et des clés.
+// Same text for two equivalent states, whatever the order of records and keys.
 export function canonical(value) {
   if (Array.isArray(value)) {
     const items = value.map(canonical);
@@ -167,10 +167,10 @@ export function canonical(value) {
   return JSON.stringify(value);
 }
 
-// Fusionne deux états : pour chaque objet, la modification la plus récente l'emporte.
-// Pour les étagères et les bouteilles, le résultat ne dépend pas de l'ordre des arguments : les téléphones convergent.
-// Les rubriques inconnues viennent d'une application plus récente : elles sont conservées telles quelles, et celles
-// de « b » (l'état de référence) l'emportent, puisque cette version ne sait pas les modifier.
+// Merges two states: for each record, the most recent change wins.
+// For shelves and bottles the result does not depend on argument order, so phones converge.
+// Unknown sections come from a newer app: they are kept as is, and those of "b"
+// (the reference state) win, since this version cannot edit them.
 export function merge(a, b) {
   const state = structuredClone({ ...a, ...b, version: Math.max(a.version, b.version), shelves: latest(a.shelves, b.shelves), bottles: latest(a.bottles, b.bottles) });
   repair(state);
@@ -190,7 +190,7 @@ function latest(a, b) {
   return [...byId.values()].sort((x, y) => compare(x.id, y.id));
 }
 
-// Corrige ce que deux modifications séparées peuvent rendre incohérent.
+// Repairs what two separate changes can make inconsistent.
 function repair(state) {
   const names = new Set();
   for (const shelf of shelves(state)) {
@@ -203,7 +203,7 @@ function repair(state) {
     }
     names.add(shelf.name);
   }
-  // Même emplacement choisi deux fois : la dernière bouteille rangée le garde, l'autre devient « non rangée ».
+  // Same slot chosen twice: the last bottle placed keeps it, the other becomes unplaced.
   const taken = new Set();
   const recentFirst = stock(state).filter((b) => b.position)
     .sort((x, y) => compare(y.updatedAt, x.updatedAt) || compare(x.id, y.id));
@@ -220,8 +220,8 @@ function repair(state) {
   }
 }
 
-// Vérifie un fichier importé ou reçu avant de l'utiliser.
-// Un format ancien est converti ; un format plus récent est refusé avec l'erreur « newer ».
+// Validates an imported or received file before it is used.
+// An older format is migrated; a newer one is rejected with the "newer" error flag.
 export function parseBackup(text) {
   const fail = () => { throw new Error("Ce fichier n'est pas une sauvegarde de cave valide."); };
   let data;

@@ -1,6 +1,6 @@
-name: Mise en ligne
+name: Deploy
 
-# Lancement manuel uniquement : rien n'est mis en ligne par un simple push.
+# Manual only: a push never deploys anything.
 on:
   workflow_dispatch:
 
@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: npm test
-      - name: Rassembler les fichiers de l'application
+      - name: Collect the app files
         run: |
           mkdir _site
           cp index.html style.css app.js model.js sync.js version.js sw.js manifest.webmanifest icon.svg icon-*.png _site/

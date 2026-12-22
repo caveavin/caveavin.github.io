@@ -1,58 +1,58 @@
-// Dans le navigateur : http://localhost:8000/tests/ — en ligne de commande : npm test
+// In the browser: http://localhost:8000/tests/ - on the command line: npm test
 import * as cave from '../model.js';
 import { equal, read, report, test, throws } from './harness.js';
 
 const wine = { name: 'Château Test', color: 'rouge', vintage: '2019' };
 const first = (c) => ({ shelfId: c.shelves[0].id, level: 0, slot: 0 });
 
-await test('cave initiale : 3 étagères de 4 × 10', () => equal(cave.freeSlots(cave.createCellar()).length, 120));
-await test('ajout de plusieurs bouteilles à la suite', () => {
+await test('initial cellar: 3 shelves of 4 × 10', () => equal(cave.freeSlots(cave.createCellar()).length, 120));
+await test('adding several bottles in a row', () => {
   const c = cave.createCellar();
   cave.addBottles(c, wine, 12, first(c));
   equal(cave.stock(c).map((b) => cave.address(c, b.position)).slice(9), ['A-1-10', 'A-2-01', 'A-2-02']);
 });
-await test('sans place, les bouteilles restent non rangées', () => {
+await test('bottles stay unplaced when space runs out', () => {
   const c = cave.createCellar(1, 1);
   cave.addBottles(c, wine, 6, first(c));
   equal(cave.unplaced(c).length, 2);
 });
-await test('nom obligatoire et quantité bornée', () => {
+await test('name is required and quantity is bounded', () => {
   const c = cave.createCellar();
   throws(() => cave.addBottles(c, { name: '  ' }));
   throws(() => cave.addBottles(c, wine, 0));
   equal(c.bottles.length, 0);
 });
-await test('déplacer sur un emplacement occupé échange les places', () => {
+await test('moving to an occupied slot swaps the bottles', () => {
   const c = cave.createCellar();
   const [a, b] = cave.addBottles(c, wine, 2, first(c));
   cave.moveBottle(c, a.id, b.position);
   equal([a.position.slot, b.position.slot], [1, 0]);
 });
-await test('boire libère la case et alimente l’historique', () => {
+await test('drinking frees the slot and fills the history', () => {
   const c = cave.createCellar();
   const [a] = cave.addBottles(c, wine, 1, first(c));
   cave.drinkBottle(c, a.id, 4, 'Très bon');
   equal([cave.stock(c).length, cave.history(c)[0].rating, cave.freeSlots(c).length], [0, 4, 120]);
 });
-await test('réduire un niveau occupé est refusé', () => {
+await test('shrinking an occupied level is rejected', () => {
   const c = cave.createCellar();
   cave.addBottles(c, wine, 10, first(c));
   throws(() => cave.resizeLevel(c, c.shelves[0].id, 0, 8));
   cave.resizeLevel(c, c.shelves[0].id, 1, 8);
   equal(c.shelves[0].levels, [10, 8, 10, 10]);
 });
-await test('supprimer une étagère occupée est refusé', () => {
+await test('removing an occupied shelf is rejected', () => {
   const c = cave.createCellar();
   cave.addBottles(c, wine, 1, first(c));
   throws(() => cave.removeShelf(c, c.shelves[0].id));
   cave.removeShelf(c, c.shelves[1].id);
   equal([cave.shelves(c).map((s) => s.name), cave.addShelf(c).name], [['A', 'C'], 'B']);
 });
-await test('recherche sans accents, par couleur et « à boire »', () => {
+await test('search without accents, by color and by due date', () => {
   const b = { ...wine, color: 'rouge', drinkTo: 2000 };
   equal([cave.matches(b, 'chateau 2019'), cave.matches(b, '', 'blanc'), cave.matches(b, '', '', true)], [true, false, true]);
 });
-await test('sauvegarde relue, fichier invalide refusé', () => {
+await test('backup is read back, invalid file is rejected', () => {
   const c = cave.createCellar();
   cave.addBottles(c, wine, 3, first(c));
   equal(cave.parseBackup(JSON.stringify(c)).bottles.length, 3);
@@ -60,7 +60,7 @@ await test('sauvegarde relue, fichier invalide refusé', () => {
   throws(() => cave.parseBackup('pas du json'));
 });
 
-await test('fusion : ajouts des deux côtés, même résultat dans les deux sens', () => {
+await test('merge: additions on both sides, same result in both directions', () => {
   const a = cave.createCellar(1, 8);
   const b = structuredClone(a);
   cave.addBottles(a, wine, 1, first(a));
@@ -68,7 +68,7 @@ await test('fusion : ajouts des deux côtés, même résultat dans les deux sens
   equal(cave.stock(cave.merge(a, b)).length, 2);
   equal(cave.canonical(cave.merge(a, b)), cave.canonical(cave.merge(b, a)));
 });
-await test('fusion : même case choisie deux fois, aucune bouteille perdue', () => {
+await test('merge: same slot chosen twice, no bottle lost', () => {
   const a = cave.createCellar(1, 8);
   const b = structuredClone(a);
   cave.addBottles(a, wine, 1, first(a));
@@ -78,7 +78,7 @@ await test('fusion : même case choisie deux fois, aucune bouteille perdue', () 
   equal(cave.canonical(m), cave.canonical(cave.merge(b, a)));
   equal(cave.canonical(cave.merge(m, a)), cave.canonical(m));
 });
-await test('fusion : une bouteille bue ou supprimée ne revient pas', () => {
+await test('merge: a drunk or deleted bottle does not come back', () => {
   const a = cave.createCellar(1, 8);
   const [x, y] = cave.addBottles(a, wine, 2, first(a));
   const b = structuredClone(a);
@@ -87,7 +87,7 @@ await test('fusion : une bouteille bue ou supprimée ne revient pas', () => {
   equal(cave.stock(cave.merge(a, b)).length, 0);
   throws(() => cave.moveBottle(b, x.id, null));
 });
-await test('fusion : étagère supprimée ou réduite, bouteilles non rangées', () => {
+await test('merge: shelf removed or shrunk, bottles become unplaced', () => {
   const a = cave.createCellar(2, 8);
   const b = structuredClone(a);
   cave.addBottles(a, wine, 1, { shelfId: a.shelves[1].id, level: 0, slot: 0 });
@@ -96,14 +96,14 @@ await test('fusion : étagère supprimée ou réduite, bouteilles non rangées',
   cave.resizeLevel(b, b.shelves[0].id, 0, 6);
   equal(cave.unplaced(cave.merge(a, b)).length, 2);
 });
-await test('fusion : deux étagères du même nom sont distinguées', () => {
+await test('merge: two shelves with the same name are told apart', () => {
   const a = cave.createCellar(1, 8);
   const b = structuredClone(a);
   cave.addShelf(a);
   cave.addShelf(b);
   equal(cave.shelves(cave.merge(a, b)).map((s) => s.name), ['A', 'B', 'C']);
 });
-await test('une modification locale reste la plus récente malgré une horloge en retard', () => {
+await test('a local change stays the most recent despite a slow clock', () => {
   const a = cave.createCellar(1, 8);
   const [x] = cave.addBottles(a, wine);
   x.updatedAt = '2999-01-01T00:00:00.000Z';
@@ -112,7 +112,7 @@ await test('une modification locale reste la plus récente malgré une horloge e
   equal(cave.stock(cave.merge(a, b))[0].name, 'Corrigé');
 });
 
-await test('chaque ancien format reste lisible, sans perte', async () => {
+await test('every past format is still readable, without loss', async () => {
   for (let version = 1; version <= cave.FORMAT; version++) {
     const c = cave.parseBackup(await read(`formats/v${version}.json`));
     equal(c.version, cave.FORMAT);
@@ -121,7 +121,7 @@ await test('chaque ancien format reste lisible, sans perte', async () => {
     equal([c.bottles.length, c.bottles[0].vintage, c.bottles[0].price], [4, 2019, 12.5]);
   }
 });
-await test('champs et rubriques inconnus conservés à la lecture, à la modification et à la fusion', () => {
+await test('unknown fields and sections survive reading, editing and merging', () => {
   const c = cave.createCellar(1, 8);
   const [x] = cave.addBottles(c, wine);
   Object.assign(x, { cepage: 'Merlot' });
@@ -132,11 +132,11 @@ await test('champs et rubriques inconnus conservés à la lecture, à la modific
   equal([m.bottles[0].name, m.bottles[0].cepage, m.achats.length], ['Modifié', 'Merlot', 2]);
   equal(cave.merge(d, cave.createCellar(1, 8)).achats.length, 1);
 });
-await test('format plus récent refusé avec un motif précis, format absurde invalide', () => {
+await test('newer format rejected with a specific reason, absurd format invalid', () => {
   const reason = (version) => { try { cave.parseBackup(JSON.stringify({ version, shelves: [], bottles: [] })); } catch (e) { return Boolean(e.newer); } return null; };
   equal([cave.FORMAT + 1, 0, '1', null].map(reason), [true, false, false, false]);
 });
-await test('conversions appliquées dans l’ordre, sans modifier l’original', () => {
+await test('migrations run in order and leave the original untouched', () => {
   const data = { version: 1, liste: ['x'] };
   const steps = { 1: (d) => { d.liste.push('un'); return d; }, 2: (d) => { d.liste.push('deux'); return d; } };
   equal(cave.migrate(data, steps, 3), { version: 3, liste: ['x', 'un', 'deux'] });

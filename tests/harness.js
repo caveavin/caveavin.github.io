@@ -1,8 +1,8 @@
-// Banc de test minimal, commun au navigateur et à Node.js.
+// Minimal test harness, shared by the browser and Node.js.
 const results = [];
 
 export async function test(name, fn) {
-  try { await fn(); results.push(`OK     ${name}`); } catch (e) { results.push(`ÉCHEC  ${name} : ${e.message}`); }
+  try { await fn(); results.push(`OK     ${name}`); } catch (e) { results.push(`FAIL   ${name}: ${e.message}`); }
 }
 
 export function equal(a, b) {
@@ -11,23 +11,23 @@ export function equal(a, b) {
 
 export function throws(fn) {
   try { fn(); } catch { return; }
-  throw new Error('aucune erreur levée');
+  throw new Error('no error thrown');
 }
 
 export async function rejects(promise, text) {
   try { await promise; } catch (e) {
-    if (!e.message.includes(text)) throw new Error(`message inattendu : ${e.message}`);
+    if (!e.message.includes(text)) throw new Error(`unexpected message: ${e.message}`);
     return;
   }
-  throw new Error('aucune erreur levée');
+  throw new Error('no error thrown');
 }
 
-// Lit un fichier du dossier tests, dans le navigateur comme avec Node.js.
+// Reads a file from the tests folder, in the browser as well as in Node.js.
 export async function read(path) {
   const url = new URL(path, import.meta.url);
   if (url.protocol === 'file:') return (await import('node:fs/promises')).readFile(url, 'utf8');
   const response = await fetch(url);
-  if (!response.ok) throw new Error(`${path} introuvable`);
+  if (!response.ok) throw new Error(`${path} not found`);
   return response.text();
 }
 
@@ -37,6 +37,6 @@ export function report(id) {
     document.getElementById(id).textContent = text;
   } else {
     console.log(text);
-    if (text.includes('ÉCHEC')) process.exitCode = 1;
+    if (text.includes('FAIL')) process.exitCode = 1;
   }
 }

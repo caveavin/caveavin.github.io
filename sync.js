@@ -1,4 +1,4 @@
-// Synchronisation avec un fichier JSON placé dans un dépôt GitHub privé.
+// Synchronization with a JSON file stored in a private GitHub repository.
 import { canonical, merge, parseBackup } from './model.js';
 
 const API = 'https://api.github.com';
@@ -7,7 +7,7 @@ const ATTEMPTS = 4;
 
 export const isRepo = (repo) => /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo) && !/\/\.{1,2}$/.test(repo);
 
-// Fusionne l'état local avec le fichier distant, l'envoie si nécessaire et renvoie le résultat.
+// Merges the local state with the remote file, uploads it if needed and returns the result.
 export async function synchronize(state, { repo, token }, request = (...args) => fetch(...args), parse = parseBackup) {
   if (!isRepo(repo)) throw new Error('Le dépôt doit être indiqué sous la forme propriétaire/nom.');
 
@@ -27,7 +27,7 @@ export async function synchronize(state, { repo, token }, request = (...args) =>
 
   const info = await call('');
   if (!info.ok) throw failure(info.status);
-  // La cave ne doit jamais partir dans un dépôt que tout le monde peut lire.
+  // The cellar must never go to a repository that anyone can read.
   if ((await info.json()).private !== true) {
     throw new Error('Synchronisation refusée : ce dépôt est public. Utilisez un dépôt privé.');
   }
@@ -37,7 +37,7 @@ export async function synchronize(state, { repo, token }, request = (...args) =>
     body: JSON.stringify({ message, content, sha }),
   });
 
-  // Avant de convertir le fichier partagé, en garde une copie intacte. Sans copie, pas de conversion.
+  // Before migrating the shared file, keep an untouched copy. No copy, no migration.
   const keepOriginal = async (version, content) => {
     const path = `cave-v${version}.json`;
     const exists = async () => {
@@ -79,7 +79,7 @@ export async function synchronize(state, { repo, token }, request = (...args) =>
     if (original && original.version < merged.version) await keepOriginal(original.version, original.content);
     const saved = await put(FILE, encode(JSON.stringify(merged, null, 1)), 'Mise à jour de la cave', sha);
     if (saved.ok) return merged;
-    // 409 ou 422 : l'autre téléphone a écrit entre-temps, on relit et on recommence.
+    // 409 or 422: the other phone wrote in the meantime, so read again and retry.
     if (saved.status !== 409 && saved.status !== 422) throw failure(saved.status, true);
   }
   throw new Error("L'autre appareil modifie la cave en même temps. Réessayez dans un instant.");

@@ -1,11 +1,11 @@
-## Changement
+## Change
 
-<!-- Quoi, et pourquoi ? -->
+<!-- What, and why? -->
 
-## Vérifications
+## Checklist
 
-- [ ] Les tests passent
-- [ ] Essai dans un navigateur, si l'interface change
-- [ ] `CHANGELOG.md` complété
-- [ ] Aucune donnée réelle ni jeton
-- [ ] Assistance IA signalée ci-dessus le cas échéant, et code relu et compris
+- [ ] Tests pass
+- [ ] Tried in a browser, if the interface changes
+- [ ] `CHANGELOG.md` and `docs/` updated
+- [ ] No real data and no token
+- [ ] AI assistance disclosed above if any, and code reviewed and understood

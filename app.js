@@ -3,11 +3,11 @@ import { isRepo, synchronize } from './sync.js';
 import { VERSION } from './version.js';
 
 const KEY = 'cave-a-vin';
-const SYNC_KEY = 'cave-a-vin-synchro'; // dépôt et jeton, sur cet appareil uniquement
-const CAPACITY = 8; // emplacements par niveau d'une nouvelle étagère
+const SYNC_KEY = 'cave-a-vin-synchro'; // repository and token, on this device only
+const CAPACITY = 8; // slots per level on a new shelf
 const $ = (selector) => document.querySelector(selector);
 
-// Crée un élément. Les textes saisis passent toujours par textContent, jamais par innerHTML.
+// Creates an element. User input always goes through textContent, never innerHTML.
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
   node.append(...children.filter(Boolean));
@@ -15,10 +15,10 @@ function el(tag, props = {}, ...children) {
 }
 const button = (text, onclick, className = '') => el('button', { type: 'button', textContent: text, onclick, className });
 
-let blocked = null; // message affiché si les données locales sont plus récentes que l'application
+let blocked = null; // message shown when local data is newer than the app
 let state = load();
 let view = 'plan';
-let moving = null; // identifiant de la bouteille en cours de déplacement
+let moving = null; // id of the bottle being moved
 const filters = { query: '', color: '', due: false };
 
 function load() {
@@ -27,20 +27,20 @@ function load() {
   try {
     const data = cave.parseBackup(saved);
     const { version } = JSON.parse(saved);
-    if (version < data.version) localStorage.setItem(`${KEY}-v${version}`, saved); // copie avant conversion
+    if (version < data.version) localStorage.setItem(`${KEY}-v${version}`, saved); // keep a copy before migrating
     return data;
   } catch (error) {
     if (error.newer) {
       blocked = error.message;
-      return cave.createCellar(1, CAPACITY); // affichage seulement : rien ne sera enregistré
+      return cave.createCellar(1, CAPACITY); // display only: nothing will be saved
     }
-    localStorage.setItem(`${KEY}-illisible`, saved); // on ne perd pas l'original
+    localStorage.setItem(`${KEY}-illisible`, saved); // never lose the original
     alert('Les données enregistrées sont illisibles. Une copie a été conservée ; une cave vide est affichée.');
     return cave.createCellar(1, CAPACITY);
   }
 }
 
-// Applique une modification, l'enregistre et redessine. Renvoie false en cas de refus.
+// Applies a change, saves it and redraws. Returns false if the change is rejected.
 function change(action) {
   if (blocked) { alert(blocked); return false; }
   const before = JSON.stringify(state);
@@ -76,7 +76,7 @@ async function runSync() {
   renderSync();
   try {
     const result = await synchronize(state, config);
-    // La cave a pu être modifiée pendant l'échange : on fusionne au lieu de remplacer.
+    // The cellar may have changed during the exchange: merge instead of replacing.
     const next = cave.merge(state, result);
     if (cave.canonical(next) !== cave.canonical(state)) {
       state = next;
@@ -110,7 +110,7 @@ function render() {
   const bottles = cave.stock(state);
   $('#count').textContent = `${bottles.length} bouteille${bottles.length > 1 ? 's' : ''}`;
   for (const tab of document.querySelectorAll('nav button')) tab.classList.toggle('active', tab.dataset.view === view);
-  if (moving && !bottles.some((b) => b.id === moving)) moving = null; // bue ou supprimée sur l'autre téléphone
+  if (moving && !bottles.some((b) => b.id === moving)) moving = null; // drunk or deleted on the other phone
   $('#filters').hidden = view === 'settings' || view === 'history';
   $('#moving').hidden = !moving;
   if (moving) {
@@ -368,7 +368,7 @@ $('#sync').onclick = () => {
 };
 addEventListener('online', () => scheduleSync());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleSync(); });
-// Recharge les données si un autre onglet les a modifiées.
+// Reload the data when another tab has changed it.
 addEventListener('storage', (e) => { if (e.key === KEY) { blocked = null; state = load(); render(); renderSync(); } });
 
 render();

@@ -1,8 +1,31 @@
-# Sécurité
+# Security
 
-Seule la dernière version est maintenue.
+Only the latest version is maintained.
 
-## Signaler une vulnérabilité
+## Reporting a vulnerability
 
-Ne pas ouvrir d'issue publique. Utiliser *Security > Report a vulnerability* sur la page GitHub du dépôt.
-Ne joindre ni jeton, ni sauvegarde réelle de cave.
+Do not open a public issue. Use *Security > Report a vulnerability* on the GitHub page of the repository.
+Never attach a token or a real backup of your cellar.
+
+## Security model
+
+The app has no server of its own. The cellar is stored on each device and, if synchronization is enabled, in a private
+GitHub repository chosen by the user.
+
+| Risk | Protection |
+|---|---|
+| Cellar sent to a public repository | The app checks that the repository is private before each synchronization |
+| Data or token sent elsewhere | The Content-Security-Policy only allows the app's own site and `api.github.com` |
+| Code injected through user input or an imported file | Files are validated, and text is never interpreted as HTML |
+| Compromised dependency | The app has no dependency |
+| Token leaked with the data | The token is in neither the export nor the shared file |
+
+## Accepted risks
+
+- **The token is stored in clear text** in the browser of each device. Anyone who can unlock the device can read it. Use
+  a screen lock and a token limited to the data repository, and revoke it if the device is lost.
+- **Sites under the same `github.io` domain share browser storage.** Another site published by the same account could
+  read the token. Only publish trusted code there.
+- **The data is not encrypted** in the private repository: GitHub and anyone with access to it can read it.
+- **The repository keeps its history**, including deleted records.
+- The code has not been through an independent security audit.
