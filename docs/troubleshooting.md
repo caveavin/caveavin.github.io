@@ -60,5 +60,5 @@ If the app has migrated the data to a new format, the previous file is also kept
 
 ## Reporting a problem
 
-Open an [issue](https://github.com/godpo6/cave-a-vin/issues) with the device, the browser, the app version and the message
+Open an [issue](https://github.com/caveavin/caveavin.github.io/issues) with the device, the browser, the app version and the message
 shown. Never include a token or a real backup.

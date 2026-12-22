@@ -166,7 +166,8 @@ These settings are not visible in the files. Changing them requires the maintain
 | Ruleset on `v*` tags | No deletion, no move, no bypass |
 | Security | Secret scanning with push protection, Dependabot alerts and fixes, CodeQL, private vulnerability reporting |
 | Workflows | Read-only by default. Each job asks for the extra rights it needs |
-| Pages | Deployed by the `pages.yml` workflow |
+| Pages | Deployed by the `pages.yml` workflow to <https://caveavin.github.io/> |
+| Owner | The `caveavin` organization, reserved for this app: no other repository publishes a site there, see the [security policy](../.github/SECURITY.md) |
 | Merged pull requests | Their branch is deleted automatically |
 | Wiki | Disabled |
 

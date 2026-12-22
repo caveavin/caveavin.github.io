@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+## 0.6.1 - 2026-12-22
+
 ### Added
 
 - User guide: installing the app with Firefox on Linux.
@@ -13,6 +15,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ### Changed
 
+- **New address: <https://caveavin.github.io/>.** The old one no longer works. Install the app again and set up
+  synchronization with a new token.
 - Every change starts from an issue with a type. The project rules, scope and repository settings are documented.
 
 ### Fixed
