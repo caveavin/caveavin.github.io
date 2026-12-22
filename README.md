@@ -35,6 +35,8 @@ Dans le navigateur, sur <http://localhost:8000/tests/>, ou avec Node.js 20 ou pl
 | `model.js` | Règles de la cave, sans interface ni stockage |
 | `app.js` | Interface et enregistrement local |
 | `sw.js` | Fonctionnement hors ligne |
+| `version.js` | Numéro de version affiché, généré |
+| `scripts/version.py` | Préparation et contrôle des versions |
 | `tests/` | Tests de `model.js` |
 
 ## Données et confidentialité

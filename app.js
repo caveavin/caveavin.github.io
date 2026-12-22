@@ -1,4 +1,5 @@
 import * as cave from './model.js';
+import { VERSION } from './version.js';
 
 const KEY = 'cave-a-vin';
 const $ = (selector) => document.querySelector(selector);
@@ -151,6 +152,7 @@ function renderSettings() {
     button('Exporter la cave', exportBackup),
     button('Importer une sauvegarde', () => file.click()),
     file,
+    el('p', { className: 'empty', id: 'version', textContent: `Version ${VERSION}` }),
   ];
 }
 

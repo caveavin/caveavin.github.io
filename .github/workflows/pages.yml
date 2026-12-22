@@ -27,7 +27,7 @@ jobs:
       - name: Rassembler les fichiers de l'application
         run: |
           mkdir _site
-          cp index.html style.css app.js model.js sw.js manifest.webmanifest icon.svg icon-*.png _site/
+          cp index.html style.css app.js model.js version.js sw.js manifest.webmanifest icon.svg icon-*.png _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
       - id: deployment
