@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PACKAGE, MODULE, CHANGELOG = ROOT / 'package.json', ROOT / 'app' / 'version.js', ROOT / 'CHANGELOG.md'
+PACKAGE, MODULE, CHANGELOG = ROOT / 'package.json', ROOT / 'app' / 'js' / 'version.js', ROOT / 'CHANGELOG.md'
 UNRELEASED = '## Unreleased\n'
 SEMVER = re.compile(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)')
 

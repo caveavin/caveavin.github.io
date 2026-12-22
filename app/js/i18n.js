@@ -111,6 +111,7 @@ export const MESSAGES = {
     'about.sourceLink': 'Code source',
     'about.issuesLink': 'Signaler un problème',
 
+    'error.unexpected': (detail) => `Erreur inattendue : ${detail}`,
     'error.capacity': (max) => `Le nombre d'emplacements doit être compris entre 1 et ${max}.`,
     'error.levelInUse': "Déplacez d'abord les bouteilles des emplacements à supprimer.",
     'error.shelfInUse': "Cette étagère contient des bouteilles : déplacez-les d'abord.",
@@ -242,6 +243,7 @@ export const MESSAGES = {
     'about.sourceLink': 'Source code',
     'about.issuesLink': 'Report a problem',
 
+    'error.unexpected': (detail) => `Unexpected error: ${detail}`,
     'error.capacity': (max) => `The number of slots must be between 1 and ${max}.`,
     'error.levelInUse': 'First move the bottles out of the slots you want to remove.',
     'error.shelfInUse': 'This shelf contains bottles: move them first.',

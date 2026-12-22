@@ -1,5 +1,5 @@
 // Synchronization with a JSON file stored in a private GitHub repository.
-import { t } from './i18n.js';
+import { AppError } from './errors.js';
 import { canonical, merge, parseBackup } from './model.js';
 
 const API = 'https://api.github.com';
@@ -10,7 +10,7 @@ export const isRepo = (repo) => /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo) &&
 
 // Merges the local state with the remote file, uploads it if needed and returns the result.
 export async function synchronize(state, { repo, token }, request = (...args) => fetch(...args), parse = parseBackup) {
-  if (!isRepo(repo)) throw new Error(t('error.repoFormat'));
+  if (!isRepo(repo)) throw new AppError('repoFormat');
 
   const call = async (path, options = {}) => {
     try {
@@ -22,7 +22,7 @@ export async function synchronize(state, { repo, token }, request = (...args) =>
         referrerPolicy: 'no-referrer',
       });
     } catch {
-      throw Object.assign(new Error(t('error.unreachable')), { offline: true });
+      throw new AppError('unreachable');
     }
   };
 
@@ -30,7 +30,7 @@ export async function synchronize(state, { repo, token }, request = (...args) =>
   if (!info.ok) throw failure(info.status);
   // The cellar must never go to a repository that anyone can read.
   if ((await info.json()).private !== true) {
-    throw new Error(t('error.publicRepo'));
+    throw new AppError('publicRepo');
   }
 
   const put = (path, content, message, sha) => call(`/contents/${path}`, {
@@ -65,10 +65,10 @@ export async function synchronize(state, { repo, token }, request = (...args) =>
         remote = parse(text);
         original = { version: JSON.parse(text).version, content: file.content.replace(/\s/g, '') };
       } catch (error) {
-        if (error.newer) {
-          throw Object.assign(new Error(t('error.newerShared')), { newer: true });
+        if (error.code === 'newerData') {
+          throw new AppError('newerShared');
         }
-        throw new Error(t('error.unreadableShared', FILE));
+        throw new AppError('unreadableShared', FILE);
       }
       merged = merge(merged, remote);
     } else if (response.status !== 404) {
@@ -82,15 +82,15 @@ export async function synchronize(state, { repo, token }, request = (...args) =>
     // 409 or 422: the other phone wrote in the meantime, so read again and retry.
     if (saved.status !== 409 && saved.status !== 422) throw failure(saved.status, true);
   }
-  throw new Error(t('error.busy'));
+  throw new AppError('busy');
 }
 
 function failure(status, writing = false) {
-  if (status === 401) return new Error(t('error.token'));
-  if (writing && (status === 403 || status === 404)) return new Error(t('error.readOnly'));
-  if (status === 404) return new Error(t('error.noRepo'));
-  if (status === 403 || status === 429) return new Error(t('error.forbidden'));
-  return new Error(t('error.github', status));
+  if (status === 401) return new AppError('token');
+  if (writing && (status === 403 || status === 404)) return new AppError('readOnly');
+  if (status === 404) return new AppError('noRepo');
+  if (status === 403 || status === 429) return new AppError('forbidden');
+  return new AppError('github', status);
 }
 
 function encode(text) {

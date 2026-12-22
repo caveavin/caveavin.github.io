@@ -1,6 +1,6 @@
 // In the browser: http://localhost:8000/tests/ - on the command line: npm test
-import * as cave from '../app/model.js';
-import { equal, read, report, test, throws } from './harness.js';
+import * as cave from '../app/js/model.js';
+import { equal, read, test, throws } from './harness.js';
 
 const wine = { name: 'Château Test', color: 'rouge', vintage: '2019' };
 const first = (c) => ({ shelfId: c.shelves[0].id, level: 0, slot: 0 });
@@ -18,8 +18,8 @@ await test('bottles stay unplaced when space runs out', () => {
 });
 await test('name is required and quantity is bounded', () => {
   const c = cave.createCellar();
-  throws(() => cave.addBottles(c, { name: '  ' }));
-  throws(() => cave.addBottles(c, wine, 0));
+  throws(() => cave.addBottles(c, { name: '  ' }), 'nameRequired');
+  throws(() => cave.addBottles(c, wine, 0), 'quantity');
   equal(c.bottles.length, 0);
 });
 await test('moving to an occupied slot swaps the bottles', () => {
@@ -37,14 +37,15 @@ await test('drinking frees the slot and fills the history', () => {
 await test('shrinking an occupied level is rejected', () => {
   const c = cave.createCellar();
   cave.addBottles(c, wine, 10, first(c));
-  throws(() => cave.resizeLevel(c, c.shelves[0].id, 0, 8));
+  throws(() => cave.resizeLevel(c, c.shelves[0].id, 0, 8), 'levelInUse');
+  throws(() => cave.resizeLevel(c, c.shelves[0].id, 0, 0), 'capacity');
   cave.resizeLevel(c, c.shelves[0].id, 1, 8);
   equal(c.shelves[0].levels, [10, 8, 10, 10]);
 });
 await test('removing an occupied shelf is rejected', () => {
   const c = cave.createCellar();
   cave.addBottles(c, wine, 1, first(c));
-  throws(() => cave.removeShelf(c, c.shelves[0].id));
+  throws(() => cave.removeShelf(c, c.shelves[0].id), 'shelfInUse');
   cave.removeShelf(c, c.shelves[1].id);
   equal([cave.shelves(c).map((s) => s.name), cave.addShelf(c).name], [['A', 'C'], 'B']);
 });
@@ -56,8 +57,8 @@ await test('backup is read back, invalid file is rejected', () => {
   const c = cave.createCellar();
   cave.addBottles(c, wine, 3, first(c));
   equal(cave.parseBackup(JSON.stringify(c)).bottles.length, 3);
-  throws(() => cave.parseBackup('{"version":1}'));
-  throws(() => cave.parseBackup('pas du json'));
+  throws(() => cave.parseBackup('{"version":1}'), 'invalidBackup');
+  throws(() => cave.parseBackup('not json'), 'invalidBackup');
 });
 
 await test('merge: additions on both sides, same result in both directions', () => {
@@ -85,7 +86,7 @@ await test('merge: a drunk or deleted bottle does not come back', () => {
   cave.drinkBottle(b, x.id);
   cave.deleteBottle(b, y.id);
   equal(cave.stock(cave.merge(a, b)).length, 0);
-  throws(() => cave.moveBottle(b, x.id, null));
+  throws(() => cave.moveBottle(b, x.id, null), 'alreadyDrunk');
 });
 await test('merge: shelf removed or shrunk, bottles become unplaced', () => {
   const a = cave.createCellar(2, 8);
@@ -116,7 +117,7 @@ await test('every past format is still readable, without loss', async () => {
   for (let version = 1; version <= cave.FORMAT; version++) {
     const c = cave.parseBackup(await read(`formats/v${version}.json`));
     equal(c.version, cave.FORMAT);
-    equal(cave.stock(c).map((b) => [b.name, cave.address(c, b.position)]), [['Vin fictif b1', 'A-1-08'], ['Vin fictif b2', 'Non rangée']]);
+    equal(cave.stock(c).map((b) => [b.name, cave.address(c, b.position)]), [['Vin fictif b1', 'A-1-08'], ['Vin fictif b2', null]]);
     equal(cave.history(c).map((b) => [b.rating, b.comment]), [[4, 'Très bon']]);
     equal([c.bottles.length, c.bottles[0].vintage, c.bottles[0].price], [4, 2019, 12.5]);
   }
@@ -133,8 +134,8 @@ await test('unknown fields and sections survive reading, editing and merging', (
   equal(cave.merge(d, cave.createCellar(1, 8)).achats.length, 1);
 });
 await test('newer format rejected with a specific reason, absurd format invalid', () => {
-  const reason = (version) => { try { cave.parseBackup(JSON.stringify({ version, shelves: [], bottles: [] })); } catch (e) { return Boolean(e.newer); } return null; };
-  equal([cave.FORMAT + 1, 0, '1', null].map(reason), [true, false, false, false]);
+  const reason = (version) => { try { cave.parseBackup(JSON.stringify({ version, shelves: [], bottles: [] })); } catch (e) { return e.code; } return null; };
+  equal([cave.FORMAT + 1, 0, '1', null].map(reason), ['newerData', 'invalidBackup', 'invalidBackup', 'invalidBackup']);
 });
 await test('migrations run in order and leave the original untouched', () => {
   const data = { version: 1, liste: ['x'] };
@@ -142,5 +143,3 @@ await test('migrations run in order and leave the original untouched', () => {
   equal(cave.migrate(data, steps, 3), { version: 3, liste: ['x', 'un', 'deux'] });
   equal(data.liste, ['x']);
 });
-
-report('model');

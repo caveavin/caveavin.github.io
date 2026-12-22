@@ -15,7 +15,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 ### Changed
 
 - The guides quote the English labels.
+- App split into layered modules, with rules checked by the tests. Errors are identified by codes.
+- End-to-end tests in Firefox, run on GitHub for each change.
 - Prices are displayed in the format of the chosen language.
+
+### Fixed
+
+- Stopping synchronization during an exchange no longer lets its result through.
 
 ## 0.5.0 - 2026-12-22
 

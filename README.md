@@ -58,6 +58,10 @@ In the browser, at <http://localhost:8000/tests/>, or with Node.js 20 or later:
     npm run check
     npm test
 
+The end-to-end tests drive a real Firefox and also run the unit tests. They need Python 3 and Firefox:
+
+    python3 tests/e2e/run.py
+
 ## AI assistance
 
 This project is largely written with [Claude Code](https://claude.com/claude-code), under the direction of its author.

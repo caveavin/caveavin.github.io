@@ -2,7 +2,7 @@
 // Every record carries "updatedAt", and deletions are marked ("deletedAt"),
 // so that two phones can be merged.
 
-import { t } from './i18n.js';
+import { AppError } from './errors.js';
 
 // Data format number, separate from the app version.
 // Only increase it for a breaking change (see AGENTS.md), with a migration below.
@@ -10,7 +10,7 @@ export const FORMAT = 1;
 // MIGRATIONS[n] converts data from format n to format n + 1.
 const MIGRATIONS = {};
 
-export const COLORS = ['rouge', 'blanc', 'rose', 'bulles', 'autre']; // stored values, translated for display
+export const COLORS = ['rouge', 'blanc', 'rose', 'bulles', 'autre']; // stored values, translated by the interface
 export const LEVELS = 4;
 export const MAX_CAPACITY = 20;
 const TEXT_FIELDS = ['name', 'producer', 'appellation', 'notes'];
@@ -43,9 +43,9 @@ export const bottleAt = (state, shelfId, level, slot) => stock(state).find(
   (b) => b.position && b.position.shelfId === shelfId && b.position.level === level && b.position.slot === slot);
 
 export function address(state, position) {
-  if (!position) return t('plan.unplacedOne');
+  if (!position) return null;
   const shelf = shelves(state).find((s) => s.id === position.shelfId);
-  if (!shelf) return t('plan.unplacedOne');
+  if (!shelf) return null;
   return `${shelf.name}-${position.level + 1}-${String(position.slot + 1).padStart(2, '0')}`;
 }
 
@@ -62,12 +62,12 @@ const shelfName = (n) => (n < 26 ? String.fromCharCode(65 + n) : `E${n + 1}`);
 
 export function resizeLevel(state, shelfId, level, capacity) {
   if (!Number.isInteger(capacity) || capacity < 1 || capacity > MAX_CAPACITY) {
-    throw new Error(t('error.capacity', MAX_CAPACITY));
+    throw new AppError('capacity', MAX_CAPACITY);
   }
   const shelf = findShelf(state, shelfId);
   const blocking = stock(state).some((b) => b.position?.shelfId === shelfId
     && b.position.level === level && b.position.slot >= capacity);
-  if (blocking) throw new Error(t('error.levelInUse'));
+  if (blocking) throw new AppError('levelInUse');
   shelf.levels[level] = capacity;
   stamp(shelf);
 }
@@ -75,7 +75,7 @@ export function resizeLevel(state, shelfId, level, capacity) {
 export function removeShelf(state, shelfId) {
   const shelf = findShelf(state, shelfId);
   if (stock(state).some((b) => b.position?.shelfId === shelfId)) {
-    throw new Error(t('error.shelfInUse'));
+    throw new AppError('shelfInUse');
   }
   shelf.deletedAt = now();
   stamp(shelf);
@@ -100,7 +100,7 @@ export function freeSlots(state, from = null) {
 export function addBottles(state, fields, quantity = 1, from = null) {
   const data = clean(fields);
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
-    throw new Error(t('error.quantity'));
+    throw new AppError('quantity');
   }
   const slots = from ? freeSlots(state, from) : [];
   const added = [];
@@ -122,7 +122,7 @@ export function moveBottle(state, id, position) {
   const bottle = findInStock(state, id);
   if (position) {
     const shelf = findShelf(state, position.shelfId);
-    if (!(position.slot >= 0 && position.slot < shelf.levels[position.level])) throw new Error(t('error.noSlot'));
+    if (!(position.slot >= 0 && position.slot < shelf.levels[position.level])) throw new AppError('noSlot');
     const other = bottleAt(state, position.shelfId, position.level, position.slot);
     // Occupied slot: the two bottles swap places.
     if (other && other.id !== id) {
@@ -223,14 +223,14 @@ function repair(state) {
 }
 
 // Validates an imported or received file before it is used.
-// An older format is migrated; a newer one is rejected with the "newer" error flag.
+// An older format is migrated; a newer one is rejected with the "newerData" error.
 export function parseBackup(text) {
-  const fail = () => { throw new Error(t('error.invalidBackup')); };
+  const fail = () => { throw new AppError('invalidBackup'); };
   let data;
   try { data = JSON.parse(text); } catch { fail(); }
   if (!Number.isInteger(data?.version) || data.version < 1) fail();
   if (data.version > FORMAT) {
-    throw Object.assign(new Error(t('error.newerData')), { newer: true });
+    throw new AppError('newerData');
   }
   data = migrate(data);
   if (!Array.isArray(data.shelves) || !Array.isArray(data.bottles)) fail();
@@ -265,24 +265,24 @@ function clean(fields) {
     data[key] = value === '' || value == null || !Number.isFinite(Number(value)) ? null : Number(value);
   }
   data.color = COLORS.includes(fields.color) ? fields.color : 'autre';
-  if (!data.name) throw new Error(t('error.nameRequired'));
+  if (!data.name) throw new AppError('nameRequired');
   return data;
 }
 
 function findShelf(state, id) {
   const shelf = shelves(state).find((s) => s.id === id);
-  if (!shelf) throw new Error(t('error.noShelf'));
+  if (!shelf) throw new AppError('noShelf');
   return shelf;
 }
 
 function findBottle(state, id) {
   const bottle = state.bottles.find((b) => b.id === id && !b.deletedAt);
-  if (!bottle) throw new Error(t('error.noBottle'));
+  if (!bottle) throw new AppError('noBottle');
   return bottle;
 }
 
 function findInStock(state, id) {
   const bottle = findBottle(state, id);
-  if (bottle.consumedAt) throw new Error(t('error.alreadyDrunk'));
+  if (bottle.consumedAt) throw new AppError('alreadyDrunk');
   return bottle;
 }

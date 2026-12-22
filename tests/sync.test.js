@@ -1,9 +1,9 @@
 // Synchronization against an in-memory fake GitHub: no network access.
-import * as cave from '../app/model.js';
-import { isRepo, synchronize } from '../app/sync.js';
-import { equal, rejects, report, test } from './harness.js';
+import * as cave from '../app/js/model.js';
+import { isRepo, synchronize } from '../app/js/sync.js';
+import { equal, rejects, test } from './harness.js';
 
-const config = { repo: 'exemple/cave-data', token: 'jeton-fictif' };
+const config = { repo: 'exemple/cave-data', token: 'fake-token' };
 const wine = { name: 'Château Été', color: 'rouge' };
 const cellarWith = (n) => { const c = cave.createCellar(1, 8); cave.addBottles(c, wine, n); return c; };
 
@@ -58,29 +58,29 @@ await test('concurrent write: read again, merge and retry', async () => {
 });
 await test('public repository rejected, nothing is sent', async () => {
   const hub = fakeGitHub({ isPrivate: false });
-  await rejects(synchronize(cellarWith(1), config, hub.request), 'public');
+  await rejects(synchronize(cellarWith(1), config, hub.request), 'publicRepo');
   equal(hub.puts, 0);
 });
 await test('unreadable or newer remote file: never overwritten', async () => {
-  for (const [content, message] of [['pas du json', 'illisible'], [`{"version":${cave.FORMAT + 1},"shelves":[],"bottles":[]}`, 'à jour']]) {
+  for (const [content, code] of [['not json', 'unreadableShared'], [`{"version":${cave.FORMAT + 1},"shelves":[],"bottles":[]}`, 'newerShared']]) {
     const hub = fakeGitHub();
     hub.file = btoa(content);
-    await rejects(synchronize(cellarWith(1), config, hub.request), message);
+    await rejects(synchronize(cellarWith(1), config, hub.request), code);
     equal(hub.puts, 0);
   }
 });
-await test('clear messages on rejection or network failure', async () => {
+await test('precise error codes on rejection or network failure', async () => {
   const run = (options) => synchronize(cellarWith(1), config, fakeGitHub(options).request);
-  await rejects(run({ repoStatus: 401 }), 'Jeton refusé');
-  await rejects(run({ repoStatus: 404 }), 'introuvable');
-  await rejects(run({ putStatus: 403 }), 'écrire');
-  await rejects(run({ putStatus: 409 }), 'en même temps');
-  await rejects(synchronize(cellarWith(1), config, async () => { throw new TypeError(); }), 'injoignable');
+  await rejects(run({ repoStatus: 401 }), 'token');
+  await rejects(run({ repoStatus: 404 }), 'noRepo');
+  await rejects(run({ putStatus: 403 }), 'readOnly');
+  await rejects(run({ putStatus: 409 }), 'busy');
+  await rejects(synchronize(cellarWith(1), config, async () => { throw new TypeError(); }), 'unreachable');
 });
 await test('the token only goes to api.github.com', async () => {
   const hub = fakeGitHub();
   await synchronize(cellarWith(1), config, hub.request);
-  equal([...new Set(hub.headers.map(String))], ['https://api.github.com,Bearer jeton-fictif']);
+  equal([...new Set(hub.headers.map(String))], ['https://api.github.com,Bearer fake-token']);
   equal(['a/b', 'a/..', 'a/b/c', '../b', 'a/b?x'].map(isRepo), [true, false, false, false, false]);
 });
 
@@ -108,8 +108,6 @@ await test('migration: untouched copy of the old format, only once, before the u
 
   const [refused, original, other] = await start();
   refused.copyStatus = 403;
-  await rejects(synchronize(other, config, refused.request, parse), 'écrire');
+  await rejects(synchronize(other, config, refused.request, parse), 'readOnly');
   equal(refused.file.replace(/\s/g, ''), original);
 });
-
-report('sync');

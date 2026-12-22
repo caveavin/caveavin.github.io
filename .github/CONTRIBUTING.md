@@ -5,7 +5,7 @@ Bug reports and suggestions are welcome. For a significant change, please open a
 ## Submitting a change
 
 1. Create a branch from `main`.
-2. Change the code, and add a test if a rule in `model.js` or `sync.js` changes.
+2. Change the code, and add a unit test for any new rule. Add an end-to-end test for a new user journey.
 3. Check that the tests pass (see the [README](../README.md#tests)).
 4. Update `docs/` if needed, and the "Unreleased" section of the [changelog](../CHANGELOG.md).
 5. Open a pull request.
@@ -13,12 +13,13 @@ Bug reports and suggestions are welcome. For a significant change, please open a
 ## Principles
 
 - No dependency and no build step without a solid reason.
-- Cellar rules go in `model.js`, synchronization in `sync.js` and the interface in `app.js`.
+- Follow the layers described in the [technical documentation](../docs/technical.md#architecture).
 - User input is displayed with `textContent`, never with `innerHTML`.
-- Everything in `app/` is published. A new app file must also be added to the list in `app/sw.js`.
+- Everything in `app/` is published. A new app file must also be added to the list in `app/sw.js`; the tests
+  report a missing module.
 - No real data, backup or token in the repository: use fictional bottles.
 - Documentation, code and comments are in English.
-- Text displayed by the app goes in `app/i18n.js`, in every language. The tests report missing or unused messages.
+- Text displayed by the app goes in `app/js/i18n.js`, in every language. The tests report missing or unused messages.
 
 ## Versions
 
