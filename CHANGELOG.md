@@ -9,6 +9,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 - Several cellars, each with its own bottles. They are created, renamed and deleted in "Settings", and shared through
   one branch each in the data repository.
+  ([#27](https://github.com/caveavin/caveavin.github.io/issues/27))
+
+### Changed
+
+- Changelog entries link to their issue.
+  ([#29](https://github.com/caveavin/caveavin.github.io/issues/29))
 
 ## 0.6.1 - 2026-12-22
 
@@ -17,16 +23,20 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 - User guide: installing the app with Firefox on Linux.
 - End-to-end test of the procedure that restores an earlier state of the cellar.
 - More unit tests on dates, damaged files, GitHub errors and limits, and a script that measures what the tests detect.
+  ([#19](https://github.com/caveavin/caveavin.github.io/issues/19))
 
 ### Changed
 
 - **New address: <https://caveavin.github.io/>.** The old one no longer works. Install the app again and set up
   synchronization with a new token.
+  ([#25](https://github.com/caveavin/caveavin.github.io/issues/25))
 - Every change starts from an issue with a type. The project rules, scope and repository settings are documented.
+  ([#9](https://github.com/caveavin/caveavin.github.io/issues/9), [#21](https://github.com/caveavin/caveavin.github.io/issues/21))
 
 ### Fixed
 
 - An invalid rating in a damaged file no longer prevents the "History" tab from opening.
+  ([#23](https://github.com/caveavin/caveavin.github.io/issues/23))
 
 ### Security
 

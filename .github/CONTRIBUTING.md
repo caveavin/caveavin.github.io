@@ -32,6 +32,8 @@ The `idea` label is added when nothing is decided yet. Work only starts once the
 2. Change the code, and add a unit test for any new rule. Add an end-to-end test for a new user journey.
 3. Check that the tests pass (see the [README](../README.md#tests)).
 4. Update `docs/` if needed, and the "Unreleased" section of the [changelog](../CHANGELOG.md).
+   End each entry with a full link to its issue: `([#N](https://github.com/caveavin/caveavin.github.io/issues/N))`.
+   GitHub does not turn a bare `#N` into a link in a file.
 5. Open a pull request with `Closes #N` in its description, so that merging it closes the issue. `main` only accepts
    changes that way, once the automatic checks pass on an up-to-date branch. Merge with a merge commit.
    GitHub then deletes the branch. Delete the local copy with `git branch -d`, which refuses if something is not merged.
