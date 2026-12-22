@@ -1,7 +1,7 @@
 # Cave à vin
 
 An installable web app (PWA) to organize one or more wine cellars: map of the wine shelves, bottle records, search and
-consumed bottles. It works offline, with no mandatory account and no build step.
+consumed bottles. It works offline, with no mandatory account.
 
 **[Open the app](https://caveavin.github.io/)** (in English or French)
 

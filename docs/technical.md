@@ -2,8 +2,9 @@
 
 ## Overview
 
-The app is a static site: HTML, CSS and JavaScript modules, with no framework or build step. The only dependency reads photos, in a sandbox.
-The content of `app/` is deployed as is, with the third-party files that `scripts/vendor.py` downloads.
+The app is a static site: HTML, CSS and JavaScript modules, with no framework and
+nothing to compile. The only dependency reads photos, in a sandbox.
+Before deploying, `scripts/vendor.py` downloads the files of this dependency. The rest of `app/` is deployed as is.
 
 | Path | Role |
 |---|---|
