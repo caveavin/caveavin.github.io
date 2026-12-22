@@ -29,6 +29,6 @@ jobs:
           mkdir _site
           cp index.html style.css app.js model.js version.js sw.js manifest.webmanifest icon.svg icon-*.png _site/
       - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
       - id: deployment
         uses: actions/deploy-pages@v5
