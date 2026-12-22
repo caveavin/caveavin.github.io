@@ -76,7 +76,8 @@ Update every device before creating a cellar: an older version of the app only s
   Prices and notes are only copied if you change them. Uncheck the box to change this bottle only: with another vintage,
   for example, it joins another wine.
 - **Move**: tap a bottle, then "Move", then the destination. If the slot is taken, the two bottles swap places.
-- **Store an unplaced bottle**: tap an empty slot and pick it from the list, or use "Move".
+- **Store an unplaced bottle**: tap it, on the map or in its wine, then "Place on the map" and the destination. You can also
+  tap an empty slot and pick the bottle from the list.
 - **Drink**: tap a bottle, then "I drank this bottle". Rating and impressions are optional. The bottle moves to
   "Consumed bottles". This cannot be undone.
 - **Delete**: "Delete" removes a record created by mistake, without counting it as consumed.

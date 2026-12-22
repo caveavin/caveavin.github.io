@@ -139,6 +139,7 @@ export function openDrunk(bottle) {
 /** @param {BottleView} bottle */
 export function openBottle(bottle) {
   const { position } = bottle;
+  const move = () => { ui.moving = bottle.id; ui.highlight = null; closeDialog(); ui.go('plan'); };
   const details = terms([
     [t('bottle.location'), place(bottle.position)],
     [t('bottle.color'), t(`color.${bottle.color}`)],
@@ -150,12 +151,13 @@ export function openBottle(bottle) {
   showDialog(...compact([
     heading(label(bottle), origin(bottle)),
     details,
+    !position && button(t('bottle.place'), move, 'tonal wide'),
     button(t('bottle.drink'), () => openDrink(bottle), 'primary wide'),
     position && ui.view !== 'plan' && button(t('plan.show'), () => { ui.highlight = bottle.id; closeDialog(); ui.go('plan'); }, 'tonal wide'),
     wineButton(bottle),
     button(t('wish.add'), () => openWishForm(null, bottle), 'tonal wide'),
     el('div', { className: 'tools' },
-      iconButton('move', t('bottle.move'), () => { ui.moving = bottle.id; ui.highlight = null; closeDialog(); ui.go('plan'); }),
+      position && iconButton('move', t('bottle.move'), move),
       position && iconButton('unplace', t('bottle.unplace'), () => { closeDialog(); attempt((state) => cave.moveBottle(state, bottle.id, null)); }),
       iconButton('edit', t('common.edit'), () => openForm(bottle)),
       iconButton('remove', t('common.delete'), () => ask(t('bottle.confirmDelete'), t('common.delete'),

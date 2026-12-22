@@ -188,7 +188,7 @@ def everyday_use(firefox):
 
         # Moving an unplaced bottle does not point at the bottle shown before.
         page.js("slot(31).click(); press('Sortir du plan'); tab('list'); $('main .row').click(); press('Voir sur le plan')")
-        page.js("$('main .row').click(); press('Déplacer')")
+        page.js("$('main .row').click(); press('Ranger sur le plan')")
         equal(page.js("return [$('#moving').hidden, document.querySelectorAll('.target').length]"), [False, 0])
         page.js("slot(31).click()")
         equal(page.js("return slot(31).title"), 'A-4-08 : Domaine Fictif 2018')
@@ -502,6 +502,13 @@ def wines(firefox):
         equal(page.js("return [document.querySelectorAll('main .row').length, $('main .row .amount').textContent]"), [2, '3 en cave1 consommée★ 4'])
         page.js("$('main .row').click(); [...document.querySelectorAll('dialog .bottle')].find((b) => b.textContent.includes('A-1-06')).click(); press('Supprimer')")
         page.confirm('Supprimer')
+
+        # From the wine, an unplaced bottle is put in the slot that is tapped.
+        page.js("tab('plan'); slot(1).click(); press('Sortir du plan'); tab('list'); $('main .row').click()")
+        page.js("[...document.querySelectorAll('dialog .bottle')].find((b) => b.textContent.includes('Non rangée')).click(); press('Ranger sur le plan')")
+        equal(page.js("return [$('#moving').hidden, slot(9).title]"), [False, 'A-2-02 : libre'])
+        page.js("slot(9).click()")
+        equal(page.js("return [$('#moving').hidden, slot(9).title]"), [True, 'A-2-02 : Vin corrigé 2015'])
 
         # A finished wine goes back in the wishes.
         page.js("tab('list'); [...document.querySelectorAll('main .row')].at(-1).click(); press('Remettre dans les envies'); press('Enregistrer')")
