@@ -6,7 +6,7 @@ import { LANGUAGES, language, t } from './i18n.js';
 import * as cave from './model.js';
 import { VERSION } from './version.js';
 
-const PROJECT = 'https://github.com/godpo6/cave-a-vin';
+const PROJECT = 'https://github.com/caveavin/caveavin.github.io';
 const CAPACITY = 8; // slots per level on an added shelf
 
 /** @type {Record<string, () => Node[]>} */

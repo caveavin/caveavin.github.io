@@ -10,7 +10,7 @@ own language.
 
 ## Installing the app
 
-Open <https://godpo6.github.io/cave-a-vin/> with an internet connection, then:
+Open <https://caveavin.github.io/> with an internet connection, then:
 
 - **Android (Chrome)**: menu ⋮, then *Install app* or *Add to Home screen*.
 - **iPhone (Safari)**: *Share* button, then *Add to Home Screen*. Always use the app from its icon afterwards, because

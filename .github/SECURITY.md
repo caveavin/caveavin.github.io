@@ -24,8 +24,8 @@ GitHub repository chosen by the user.
 
 - **The token is stored in clear text** in the browser of each device. Anyone who can unlock the device can read it. Use
   a screen lock and a token limited to the data repository, and revoke it if the device is lost.
-- **Sites under the same `github.io` domain share browser storage.** Another site published by the same account could
-  read the token. Only publish trusted code there.
+- **Sites of the same GitHub account share browser storage.** The app therefore belongs to the `caveavin` organization,
+  reserved for it, and is served at <https://caveavin.github.io/>. Never publish another site from this organization.
 - **The data is not encrypted** in the private repository: GitHub and anyone with access to it can read it.
 - **The repository keeps its history**, including deleted records.
 - The code has not been through an independent security audit.

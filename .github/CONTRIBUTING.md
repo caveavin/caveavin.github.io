@@ -70,7 +70,7 @@ Deploying the app remains a separate manual step, from `main`:
     gh workflow run pages.yml --ref main
 
 Then check that the *Release* and *Deploy* workflows succeeded, and that
-<https://godpo6.github.io/cave-a-vin/js/version.js> shows the new version. A change that does not touch `app/` needs neither
+<https://caveavin.github.io/js/version.js> shows the new version. A change that does not touch `app/` needs neither
 a new version nor a deployment: it stays under "Unreleased" until the next one.
 
 ## AI assistance
