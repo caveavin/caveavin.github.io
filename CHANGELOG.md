@@ -8,6 +8,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 ### Ajouté
 
 - Documentation, licence, modèles GitHub, intégration continue et workflow de mise en ligne.
+- Consignes et garde-fous pour l'assistance IA.
 
 ## 0.1.0 - 2026-12-22
 

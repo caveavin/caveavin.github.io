@@ -10,6 +10,15 @@ Les signalements et propositions sont bienvenus. Pour un changement important, o
 4. Compléter la section « Non publié » du [CHANGELOG](CHANGELOG.md).
 5. Ouvrir une pull request.
 
+## Assistance IA
+
+Elle est acceptée, à ces conditions :
+
+- la signaler dans la pull request ;
+- avoir relu, compris et testé le code proposé : son auteur en reste responsable ;
+- ne transmettre à l'assistant ni jeton, ni données réelles ;
+- faire respecter les consignes d'[AGENTS.md](AGENTS.md).
+
 ## Principes
 
 - Pas de dépendance ni d'étape de compilation sans raison solide.

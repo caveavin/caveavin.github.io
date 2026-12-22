@@ -51,6 +51,14 @@ navigateur les efface : exporter régulièrement la cave depuis « Réglages ».
 
 - Synchronisation entre deux téléphones via un dépôt GitHub privé distinct.
 
+## Assistance IA
+
+Ce projet est écrit en grande partie avec [Claude Code](https://claude.com/claude-code), sous la direction de son
+auteur. Les règles de la cave sont testées automatiquement, mais le code n'a pas fait l'objet d'un audit de sécurité
+indépendant. Les consignes données aux assistants sont dans [AGENTS.md](AGENTS.md).
+
+L'application elle-même n'utilise aucune IA et ne transmet aucune donnée à un service d'IA.
+
 ## Contribuer
 
 Voir [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) et [CHANGELOG.md](CHANGELOG.md).
