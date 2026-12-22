@@ -5,6 +5,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+### Added
+
+- User guide: installing the app with Firefox on Linux.
+
 ## 0.6.0 - 2026-12-22
 
 ### Added
