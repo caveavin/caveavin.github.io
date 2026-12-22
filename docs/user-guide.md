@@ -26,15 +26,15 @@ bottom of every page. "About" shows the license, privacy information and useful 
 
 ## Describing your cellar
 
-A new cellar has one shelf of 4 levels with 8 slots each. In "Settings" you can:
+A new cellar has one wine shelf of 4 rows with 8 slots each. In "Settings" you can:
 
-- change the number of slots on each level, from 1 to 20;
-- add a shelf with "Add a shelf";
-- remove an empty shelf with "Remove shelf".
+- change the number of slots on each row, from 1 to 20;
+- add a wine shelf with "Add a wine shelf";
+- remove an empty wine shelf with "Remove wine shelf".
 
-Move the bottles first if the slots or the shelf you want to remove are in use.
+Move the bottles first if the slots or the wine shelf you want to remove are in use.
 
-An address such as `A-2-05` means shelf A, level 2 from the top, slot 5.
+An address such as `A-2-05` means wine shelf A, row 2 from the top, slot 5.
 
 ## Several cellars
 
@@ -44,7 +44,7 @@ In "Settings", under "Cellars":
 - "Rename this cellar" changes the name of the cellar shown;
 - "Delete this cellar" removes it. This is not possible for your first cellar.
 
-Once there are two cellars, a list at the top of the screen lets you switch between them. Each one has its own shelves,
+Once there are two cellars, a list at the top of the screen lets you switch between them. Each one has its own wine shelves,
 bottles, history and backups. A bottle cannot be moved from one cellar to another.
 
 With synchronization, new cellars appear on the other devices. A deleted cellar disappears from all of them, but its
@@ -60,8 +60,8 @@ Update every device before creating a cellar: an older version of the app only s
 - **Move**: tap a bottle, then "Move", then the destination. If the slot is taken, the two bottles swap places.
 - **Store an unplaced bottle**: tap an empty slot and pick it from the list, or use "Move".
 - **Drink**: tap a bottle, then "I drank this bottle". Rating and impressions are optional. The bottle moves to
-  "History". This cannot be undone.
-- **Delete**: "Delete" removes a record created by mistake, without counting it as drunk.
+  "Consumed bottles". This cannot be undone.
+- **Delete**: "Delete" removes a record created by mistake, without counting it as consumed.
 
 ## Finding a bottle
 

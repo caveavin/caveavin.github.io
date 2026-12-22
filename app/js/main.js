@@ -50,6 +50,7 @@ function renderSync() {
 // Translates the fixed parts of index.html, marked with data-i18n attributes.
 function translatePage() {
   document.documentElement.lang = language();
+  document.title = t('app.name');
   for (const node of $$('[data-i18n]')) node.textContent = t(node.dataset.i18n ?? '');
   for (const node of $$('[data-i18n-label]')) node.setAttribute('aria-label', t(node.dataset.i18nLabel ?? ''));
   $('#search').placeholder = t('filter.search');

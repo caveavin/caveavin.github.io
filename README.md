@@ -1,6 +1,6 @@
 # Cave à vin
 
-An installable web app (PWA) to organize a wine cellar: shelf map, bottle records, search and history of drunk bottles.
+An installable web app (PWA) to organize a wine cellar: map of the wine shelves, bottle records, search and consumed bottles.
 It works offline, with no mandatory account, no dependency and no build step.
 
 **[Open the app](https://caveavin.github.io/)** (in English or French)
@@ -9,10 +9,10 @@ It works offline, with no mandatory account, no dependency and no build step.
 
 ## Features
 
-- Visual map: shelves of 4 levels, with an adjustable number of slots per level.
+- Visual map: wine shelves of 4 rows, with an adjustable number of slots per row.
 - Records: estate, appellation, vintage, color, price, drinking window and notes.
 - Search by text or color, and a "drink soon" filter.
-- History of drunk bottles, with rating and impressions.
+- Consumed bottles, with rating and impressions.
 - JSON export and import.
 - English and French interface.
 - Optional synchronization between devices through a private GitHub repository.
