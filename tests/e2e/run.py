@@ -141,7 +141,7 @@ def everyday_use(firefox):
 
         # The name search is in the list, the filters are in the list and on the map.
         page.js("tab('list'); typed('#search', 'imagin', 'input')")
-        equal(page.js("return [document.querySelectorAll('main .row').length, $('main .section').textContent]"), [1, '3 bouteilles'])
+        equal(page.js("return [document.querySelectorAll('main .row').length, $('main .section').textContent]"), [1, '3 en cave'])
         page.js("tab('plan')")
         equal(page.js("return [document.querySelectorAll('.dimmed').length, $('#search').checkVisibility()]"), [0, False])
         page.js("$('[data-color=blanc]').click()")
@@ -205,7 +205,7 @@ def everyday_use(firefox):
         equal(page.js("const off = $('dialog [name=drinkTo]').disabled; press('Enregistrer'); return off"), True)
         page.js("slot(3).click(); press('Modifier'); $('dialog [name=appellation]').value = 'Partout'; press('Enregistrer')")
         lines = "tab('list'); return [...document.querySelectorAll('main .row')].map((r) => r.textContent)"
-        equal([any('Ici' in line and '×' not in line for line in page.js(lines)), any('Partout' in line and '× 4' in line for line in page.js(lines))], [True, True])
+        equal([any('Ici' in line and '1 en cave' in line for line in page.js(lines)), any('Partout' in line and '4 en cave1 consommée' in line for line in page.js(lines))], [True, True])
         page.js("tab('plan'); slot(2).click(); press('Modifier')")
         equal(page.js("return $('dialog .check')"), None)
         page.js("$('dialog [name=appellation]').value = 'Partout'; press('Enregistrer')")
@@ -483,7 +483,7 @@ def wines(firefox):
         page.open(first)
         equal(page.js("return JSON.parse(localStorage.getItem('cave-a-vin-v1')).bottles.length"), 4)
         equal(page.js("tab('list'); return [...document.querySelectorAll('main .row .name, main .section')].map((n) => n.textContent)"),
-              ['2 bouteilles', 'Vin ancien 2015', 'Vins épuisés', 'Vin bu 2015'])
+              ['2 en cave · 2 consommées', 'Vin ancien 2015', 'Vins épuisés', 'Vin bu 2015'])
         page.js(SET_UP)
         page.status('Synchronisé', 'the conversion of the shared file')
 

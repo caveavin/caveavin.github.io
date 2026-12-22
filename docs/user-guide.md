@@ -33,7 +33,7 @@ Five tabs, at the bottom of the screen on a phone and on the left on a computer:
 | Tab | Content |
 |---|---|
 | "Map" | The wine shelves, with the number of bottles and those to drink soon |
-| "Bottles" | The wines with their number of bottles, and the search |
+| "Bottles" | The wines, with their number of bottles in the cellar and consumed, and the search |
 | "Wishes" | The wines you would like to buy |
 | "Consumed" | The bottles you drank, by month |
 | "Settings" | Cellar, wine shelves, synchronization, backups, language and "About" |

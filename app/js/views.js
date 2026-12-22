@@ -87,20 +87,28 @@ function renderList() {
   const finished = all.filter(({ stock, drunk }) => !stock.length && !due && drunk.some(found));
   if (!present.length && !finished.length) return [empty(t('list.empty'))];
   return compact([
-    present.length > 0 && section(t('header.count', present.reduce((sum, { stock }) => sum + stock.length, 0))),
+    present.length > 0 && section(counts(present.flatMap(({ stock }) => stock), [...present, ...finished].flatMap(({ drunk }) => drunk)).join(' · ')),
     present.length > 0 && group(...present.map(renderWine)),
     finished.length > 0 && section(t('wine.finished')),
     finished.length > 0 && group(...finished.map(renderWine)),
   ]);
 }
 
+// How many bottles are in the cellar, and how many were consumed.
+/**
+ * @param {Bottle[]} stock
+ * @param {Bottle[]} drunk
+ */
+const counts = (stock, drunk) => compact([stock.length > 0 && t('wine.stock', stock.length), drunk.length > 0 && t('wine.drunk', drunk.length)]);
+
 /** @param {WineView} view */
-function renderWine({ wine, stock }) {
+function renderWine({ wine, stock, drunk }) {
   return el('button', { type: 'button', className: 'row wine', onclick: () => openWine(wine.id) },
     cap(wine),
     rowText(label(wine), [wine.appellation, wine.producer, stock.length === 1 && place(stock[0].position)].filter(Boolean).join(' · ')),
-    stock.length > 0 && cave.isDue(wine) && el('span', { className: 'tag', textContent: t('list.due') }),
-    stock.length > 1 && el('span', { className: 'amount', textContent: `× ${stock.length}` }));
+    el('span', { className: 'amount' },
+      stock.length > 0 && cave.isDue(wine) && el('span', { className: 'tag', textContent: t('list.due') }),
+      ...counts(stock, drunk).map((text) => el('span', { textContent: text }))));
 }
 
 function renderWishes() {
