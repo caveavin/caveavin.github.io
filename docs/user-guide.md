@@ -70,6 +70,9 @@ Update every device before creating a cellar: an older version of the app only s
 - **Add**: tap an empty slot in "Map". With a quantity above 1, the bottles fill the next free slots. The
   "Add" button adds bottles without a slot: they appear under "Unplaced".
 - **View or edit**: tap a bottle, then "Edit". The less common fields are under "More details".
+- **Edit several identical bottles**: a box in the form, checked at first, also changes the other bottles with the same
+  name, vintage, color, estate and appellation, even consumed. Only what you change is copied: they keep their own slot,
+  price or notes otherwise. Uncheck it to change this bottle only.
 - **Move**: tap a bottle, then "Move", then the destination. If the slot is taken, the two bottles swap places.
 - **Store an unplaced bottle**: tap an empty slot and pick it from the list, or use "Move".
 - **Drink**: tap a bottle, then "I drank this bottle". Rating and impressions are optional. The bottle moves to

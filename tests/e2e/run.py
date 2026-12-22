@@ -198,12 +198,23 @@ def everyday_use(firefox):
         equal(page.js("return [$('dialog').open, $('dialog details').open]"), [True, True])
         page.js("press('Annuler')")
 
+        # Identical bottles are edited together, unless the box is unchecked.
+        page.js("slot(2).click(); press('Modifier')")
+        equal(page.js("return $('dialog .check').textContent"), 'Modifier aussi les 5 autres bouteilles identiques (dont 1 consommée)')
+        page.js("$('dialog [name=appellation]').value = 'Ici'; $('dialog [name=all]').click(); press('Enregistrer')")
+        page.js("slot(3).click(); press('Modifier'); $('dialog [name=appellation]').value = 'Partout'; press('Enregistrer')")
+        saved = "return JSON.parse(localStorage.getItem('cave-a-vin')).bottles.map((b) => b.appellation).filter(Boolean).sort()"
+        equal(page.js(saved), ['Ici'] + ['Partout'] * 5)
+        page.js("slot(2).click(); press('Modifier')")
+        equal(page.js("return $('dialog .check')"), None)
+        page.js("$('dialog [name=appellation]').value = 'Partout'; press('Enregistrer')")
+
         # Every tab shows the version and fits a narrow phone, in both languages.
         for code, first in (('en', 'Map'), ('fr', 'Plan')):
             page.js(f"tab('settings'); const s = $('main select'); s.value = '{code}'; s.dispatchEvent(new Event('change'))")
             page.open(url)
             equal(page.js("return [document.documentElement.lang, $('nav button').textContent]"), [code, first])
-            for view in ('plan', 'list', 'history', 'settings', 'shelves', 'about'):
+            for view in ('plan', 'list', 'wishes', 'history', 'settings', 'shelves', 'about'):
                 equal(page.js(f"if (!$('[data-view={view}]')) tab('settings'); tab('{view}'); const v = $('#version'); return [v.textContent, v.checkVisibility()]"), [f'Version {VERSION}', True])
             page.js("document.body.style.width = '360px'")
             equal(page.js("return [...document.querySelectorAll('nav button')].every((b) => b.scrollWidth <= b.clientWidth + 1)"), True)

@@ -111,6 +111,8 @@ h1 small { display: block; font-size: .9rem; font-weight: 400; color: var(--soft
 .row.danger, .row.danger > svg { background: none; color: var(--bad); }
 .cap { flex: none; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; font-size: .85rem; font-weight: 650; }
 .tag { flex: none; font-size: .85rem; font-weight: 650; color: var(--due); }
+.check { display: flex; align-items: center; gap: .75rem; min-height: 48px; margin: .75rem 0; }
+.check input { flex: none; width: 1.4rem; height: 1.4rem; margin: 0; accent-color: var(--wine); }
 .stars { flex: none; color: var(--mark); }
 .amount { flex: none; display: grid; justify-items: end; font-size: .9rem; color: var(--soft); }
 

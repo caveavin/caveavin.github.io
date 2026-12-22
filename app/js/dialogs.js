@@ -145,9 +145,10 @@ function openDrink(bottle) {
  * @param {(input: ReturnType<typeof inputs>) => Node[]} [options.main] other fields always visible
  * @param {(input: ReturnType<typeof inputs>) => Node[]} options.more fields under "more details", after the usual ones
  * @param {string[]} options.details names of the fields under "more details", opened if one is filled in
+ * @param {Node | null} [options.after] shown just before the buttons
  * @param {(fields: Fields) => boolean} options.save returns true to close the form
  */
-function openWineForm({ title, current, before = [], quantity = true, quantityText = t('bottle.quantity'), main = () => [], more, details, save }) {
+function openWineForm({ title, current, before = [], quantity = true, quantityText = t('bottle.quantity'), main = () => [], more, details, after = null, save }) {
   const input = inputs(current);
   const hidden = el('details', { open: ['producer', 'appellation', 'notes', ...details].some((name) => current[name]) },
     el('summary', {}, el('span', { textContent: t('form.more') }), icon('down')),
@@ -174,6 +175,7 @@ function openWineForm({ title, current, before = [], quantity = true, quantityTe
     quantity && input('quantity', quantityText, 'number', { min: 1, max: 100, value: current.quantity ?? 1, required: true, inputMode: 'numeric' })),
   ...main(input),
   hidden,
+  after,
   actions(t('common.save')));
   // An invalid field must be visible for the browser to explain the problem.
   form.addEventListener('invalid', (e) => { if (hidden.contains(/** @type {Node} */ (e.target))) hidden.open = true; }, true);
@@ -207,6 +209,7 @@ const bottleDetails = (input) => [
  */
 export function openForm(bottle, position = null) {
   const loose = !bottle && position ? cave.unplaced(store.state) : [];
+  const others = bottle ? cave.identical(store.state, bottle.id) : [];
   openWineForm({
     title: bottle ? t('common.edit') : position ? t('form.addAt', place(position)) : t('form.addUnplaced'),
     current: bottle ?? {},
@@ -216,8 +219,11 @@ export function openForm(bottle, position = null) {
     quantity: !bottle,
     more: bottleDetails,
     details: ['price', 'drinkFrom', 'drinkTo'],
+    after: others.length ? el('label', { className: 'check' },
+      el('input', { type: 'checkbox', name: 'all', checked: true }),
+      el('span', { textContent: t('form.identical', others.length, others.filter((b) => b.consumedAt).length) })) : null,
     save: (fields) => attempt((state) => (bottle
-      ? cave.updateBottle(state, bottle.id, fields)
+      ? cave.updateBottle(state, bottle.id, fields, Boolean(fields.all))
       : cave.addBottles(state, fields, Number(fields.quantity), position))),
   });
 }
