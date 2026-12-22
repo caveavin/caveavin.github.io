@@ -34,6 +34,7 @@ The `idea` label is added when nothing is decided yet. Work only starts once the
 4. Update `docs/` if needed, and the "Unreleased" section of the [changelog](../CHANGELOG.md).
 5. Open a pull request with `Closes #N` in its description, so that merging it closes the issue. `main` only accepts
    changes that way, once the automatic checks pass on an up-to-date branch. Merge with a merge commit.
+   GitHub then deletes the branch. Delete the local copy with `git branch -d`, which refuses if something is not merged.
 
 ## Principles
 

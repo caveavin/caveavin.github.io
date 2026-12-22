@@ -240,3 +240,11 @@ await test('free slots start from the chosen one, history from the latest', () =
   equal(cave.history(c).map((x) => x.id), [b.id, a.id]);
   equal(cave.createCellar(28).shelves.slice(25).map((s) => s.name), ['Z', 'E27', 'E28']);
 });
+await test('an invalid rating is ignored, and stays in the data', () => {
+  equal([1, 5, 0, 6, -1, 2.5, 1e9, '3', null, undefined].map((rating) => cave.stars({ rating })), [1, 5, 0, 0, 0, 0, 0, 0, 0, 0]);
+  const c = cave.createCellar(1, 8);
+  const [b] = cave.addBottles(c, wine);
+  cave.drinkBottle(c, b.id, 4);
+  b.rating = -1;
+  equal(cave.parseBackup(JSON.stringify(c)).bottles[0].rating, -1);
+});
