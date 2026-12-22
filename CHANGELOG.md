@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+## 0.12.0 - 2026-12-23
+
 ### Added
 
 - The add forms, for bottles and wishes, can be filled in from a photo of the label, taken or already saved. It is read on
