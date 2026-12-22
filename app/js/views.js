@@ -1,7 +1,7 @@
 // The five screens. Each function returns the elements to display.
 import { attempt, compareNames, errorText, formatDate, label, place, store, syncer, ui } from './context.js';
 import { openBottle, openForm, openSyncForm } from './dialogs.js';
-import { button, el } from './dom.js';
+import { button, compact, el } from './dom.js';
 import { LANGUAGES, language, t } from './i18n.js';
 import * as cave from './model.js';
 import { VERSION } from './version.js';
@@ -9,9 +9,11 @@ import { VERSION } from './version.js';
 const PROJECT = 'https://github.com/godpo6/cave-a-vin';
 const CAPACITY = 8; // slots per level on an added shelf
 
+/** @type {Record<string, () => Node[]>} */
 export const views = { plan: renderPlan, list: renderList, history: renderHistory, settings: renderSettings, about: renderAbout };
 
 const filtering = () => ui.filters.query || ui.filters.color || ui.filters.due;
+/** @param {Bottle} b */
 const found = (b) => cave.matches(b, ui.filters.query, ui.filters.color, ui.filters.due);
 
 function renderPlan() {
@@ -20,29 +22,31 @@ function renderPlan() {
     const card = el('section', { className: 'shelf' }, el('h2', { textContent: t('plan.shelf', shelf.name) }));
     shelf.levels.forEach((capacity, level) => {
       const row = el('div', { className: 'level' });
-      row.style.setProperty('--slots', capacity);
+      row.style.setProperty('--slots', String(capacity));
       for (let slot = 0; slot < capacity; slot++) row.append(renderSlot({ shelfId: shelf.id, level, slot }));
       card.append(el('div', { className: 'row' }, el('span', { textContent: level + 1 }), row));
     });
     cellar.append(card);
   }
   const loose = cave.unplaced(store.state);
-  return [
+  return compact([
     cellar,
     loose.length ? el('section', {}, el('h2', { textContent: t('plan.unplaced', loose.length) }), bottleList(loose.filter(found))) : null,
-  ].filter(Boolean);
+  ]);
 }
 
+/** @param {Position} position */
 function renderSlot(position) {
   const bottle = cave.bottleAt(store.state, position.shelfId, position.level, position.slot);
   const where = place(position);
   const node = button('', () => {
-    if (ui.moving) {
-      if (attempt((state) => cave.moveBottle(state, ui.moving, position))) { ui.moving = null; ui.refresh(); }
+    const { moving } = ui;
+    if (moving) {
+      if (attempt((state) => cave.moveBottle(state, moving, position))) { ui.moving = null; ui.refresh(); }
     } else if (bottle) openBottle(bottle);
     else openForm(null, position);
   }, 'slot');
-  node.textContent = position.slot + 1;
+  node.textContent = String(position.slot + 1);
   node.title = t('plan.slot', where, bottle ? label(bottle) : t('plan.free'));
   node.setAttribute('aria-label', node.title);
   if (bottle) {
@@ -54,6 +58,7 @@ function renderSlot(position) {
   return node;
 }
 
+/** @param {Bottle[]} bottles */
 function bottleList(bottles) {
   if (!bottles.length) return el('p', { className: 'empty', textContent: t('list.empty') });
   return el('ul', {}, ...bottles.map((b) => {
@@ -77,7 +82,7 @@ function renderHistory() {
   if (!drunk.length) return [el('p', { className: 'empty', textContent: t('history.empty') })];
   return [el('ul', {}, ...drunk.map((b) => el('li', { className: 'item' }, el('span', { className: `dot ${b.color}` }),
     el('span', {}, el('strong', { textContent: label(b) }),
-      el('small', { textContent: [formatDate(b.consumedAt), b.rating && '★'.repeat(b.rating), b.comment].filter(Boolean).join(' · ') })))))];
+      el('small', { textContent: [b.consumedAt && formatDate(b.consumedAt), b.rating && '★'.repeat(b.rating), b.comment].filter(Boolean).join(' · ') })))))];
 }
 
 function renderSettings() {
@@ -96,7 +101,7 @@ function renderSettings() {
   const languages = el('select', { onchange: (e) => ui.changeLanguage(e.target.value) },
     ...Object.entries(LANGUAGES).map(([value, textContent]) => el('option', { value, textContent, lang: value })));
   languages.value = language();
-  return [
+  return compact([
     el('label', { textContent: `${t('settings.language')} ` }, languages),
     ...shelfSettings,
     button(t('settings.addShelf'), () => attempt((state) => cave.addShelf(state, CAPACITY))),
@@ -113,10 +118,14 @@ function renderSettings() {
     button(t('backup.export'), exportBackup),
     button(t('backup.import'), () => file.click()),
     file,
-  ].filter(Boolean);
+  ]);
 }
 
 function renderAbout() {
+  /**
+   * @param {string} text
+   * @param {string} path
+   */
   const link = (text, path) => el('li', {}, el('a', { href: PROJECT + path, target: '_blank', rel: 'noopener noreferrer', textContent: text }));
   return [
     el('h2', { textContent: 'Cave à vin' }),
@@ -144,6 +153,7 @@ function exportBackup() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** @param {any} event */
 async function importBackup(event) {
   const [file] = event.target.files;
   if (!file) return;

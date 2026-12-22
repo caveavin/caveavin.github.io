@@ -12,6 +12,8 @@ The content of `app/` is deployed as is.
 | `app/js/` | JavaScript modules, described below |
 | `tests/` | Unit tests, run in the browser or with Node.js |
 | `tests/e2e/` | End-to-end tests in a real Firefox |
+| `types/app.d.ts` | Types of the data and services, used for checking only |
+| `eslint.config.js`, `tsconfig.json` | Configuration of the development tools |
 
 ## Architecture
 
@@ -121,6 +123,7 @@ Each upload is a commit, so the repository keeps every previous state.
 | Choice | Reason | Drawback |
 |---|---|---|
 | PWA rather than a native app | Free and lasting installation on iPhone and Android, without a store | Depends on the browser, storage can be cleared |
+| JavaScript checked by TypeScript, not compiled | Catches type errors while publishing the files as written | Types are written as comments |
 | No framework or dependency | Small, readable, nothing to compile, less exposed to compromised packages | More code to write by hand |
 | Private GitHub repository as the shared store | Free, private, with history, no server to maintain | One token per device, no real-time updates |
 | One JSON file | Enough for a household cellar, readable and easy to back up | Size limit, whole file sent each time |
@@ -129,8 +132,8 @@ Each upload is a commit, so the repository keeps every previous state.
 
 | Workflow | Trigger | Role |
 |---|---|---|
-| `ci.yml` | Push to `main`, pull request | Checks versions, syntax, unit tests and end-to-end tests |
-| `release.yml` | `v*` tag | Checks versions, syntax and unit tests, then creates the GitHub release |
+| `ci.yml` | Push to `main`, pull request | Checks versions, code (ESLint and types), unit tests and end-to-end tests |
+| `release.yml` | `v*` tag | Checks versions, code and unit tests, then creates the GitHub release |
 | `pages.yml` | Manual | Runs the tests, then deploys to GitHub Pages |
 
 To deploy a copy of the project, choose *Settings > Pages > Source > GitHub Actions*, then run the *Deploy* workflow from

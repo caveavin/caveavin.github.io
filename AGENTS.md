@@ -8,7 +8,7 @@ These rules come on top of [CONTRIBUTING.md](.github/CONTRIBUTING.md), which mus
   commit message or a screenshot.
 - Using `innerHTML`, `eval` or an equivalent, or loosening the Content-Security-Policy in `app/index.html`.
   The only accepted exception is `connect-src https://api.github.com`, for synchronization.
-- Weakening, skipping or removing a test to make it pass.
+- Weakening, skipping or removing a test, a lint rule or a type to make a check pass.
 - Rewriting published history or force-pushing.
 - Committing to `main` directly, or bypassing or loosening its protection. Every change goes through a pull request.
 - Displaying, logging or exporting the synchronization token, or sending it anywhere other than `api.github.com`.
@@ -17,7 +17,7 @@ These rules come on top of [CONTRIBUTING.md](.github/CONTRIBUTING.md), which mus
 ## Requires explicit approval from a person
 
 - Pushing code, merging, deploying or publishing a release.
-- Adding a dependency, an external service or a network call.
+- Adding a dependency (including a development tool), an external service or a network call.
 - Changing workflows, permissions, the license or repository settings.
 - Changing the format of saved data, or deleting data.
 

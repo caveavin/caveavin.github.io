@@ -1,17 +1,29 @@
 // Synchronization with a JSON file stored in a private GitHub repository.
-import { AppError } from './errors.js';
+import { AppError, codeOf } from './errors.js';
 import { canonical, merge, parseBackup } from './model.js';
 
 const API = 'https://api.github.com';
 const FILE = 'cave.json';
 const ATTEMPTS = 4;
 
+/** @param {string} repo */
 export const isRepo = (repo) => /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo) && !/\/\.{1,2}$/.test(repo);
 
 // Merges the local state with the remote file, uploads it if needed and returns the result.
-export async function synchronize(state, { repo, token }, request = (...args) => fetch(...args), parse = parseBackup) {
+/**
+ * @param {Cellar} state
+ * @param {SyncConfig} config
+ * @param {(url: string, options: RequestInit) => Promise<Response>} request
+ * @param {(text: string) => Cellar} parse
+ * @returns {Promise<Cellar>}
+ */
+export async function synchronize(state, { repo, token }, request = (url, options) => fetch(url, options), parse = parseBackup) {
   if (!isRepo(repo)) throw new AppError('repoFormat');
 
+  /**
+   * @param {string} path
+   * @param {RequestInit} options
+   */
   const call = async (path, options = {}) => {
     try {
       return await request(`${API}/repos/${repo}${path}`, {
@@ -33,12 +45,22 @@ export async function synchronize(state, { repo, token }, request = (...args) =>
     throw new AppError('publicRepo');
   }
 
+  /**
+   * @param {string} path
+   * @param {string} content
+   * @param {string} message
+   * @param {string} [sha]
+   */
   const put = (path, content, message, sha) => call(`/contents/${path}`, {
     method: 'PUT',
     body: JSON.stringify({ message, content, sha }),
   });
 
   // Before migrating the shared file, keep an untouched copy. No copy, no migration.
+  /**
+   * @param {number} version
+   * @param {string} content
+   */
   const keepOriginal = async (version, content) => {
     const path = `cave-v${version}.json`;
     const exists = async () => {
@@ -65,7 +87,7 @@ export async function synchronize(state, { repo, token }, request = (...args) =>
         remote = parse(text);
         original = { version: JSON.parse(text).version, content: file.content.replace(/\s/g, '') };
       } catch (error) {
-        if (error.code === 'newerData') {
+        if (codeOf(error) === 'newerData') {
           throw new AppError('newerShared');
         }
         throw new AppError('unreadableShared', FILE);
@@ -85,6 +107,10 @@ export async function synchronize(state, { repo, token }, request = (...args) =>
   throw new AppError('busy');
 }
 
+/**
+ * @param {number} status
+ * @param {boolean} writing
+ */
 function failure(status, writing = false) {
   if (status === 401) return new AppError('token');
   if (writing && (status === 403 || status === 404)) return new AppError('readOnly');
@@ -93,10 +119,12 @@ function failure(status, writing = false) {
   return new AppError('github', status);
 }
 
+/** @param {string} text */
 function encode(text) {
   let binary = '';
   for (const byte of new TextEncoder().encode(text)) binary += String.fromCharCode(byte);
   return btoa(binary);
 }
 
+/** @param {string} base64 */
 const decode = (base64) => new TextDecoder().decode(Uint8Array.from(atob(base64.replace(/\s/g, '')), (c) => c.charCodeAt(0)));

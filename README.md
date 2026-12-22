@@ -41,6 +41,7 @@ private GitHub repository you choose. Clearing the browser's data erases the loc
 | `tests/` | Tests, and one sample file per data format |
 | `docs/` | Documentation |
 | `scripts/` | Version management |
+| `types/` | Data types, for checking only |
 | `.github/` | Workflows, templates, contributing and security policies |
 
 ## Running locally
@@ -53,10 +54,13 @@ Then open <http://localhost:8000/app/>.
 
 ## Tests
 
-In the browser, at <http://localhost:8000/tests/>, or with Node.js 20 or later:
+In the browser, at <http://localhost:8000/tests/>, or with Node.js 22 or later:
+
+    npm test
+
+To check the code with ESLint and TypeScript, install the development tools once with `npm ci --ignore-scripts`, then:
 
     npm run check
-    npm test
 
 The end-to-end tests drive a real Firefox and also run the unit tests. They need Python 3 and Firefox:
 

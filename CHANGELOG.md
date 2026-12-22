@@ -5,6 +5,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+### Added
+
+- ESLint and type checking, required for each change. Development only: the published app still has no dependency.
+
 ## 0.6.0 - 2026-12-22
 
 ### Added

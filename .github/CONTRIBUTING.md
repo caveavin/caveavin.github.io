@@ -8,11 +8,13 @@ Bug reports and suggestions are welcome. For a significant change, please open a
 2. Change the code, and add a unit test for any new rule. Add an end-to-end test for a new user journey.
 3. Check that the tests pass (see the [README](../README.md#tests)).
 4. Update `docs/` if needed, and the "Unreleased" section of the [changelog](../CHANGELOG.md).
-5. Open a pull request. `main` only accepts changes that way, once the `test` and `e2e` checks pass.
+5. Open a pull request. `main` only accepts changes that way, once the
+   automatic checks pass.
 
 ## Principles
 
-- No dependency and no build step without a solid reason.
+- The published app has no dependency and no build step. ESLint and TypeScript are development tools only.
+- The code is JavaScript. Types are described in JSDoc comments and in `types/app.d.ts`.
 - Follow the layers described in the [technical documentation](../docs/technical.md#architecture).
 - User input is displayed with `textContent`, never with `innerHTML`.
 - Everything in `app/` is published. A new app file must also be added to the list in `app/sw.js`; the tests

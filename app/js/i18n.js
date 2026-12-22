@@ -1,9 +1,12 @@
 // Every text the app displays, in each supported language. No access to the DOM or to storage.
 // A message is a string, or a function when it depends on values.
 
+/** @type {Record<string, string>} */
 export const LANGUAGES = { fr: 'Français', en: 'English' };
+/** @type {Record<string, string>} */
 const LOCALES = { fr: 'fr-FR', en: 'en-GB' };
 
+/** @type {Record<string, Record<string, string | ((...values: any[]) => string)>>} */
 export const MESSAGES = {
   fr: {
     'tab.plan': 'Plan',
@@ -274,17 +277,24 @@ let current = 'fr';
 
 export const language = () => current;
 export const locale = () => LOCALES[current];
+/** @param {string | null} code */
 export const isLanguage = (code) => Object.hasOwn(LANGUAGES, code ?? '');
 
+/** @param {string} code */
 export function setLanguage(code) {
   if (isLanguage(code)) current = code;
 }
 
 // First supported language among the user's preferences, English otherwise.
+/** @param {readonly string[]} preferences */
 export function preferredLanguage(preferences) {
   return preferences.map((tag) => tag.toLowerCase().split('-')[0]).find(isLanguage) ?? 'en';
 }
 
+/**
+ * @param {string} key
+ * @param {...unknown} values
+ */
 export function t(key, ...values) {
   const message = MESSAGES[current][key];
   return typeof message === 'function' ? message(...values) : message ?? key;
