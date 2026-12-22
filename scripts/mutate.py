@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULES = ('model', 'sync', 'store', 'syncer')
+MODULES = ('model', 'label', 'sync', 'store', 'syncer')
 ERRORS = [
     (r'===', '!=='), (r'!==', '==='), (r' < ', ' <= '), (r' <= ', ' < '), (r' > ', ' >= '), (r' >= ', ' > '),
     (r' && ', ' || '), (r' \|\| ', ' && '), (r' \+ 1', ' - 1'), (r'\?\?', '&&'), (r'if \(!', 'if ('),

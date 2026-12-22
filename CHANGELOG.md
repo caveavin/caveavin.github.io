@@ -5,6 +5,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+### Added
+
+- The add forms, for bottles and wishes, can be filled in from a photo of the label, taken or already saved. It is read on
+  the device, by a library isolated from the rest of the app and from the network.
+  ([#13](https://github.com/caveavin/caveavin.github.io/issues/13))
+
 ## 0.11.1 - 2026-12-22
 
 ### Changed

@@ -6,3 +6,8 @@ node_modules/
 .idea/
 .vscode/
 .claude/settings.local.json
+
+# Downloaded by scripts/vendor.py
+app/ocr/vendor/*
+!app/ocr/vendor/*.txt
+app/ocr/vendor/characters.txt

@@ -10,5 +10,5 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": []
   },
-  "include": ["app/js", "types"]
+  "include": ["app/js", "app/ocr/reader.js", "types"]
 }

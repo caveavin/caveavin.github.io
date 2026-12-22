@@ -2,7 +2,7 @@
 const CACHE = 'cave-a-vin-v1';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png',
-  ...['context', 'components', 'dialogs', 'dom', 'errors', 'i18n', 'main', 'model', 'store', 'sync', 'syncer', 'version', 'views'].map((name) => `js/${name}.js`),
+  ...['context', 'components', 'dialogs', 'dom', 'errors', 'i18n', 'label', 'main', 'model', 'photo', 'store', 'sync', 'syncer', 'version', 'views'].map((name) => `js/${name}.js`),
 ];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((file) => new Request(file, { cache: 'reload' }))))));

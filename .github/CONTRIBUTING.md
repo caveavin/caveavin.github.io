@@ -40,7 +40,10 @@ The `idea` label is added when nothing is decided yet. Work only starts once the
 
 ## Principles
 
-- The published app has no dependency and no build step. ESLint and TypeScript are development tools only.
+- The code is published as written: nothing is compiled or bundled. A single step comes before publishing:
+  `scripts/vendor.py` downloads the third-party files that read photos, and checks them.
+- The published app has no dependency outside the sandbox that reads photos. ESLint and TypeScript are development tools
+  only.
 - The code is JavaScript. Types are described in JSDoc comments and in `types/app.d.ts`.
 - Follow the layers described in the [technical documentation](../docs/technical.md#architecture).
 - User input is displayed with `textContent`, never with `innerHTML`.

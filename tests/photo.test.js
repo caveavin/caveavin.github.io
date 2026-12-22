@@ -1,0 +1,40 @@
+// The photo reader: its published files, its sandbox and what is accepted from it.
+import { checkLines, FILES, fingerprint } from '../app/js/photo.js';
+import { decode, findLines } from '../app/ocr/reader.js';
+import { equal, read, readBytes, test, throws } from './harness.js';
+
+await test('the third-party files are the expected ones, with their licenses', async () => {
+  for (const [name, expected] of Object.values(FILES)) equal([name, await fingerprint(await readBytes(`../app/ocr/vendor/${name}`))], [name, expected]);
+  for (const name of ['LICENSE-onnxruntime.txt', 'NOTICES-onnxruntime.txt', 'LICENSE-paddleocr.txt']) equal((await read(`../app/ocr/vendor/${name}`)).length > 500, true);
+});
+await test('the sandbox stays closed', async () => {
+  const page = await read('../app/ocr/frame.html');
+  equal(page.toLowerCase().split('<script').length, 2); // a single script
+  const script = page.slice(page.indexOf('<script>') + '<script>'.length, page.lastIndexOf('</script>'));
+  const hash = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(script)))));
+  equal(page.match(/Content-Security-Policy" content="([^"]+)"/)[1],
+    `default-src 'none'; script-src 'sha256-${hash}' blob: 'wasm-unsafe-eval'; worker-src blob:; base-uri 'none'; form-action 'none'`);
+  equal((await read('../app/js/photo.js')).match(/setAttribute\('(sandbox|allow)', '([^']*)'\)/g), ["setAttribute('sandbox', 'allow-scripts')", "setAttribute('allow', '')"]);
+});
+await test('the app never runs the third-party code itself', async () => {
+  for (const name of ['photo', 'label', 'dialogs']) equal([name, /import\(|from '[^']*ocr/.test(await read(`../app/js/${name}.js`))], [name, false]);
+});
+await test('what the sandbox answers is checked', () => {
+  equal(checkLines({ lines: [{ text: 'x'.repeat(500), size: 3, other: 1 }, { text: 5, size: 1 }, { text: 'a' }, null] }), [{ text: 'x'.repeat(200), size: 3 }]);
+  for (const answer of [null, 'text', { error: 'x' }, { lines: 'x' }]) throws(() => checkLines(answer), 'scanner');
+});
+await test('a tilted line is found, specks are not', () => {
+  const [width, height] = [120, 80];
+  const map = new Float32Array(width * height);
+  for (let x = 20; x < 100; x++) for (let y = 0; y < 8; y++) map[(Math.round(20 + x / 4) + y) * width + x] = 0.9;
+  map[70 * width + 110] = 1;
+  const boxes = findLines(map, width, height);
+  equal(boxes.length, 1);
+  equal([Math.round(boxes[0].x / 5) * 5, Math.round(Math.asin(boxes[0].sin) * 180 / Math.PI)], [60, 14]);
+});
+await test('repeated letters are merged unless separated', () => {
+  const steps = [1, 1, 0, 1, 2, 2, 0].map((best) => [0, 1, 2].map((i) => (i === best ? 0.8 : 0.1)));
+  const { text, confidence } = decode(steps.flat(), steps.length, ['', 'a', 'b']);
+  equal([text, confidence.toFixed(1)], ['aab', '0.8']);
+  equal(decode([1, 0, 0], 1, ['', 'a', 'b']), { text: '', confidence: 0 });
+});

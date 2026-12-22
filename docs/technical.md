@@ -2,16 +2,19 @@
 
 ## Overview
 
-The app is a static site: HTML, CSS and JavaScript modules, with no framework, dependency or build step.
-The content of `app/` is deployed as is.
+The app is a static site: HTML, CSS and JavaScript modules, with no framework and
+nothing to compile. The only dependency reads photos, in a sandbox.
+Before deploying, `scripts/vendor.py` downloads the files of this dependency. The rest of `app/` is deployed as is.
 
 | Path | Role |
 |---|---|
 | `app/index.html`, `app/style.css` | Page structure, Content-Security-Policy and styles |
 | `app/sw.js` | Service worker: network first, cache when offline |
 | `app/js/` | JavaScript modules, described below |
+| `app/ocr/` | Reading of the photo of a label, in a sandbox. `vendor/` holds the only third-party files |
 | `tests/` | Unit tests, run in the browser or with Node.js |
 | `tests/e2e/` | End-to-end tests in a real Firefox |
+| `scripts/vendor.py` | Downloads the third-party files of `app/ocr/vendor/`, and refuses any that is not the expected one |
 | `scripts/mutate.py` | Measures which errors the unit tests detect |
 | `types/app.d.ts` | Types of the data and services, used for checking only |
 | `eslint.config.js`, `tsconfig.json` | Configuration of the development tools |
@@ -25,9 +28,9 @@ Modules are layered, and each one only uses the layers below it.
 | Startup | `main.js` | Language, navigation, redrawing, events |
 | Screens | `views.js`, `dialogs.js` | What each screen and dialog displays |
 | Shared by the screens | `context.js` | Creates the store and the syncer, state of the interface, common texts |
-| Interface tools | `components.js`, `dom.js`, `i18n.js` | Icons and list rows, building elements, displayed text in each language |
+| Interface tools | `components.js`, `dom.js`, `i18n.js`, `photo.js` | Icons and list rows, building elements, displayed text in each language, reading a photo |
 | Services | `store.js`, `syncer.js` | Saving on the device; when to synchronize |
-| Logic | `model.js`, `sync.js` | Cellar rules, validation, migration and merging; exchanges with the GitHub API |
+| Logic | `model.js`, `label.js`, `sync.js` | Cellar rules, validation, migration and merging; sorting the lines read on a label; exchanges with the GitHub API |
 | Base | `errors.js`, `version.js` | Expected errors, generated version number |
 
 Rules, checked by `tests/architecture.test.js`:
@@ -129,6 +132,38 @@ change made in format 2 then wins over a device that migrates later.
 - Icons are drawn in `components.js`. System font and colors declared once for each theme at the top of `style.css`.
 - The page needs container queries, `:has()` and `dvh` units: iOS 16, Chrome 108, Firefox 121 or later.
 
+## Reading the photo of a label
+
+`photo.js` turns the photo into pixels, checks the SHA-256 fingerprint of each third-party file, then hands everything to
+`ocr/frame.html`. The lines of text that come back are checked, then sorted by `label.js`.
+
+The library is treated as if it could turn bad. Each layer is checked by the tests:
+
+| Layer | Effect |
+|---|---|
+| Pinned versions, with fingerprints checked before deploying, then on the device | An altered file is neither published nor run. The app only loads them from its own site |
+| `<iframe sandbox="allow-scripts">`, without `allow-same-origin` | An origin of its own: no access to the page, the cellar, the token or the app's offline copy |
+| Policy of the frame: `default-src 'none'` | No network at all, not even the app's own site. No `eval`. Only WebAssembly is allowed, and only there |
+| Worker created inside the frame | Inherits the policy above. The app stays responsive |
+| Frame removed after each photo | Nothing is kept from one photo to the next |
+
+The policy of the app itself is unchanged. A plain worker would not be enough: it does not inherit the policy of the page.
+
+- The script of `frame.html` is allowed by its hash. After changing it, update the hash: the tests give the expected one.
+- Sandboxed frames may bypass the service worker, so reading can need a connection to start.
+- Reading needs WebAssembly SIMD: iOS 16.4 or later. The rest of the app does not.
+
+| File of `app/ocr/vendor/` | Origin | License |
+|---|---|---|
+| `ort.js`, `ort.wasm` | npm `onnxruntime-web` 1.31.1: `ort.wasm.bundle.min.mjs`, `ort-wasm-simd-threaded.wasm` | MIT |
+| `detection.ort` | PaddleOCR, `PP-OCRv6_small_det.ort` | Apache 2.0 |
+| `recognition.onnx`, `characters.txt` | PaddleOCR, `latin_PP-OCRv5_mobile_rec_infer.onnx`, `ppocrv5_latin_dict.txt` | Apache 2.0 |
+
+The models were converted by the [ppu-paddle-ocr-models](https://github.com/PT-Perkasa-Pilar-Utama/ppu-paddle-ocr-models)
+project, commit `60c7c79`. These files, about 32 MB, are not in the repository: `scripts/vendor.py` downloads them for the tests and the deployment.
+If a source disappears, nothing can be deployed until another one is found, but the published app keeps working. To update
+a file, change its address in the script and its fingerprint in `photo.js`, then try real photos again.
+
 ## Languages
 
 To add a language, add it to `LANGUAGES`, `LOCALES` and `MESSAGES` in `app/js/i18n.js`. The tests check that every language
@@ -194,9 +229,10 @@ token is enough to create a branch.
 |---|---|---|
 | PWA rather than a native app | Free and lasting installation on iPhone and Android, without a store | Depends on the browser, storage can be cleared |
 | JavaScript checked by TypeScript, not compiled | Catches type errors while publishing the files as written | Types are written as comments |
-| No framework or dependency | Small, readable, nothing to compile, less exposed to compromised packages | More code to write by hand |
+| No framework, and no dependency outside the sandbox | Small, readable, nothing to compile, less exposed to compromised packages | More code to write by hand |
 | Private GitHub repository as the shared store | Free, private, with history, no server to maintain | One token per device, no real-time updates |
 | A record for each wine, and one for each bottle | Common details are typed once and stay consistent | Older versions cannot read the data |
+| Label read on the device, by a library kept in a sandbox | Works with any photo, no service, key or cost, nothing leaves the device | 32 MB to publish and download, handwriting is often misread, the only third-party code of the app |
 | One JSON file per cellar | Enough for a household cellar, readable and easy to back up | Size limit, whole file sent each time |
 
 ## Continuous integration

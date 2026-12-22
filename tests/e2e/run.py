@@ -581,6 +581,70 @@ def wishlist(firefox):
         wait_for(lambda: page.js(wishes) == [], 'the wine bought to leave the list')
 
 
+# Draws a fictional label, slightly tilted, and gives it to the form as a photo.
+PHOTO = """const photo = (lines) => {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 900 }), c = canvas.getContext('2d');
+  c.fillStyle = '#f4efe2'; c.fillRect(0, 0, 900, 900); c.fillStyle = '#222'; c.textAlign = 'center'; c.rotate(0.06);
+  lines.forEach(([text, size], i) => { c.font = size + 'px serif'; c.fillText(text, 470, 150 + i * 150); });
+  canvas.toBlob((blob) => {
+    const input = document.querySelectorAll('dialog input[type=file]')[1], data = new DataTransfer();
+    data.items.add(new File([blob], 'label.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change'));
+  });
+};"""
+STATUS = "document.querySelector('dialog [role=status]').textContent"
+
+
+def label_photo(firefox):
+    folder = Path(tempfile.mkdtemp(prefix='cave-e2e-photo-'))
+    shutil.copytree(ROOT / 'app', folder / 'app')
+    site = static(folder / 'app')
+    page, url = Page(firefox), f'http://localhost:{site.port}/'
+    try:
+        page.open(url)
+        page.js("localStorage.setItem('secret', 'x')")
+        # Each button opens its own field, and only the first one asks for the camera.
+        page.js("""slot(0).click(); window.opened = [];
+          for (const input of document.querySelectorAll('dialog input[type=file]')) input.addEventListener('click', (e) => { e.preventDefault(); opened.push(input.getAttribute('capture')); });
+          press("Photographier l'étiquette"); press('Choisir une photo')""")
+        equal(page.js('return window.opened'), ['environment', None])
+        page.js(PHOTO + "$('dialog [name=quantity]').value = '2'; photo([['DOMAINE FICTIF', 60], ['Les Trois Chouettes', 80], ['CHABLIS', 70], ['2021', 60]])")
+        firefox.wait(f"{STATUS}.startsWith('Champs remplis')", 'the photo to be read', 60)
+        equal(page.js("const f = $('dialog form').elements; return [f.name.value, f.producer.value, f.appellation.value, f.vintage.value, f.color.value, f.quantity.value, document.querySelectorAll('iframe').length]"),
+              ['Les Trois Chouettes', 'Domaine Fictif', 'Chablis', '2021', 'blanc', '2', 0])
+
+        # Another photo takes back what the first one filled in, except what was corrected by hand.
+        page.js(PHOTO + "$('dialog [name=producer]').value = 'Domaine corrigé'; photo([['TAVEL', 90]])")
+        firefox.wait("document.querySelector('dialog [name=name]').value === 'Tavel'", 'the second photo to be read', 60)
+        equal(page.js("const f = $('dialog form').elements; return [f.producer.value, f.appellation.value, f.vintage.value, f.color.value]"),
+              ['Domaine corrigé', 'Tavel', '', 'rose'])
+
+        # A library that turned bad could reach nothing: neither a site, nor the storage, nor the page.
+        page.js("""
+          const attack = `const tries = { eval: async () => (0, eval)('1'), site: () => fetch('${location.origin}/index.html'), other: () => fetch('https://api.github.com/'),
+              load: () => import('${location.origin}/js/version.js'), socket: () => new Promise((y, n) => { const w = new WebSocket('ws://localhost:${location.port}'); w.onopen = y; w.onerror = n; }),
+              storage: async () => localStorage.length, database: () => new Promise((y, n) => { const q = indexedDB.open('x'); q.onsuccess = y; q.onerror = n; }) };
+            (async () => { const passed = []; for (const [name, run] of Object.entries(tries)) { try { await run(); passed.push(name); } catch { /* blocked */ } }
+              await WebAssembly.instantiate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); postMessage({ origin: self.origin, passed }); })();`;
+          const frame = document.createElement('iframe'); frame.setAttribute('sandbox', 'allow-scripts'); frame.src = 'ocr/frame.html';
+          addEventListener('message', ({ source }) => { if (source !== frame.contentWindow) return;
+            const { port1, port2 } = new MessageChannel(); port1.onmessage = ({ data }) => { window.attack = data; };
+            const empty = () => new ArrayBuffer(1);
+            source.postMessage({ reader: attack, engine: '', wasm: empty(), detection: empty(), recognition: empty(), image: { data: new Uint8ClampedArray(4) } }, '*', [port2]); });
+          document.body.append(frame);""")
+        firefox.wait('window.attack', 'the answer of the sandbox')
+        equal(page.js('return window.attack'), {'origin': 'null', 'passed': []})
+
+        # A file that is not the expected one is refused.
+        with (folder / 'app/ocr/vendor/ort.js').open('a') as file:
+            file.write('// altered')
+        page.open(url)  # now through the service worker, which asks again for every file
+        page.js(PHOTO + "slot(0).click(); photo([['TAVEL', 90]])")
+        firefox.wait(f"{STATUS}.includes('pas celui attendu')", 'the altered file to be refused')
+    finally:
+        site.close()
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def run(scenario):
     firefox = None
     try:
@@ -597,6 +661,7 @@ def run(scenario):
 if __name__ == '__main__':
     with ThreadPoolExecutor(max_workers=5) as pool:  # more browsers starting together can time out
         outcomes = list(pool.map(run, (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, wishlist, wines)))
+    outcomes.append(run(label_photo))  # reading a photo takes the whole processor: the others would time out
     for text, _ in outcomes:
         print(text)
     sys.exit(not all(ok for _, ok in outcomes))
