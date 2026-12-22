@@ -1,7 +1,10 @@
-name: Suggest an improvement
-description: An idea or a need
-labels: [enhancement]
+name: Suggest a feature
+description: Something the app cannot do yet
+labels: [feature, idea]
 body:
+  - type: markdown
+    attributes:
+      value: "This issue is public: no token and no real cellar data."
   - type: textarea
     id: need
     attributes:

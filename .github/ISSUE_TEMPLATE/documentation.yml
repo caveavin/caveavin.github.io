@@ -1,0 +1,17 @@
+name: Improve the documentation
+description: Something missing, wrong or unclear in the guides
+labels: [documentation]
+body:
+  - type: markdown
+    attributes:
+      value: "This issue is public: no token and no real cellar data."
+  - type: textarea
+    id: need
+    attributes:
+      label: What is missing or unclear, and where?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Suggested text

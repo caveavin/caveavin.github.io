@@ -118,6 +118,14 @@ Each upload is a commit, so the repository keeps every previous state.
   the app would stop synchronizing without overwriting anything.
 - Deleted and drunk records are never purged.
 
+## Scope
+
+- A household cellar of about a hundred bottles, shared between a few devices of the same household.
+- Android (Chrome), iPhone (Safari) and Linux (Firefox). macOS is not a target, and nothing is published on app stores.
+- Free to use, without a server to maintain, usable offline in the cellar. Synchronization does not have to be immediate.
+- Security and privacy come first: the code is public, the cellar never is.
+- Documentation lives in `docs/`, not in a wiki.
+
 ## Design choices
 
 | Choice | Reason | Drawback |
@@ -135,6 +143,23 @@ Each upload is a commit, so the repository keeps every previous state.
 | `ci.yml` | Push to `main`, pull request | Checks versions, code (ESLint and types), unit tests and end-to-end tests |
 | `release.yml` | `v*` tag | Checks versions, code and unit tests, then creates the GitHub release |
 | `pages.yml` | Manual | Runs the tests, then deploys to GitHub Pages |
+
+CodeQL also analyzes the code on each pull request and every week. It is set up in the repository settings, without a file.
+
+### Repository settings
+
+These settings are not visible in the files. Changing them requires the maintainer's approval.
+
+| Setting | Value |
+|---|---|
+| Ruleset on `main` | Pull request required, no approval needed, conversations resolved. `test`, `e2e` and `lint` must pass on an up-to-date branch. No deletion, no force-push, no bypass |
+| Ruleset on `v*` tags | No deletion, no move, no bypass |
+| Security | Secret scanning with push protection, Dependabot alerts and fixes, CodeQL, private vulnerability reporting |
+| Workflows | Read-only by default. Each job asks for the extra rights it needs |
+| Pages | Deployed by the `pages.yml` workflow |
+| Wiki | Disabled |
+
+### Copying the project
 
 To deploy a copy of the project, choose *Settings > Pages > Source > GitHub Actions*, then run the *Deploy* workflow from
 the *Actions* tab.
