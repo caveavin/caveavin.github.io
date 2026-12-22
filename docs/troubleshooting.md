@@ -2,7 +2,7 @@
 
 ## Synchronization messages
 
-Tap the button at the top of the screen to read the full message.
+Tap the message at the top of the screen to read it in full.
 
 | Message | Meaning and solution |
 |---|---|
@@ -14,6 +14,7 @@ Tap the button at the top of the screen to read the full message.
 | "Access denied by GitHub" | Insufficient permissions or too many requests. Check the token, or wait |
 | "The file cave.json in the repository cannot be read" | The shared file is damaged. The app leaves it untouched. See [Restoring an earlier state](#restoring-an-earlier-state) |
 | "The branch of this cellar no longer exists" | The `cave/` branch was deleted on GitHub. Export the cellar if you want to keep it, then delete it in "Settings" and create it again |
+| "This cellar was deleted on another device" | It disappeared while a window was open here. The first cellar is shown, and nothing was changed |
 | "Update the app" | See [Updating the app](#updating-the-app) |
 
 ## Replacing a token
@@ -48,16 +49,29 @@ Do not uninstall the app or clear its data to update it: changes not yet synchro
 
 For a single bottle, simply add it again.
 
-To restore the whole cellar, synchronization must be stopped everywhere first. Otherwise the most recent changes would
-win over the restored state.
+### Your first cellar
+
+Synchronization must be stopped everywhere first. Otherwise the most recent changes would win over the restored state.
 
 1. On each device, export the current cellar, then tap "Stop synchronization".
 2. In the data repository on GitHub, open `cave.json`, then *History*. Open the wanted version and download it.
-3. On each device, import this file: it replaces the cellar.
+3. On each device, show your first cellar and import this file: it replaces the cellar.
 4. On GitHub, delete `cave.json`. It remains in the history.
 5. Set up synchronization again on one device, check the result, then do the others.
 
-If the app has migrated the data to a new format, the previous file is also kept as `cave-vN.json`.
+### Another cellar
+
+Do not delete its file on GitHub: the app would report a missing branch. Restore it into a new cellar instead, without
+stopping synchronization:
+
+1. In the data repository on GitHub, choose the `cave/` branch of the cellar, open `cave.json`, then *History*. Open the
+   wanted version and download it.
+2. In the app, create a new cellar and import this file.
+3. Check the result, then delete the old cellar.
+
+A deleted cellar is recovered the same way: its branch is still there.
+
+If the app has migrated the data to a new format, the previous file is also kept as `cave-vN.json`, on the same branch.
 
 ## Reporting a problem
 

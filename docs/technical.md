@@ -22,7 +22,7 @@ Modules are layered, and each one only uses the layers below it.
 
 | Layer | Module | Responsibility |
 |---|---|---|
-| Startup | `main.js` | Language, redrawing, events |
+| Startup | `main.js` | Language, navigation, redrawing, events |
 | Screens | `views.js`, `dialogs.js` | What each screen and dialog displays |
 | Shared by the screens | `context.js` | Creates the store and the syncer, state of the interface, common texts |
 | Interface tools | `components.js`, `dom.js`, `i18n.js` | Icons and list rows, building elements, displayed text in each language |
@@ -51,6 +51,8 @@ Rules, checked by `tests/architecture.test.js`:
 | `cave-a-vin-language` | Language chosen on this device |
 | `cave-a-vin-vN` | Copy of the data in format N, before migration |
 | `cave-a-vin-illisible` | Copy of data the app could not read |
+
+The last two also exist for the other cellars, starting with `cave-a-vin:<id>`.
 
 ## Data format
 
@@ -92,6 +94,18 @@ The local copy, the exports and the shared `cave.json` file use the same format,
 | Newer format | Rejected without writing anything. The app asks to be updated |
 | Unknown field or section | Kept as is |
 
+## Interface
+
+- Four tabs. "Wine shelves" and "About" are screens inside the settings: they have an entry of their own in the browser's
+  history, so that the back gesture of the phone leaves them. Tabs never add an entry.
+- Records, forms, choices and questions open in the single `<dialog>` of the page, a sheet at the bottom of a phone and a
+  window on a wide screen. It closes if synchronization removes the cellar it is about.
+- A tap outside closes a dialog, except a form: what has been typed would be lost.
+- `render()` draws the current screen again after each change. The search field and the filters stay in place, to keep
+  the focus.
+- Icons are drawn in `components.js`. System font and colors declared once for each theme at the top of `style.css`.
+- The page needs container queries, `:has()` and `dvh` units: iOS 16, Chrome 108, Firefox 121 or later.
+
 ## Languages
 
 To add a language, add it to `LANGUAGES`, `LOCALES` and `MESSAGES` in `app/js/i18n.js`. The tests check that every language
@@ -111,7 +125,8 @@ Each upload is a commit, so the repository keeps every previous state.
 ### Several cellars
 
 The first cellar stays in `cave.json` on the default branch, so that older versions keep working. Each other cellar is a
-`cave.json` on a branch `cave/<name>`, derived from its name, with a history of its own.
+`cave.json` on a branch `cave/<name>`, derived from its name, with a history of its own. The *Contents* permission of the
+token is enough to create a branch.
 
 - A new branch starts from an empty history, never from another cellar. If the name is taken by another cellar, `-2`,
   `-3`… are added.
@@ -135,13 +150,13 @@ The first cellar stays in `cave.json` on the default branch, so that older versi
 
 - Two devices changing different fields of the same record: only the most recent change is kept.
 - A device whose clock is ahead has priority until the others catch up.
-- The GitHub API used here returns the content of files up to 1 MB, enough for well over a thousand bottles. Beyond that,
-  the app would stop synchronizing without overwriting anything.
-- Deleted and drunk records are never purged.
+- The GitHub API used here returns the content of files up to 1 MB per cellar, enough for well over a thousand bottles.
+  Beyond that, the app would stop synchronizing without overwriting anything.
+- Deleted and drunk records are never purged. A bottle cannot be moved to another cellar.
 
 ## Scope
 
-- A household cellar of about a hundred bottles, shared between a few devices of the same household.
+- Household cellars of about a hundred bottles, shared between a few devices of the same household.
 - Android (Chrome), iPhone (Safari) and Linux (Firefox). macOS is not a target, and nothing is published on app stores.
 - Free to use, without a server to maintain, usable offline in the cellar. Synchronization does not have to be immediate.
 - Security and privacy come first: the code is public, the cellar never is.
@@ -155,7 +170,7 @@ The first cellar stays in `cave.json` on the default branch, so that older versi
 | JavaScript checked by TypeScript, not compiled | Catches type errors while publishing the files as written | Types are written as comments |
 | No framework or dependency | Small, readable, nothing to compile, less exposed to compromised packages | More code to write by hand |
 | Private GitHub repository as the shared store | Free, private, with history, no server to maintain | One token per device, no real-time updates |
-| One JSON file | Enough for a household cellar, readable and easy to back up | Size limit, whole file sent each time |
+| One JSON file per cellar | Enough for a household cellar, readable and easy to back up | Size limit, whole file sent each time |
 
 ## Continuous integration
 

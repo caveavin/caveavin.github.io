@@ -9,7 +9,7 @@ Never attach a token or a real backup of your cellar.
 
 ## Security model
 
-The app has no server of its own. The cellar is stored on each device and, if synchronization is enabled, in a private
+The app has no server of its own. Cellars are stored on each device and, if synchronization is enabled, in a private
 GitHub repository chosen by the user.
 
 | Risk | Protection |
@@ -27,5 +27,6 @@ GitHub repository chosen by the user.
 - **Sites of the same GitHub account share browser storage.** The app therefore belongs to the `caveavin` organization,
   reserved for it, and is served at <https://caveavin.github.io/>. Never publish another site from this organization.
 - **The data is not encrypted** in the private repository: GitHub and anyone with access to it can read it.
-- **The repository keeps its history**, including deleted records.
+- **The repository keeps its history**, including deleted records and cellars. Delete the branch of a cellar on GitHub to
+  erase it.
 - The code has not been through an independent security audit.
