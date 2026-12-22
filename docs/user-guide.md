@@ -15,7 +15,11 @@ Open <https://godpo6.github.io/cave-a-vin/> with an internet connection, then:
 - **Android (Chrome)**: menu ⋮, then *Install app* or *Add to Home screen*.
 - **iPhone (Safari)**: *Share* button, then *Add to Home Screen*. Always use the app from its icon afterwards, because
   Safari and the installed app may keep separate data.
-- **Computer**: Chrome and Chromium can install it. In other browsers, use it in a tab.
+- **Computer (Chrome or Chromium)**: install button in the address bar.
+- **Linux (Firefox)**: button that adds the tab to the taskbar, in the address bar. If it is missing, open
+  `about:config`, set `browser.taskbarTabs.enabled` to `true` and restart Firefox. Confirmed with Firefox 162 on
+  Fedora 45, where this setting was needed.
+- **Other browsers**: use the app in a tab.
 
 Once opened, the app also works offline. It updates itself when opened with a connection. The version number is at the
 bottom of every page. "About" shows the license, privacy information and useful links.
