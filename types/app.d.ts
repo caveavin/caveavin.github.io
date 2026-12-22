@@ -15,9 +15,14 @@ interface Bottle extends BottleDetails {
   consumedAt?: string; rating?: number | null; comment?: string; deletedAt?: string;
 }
 
+/** A wine to buy. "price" is the maximum price. */
+interface Wish extends Omit<BottleDetails, 'drinkFrom' | 'drinkTo'> {
+  id: string; where: string; quantity: number; updatedAt: string; deletedAt?: string;
+}
+
 interface CellarInfo { id: string; name: string; updatedAt: string; deletedAt?: string }
 
-interface Cellar { version: number; shelves: Shelf[]; bottles: Bottle[]; cellar?: CellarInfo }
+interface Cellar { version: number; shelves: Shelf[]; bottles: Bottle[]; cellar?: CellarInfo; wishes?: Wish[] }
 
 /** Where another cellar than the first one is shared. */
 interface CellarEntry { id: string; repo?: string; branch?: string }
@@ -60,6 +65,7 @@ interface Store {
   forget(id: string): void;
   subscribe(listener: (origin: ChangeOrigin) => void): void;
   change(action: (state: Cellar) => void): void;
+  changeIn(id: string, action: (state: Cellar) => void): void;
   replace(next: Cellar, origin: ChangeOrigin): void;
   reload(): void;
   isSavedUnder(key: string | null): boolean;

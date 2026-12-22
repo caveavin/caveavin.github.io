@@ -5,6 +5,7 @@ import { compact, el, svg } from './dom.js';
 const PATHS = {
   plan: 'M5.5 4h13A2.500 2.500 0 0 1 21 6.500v11a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 17.500v-11A2.500 2.500 0 0 1 5.500 4zM3 12h18M8 8h.01M12.500 8h.01M11.500 16h.01M16 16h.01',
   list: 'M10 3h4v5c2 1.200 3 2.800 3 5v6.500a1.500 1.500 0 0 1-1.500 1.500h-7A1.500 1.500 0 0 1 7 19.500V13c0-2.200 1-3.800 3-5zM7 14h10',
+  wishes: 'M12 20S4 15 4 9.300A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8 2.300C20 15 12 20 12 20z',
   history: 'M7 3h10l.6 5.500a5.600 5.600 0 0 1-11.200 0zM12 14v7M8.500 21h7M6.700 8h10.600',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM9 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
   add: 'M12 5v14M5 12h14',
@@ -60,8 +61,8 @@ export const row = (glyph, title, detail, onclick, { className = '', end = 'next
 export const group = (...rows) => el('div', { className: 'group' }, ...compact(rows));
 
 // The bottom of a bottle, with the last two digits of its vintage.
-/** @param {Bottle} bottle */
+/** @param {Bottle | Wish} bottle */
 export const cap = (bottle) => el('span', { className: `cap ${bottle.color}`, textContent: shortVintage(bottle) });
 
-/** @param {Bottle} bottle */
+/** @param {Bottle | Wish} bottle */
 export const shortVintage = ({ vintage }) => (vintage ? String(vintage).slice(-2) : '');

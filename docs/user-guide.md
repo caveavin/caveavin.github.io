@@ -28,12 +28,13 @@ bottom of every page. "About", in "Settings", shows the license, privacy informa
 
 ## Finding your way around
 
-Four tabs, at the bottom of the screen on a phone and on the left on a computer:
+Five tabs, at the bottom of the screen on a phone and on the left on a computer:
 
 | Tab | Content |
 |---|---|
 | "Map" | The wine shelves, with the number of bottles and those to drink soon |
 | "Bottles" | The list of bottles, with the search |
+| "Wishes" | The wines you would like to buy |
 | "Consumed" | The bottles you drank, by month |
 | "Settings" | Cellar, wine shelves, synchronization, backups, language and "About" |
 
@@ -84,6 +85,17 @@ next year at the latest.
   again to remove it.
 - **Search**: in "Bottles", it covers the name, estate, appellation, vintage and notes, and ignores accents. Tap a bottle,
   then "See on the map" to find its place.
+
+## Wishlist
+
+"Wishes" lists the wines to buy, with a maximum price, where to buy them and the number wanted. There is one list for all
+your cellars.
+
+- **Add**: the "Add" button of this tab, or "Add to the wishes" in the record of a bottle, in the cellar or consumed.
+- **Buy**: tap the wine, then "I bought it". Complete the form, with the price paid and the cellar if you have several. The
+  bottles join "Unplaced" and the wine leaves the list.
+
+The list is saved and exported with your first cellar. Update every device to see it.
 
 ## Sharing the cellar between devices
 

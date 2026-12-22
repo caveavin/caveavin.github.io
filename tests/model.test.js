@@ -284,3 +284,50 @@ await test('export: no deleted bottle or shelf, but consumed bottles and unknown
   // Merged where the deletion is known, the file does not bring the bottle back.
   equal(cave.stock(cave.merge(file, state)).length, 1);
 });
+await test('wishlist: add, edit and remove, with the values checked', () => {
+  const state = cave.createCellar(1, 8);
+  equal([cave.wishes(state), 'wishes' in state], [[], false]);
+  const wish = cave.addWish(state, { name: ' Rêve ', color: 'blanc', price: '20', where: ' Caviste ', quantity: '6', drinkTo: '2030' });
+  equal([wish.name, wish.price, wish.where, wish.quantity, 'drinkTo' in wish], ['Rêve', 20, 'Caviste', 6, false]);
+  throws(() => cave.addWish(state, { name: '', quantity: 1 }), 'nameRequired');
+  throws(() => cave.addWish(state, { name: 'X', quantity: 0 }), 'quantity');
+  const { updatedAt } = wish;
+  cave.updateWish(state, wish.id, { name: 'Rêve bleu', quantity: 2 });
+  equal([cave.wishes(state)[0].name, cave.wishes(state)[0].quantity, cave.wishes(state)[0].updatedAt > updatedAt], ['Rêve bleu', 2, true]);
+  cave.deleteWish(state, wish.id);
+  equal([cave.wishes(state).length, state.wishes.length], [0, 1]);
+  throws(() => cave.findWish(state, wish.id), 'noWish');
+});
+await test('wishlist: merged wine by wine, and a removal wins over an older copy', () => {
+  const a = cave.createCellar(1, 8);
+  equal('wishes' in cave.merge(a, structuredClone(a)), false);
+  const wish = cave.addWish(a, { name: 'A', quantity: 1 });
+  const b = structuredClone(a);
+  cave.addWish(b, { name: 'B', quantity: 1 });
+  cave.deleteWish(a, wish.id);
+  for (const merged of [cave.merge(a, b), cave.merge(b, a)]) equal(cave.wishes(merged).map((w) => w.name), ['B']);
+  // A device that has never seen the list does not erase it.
+  const without = cave.createCellar(1, 8);
+  for (const merged of [cave.merge(without, b), cave.merge(b, without)]) equal(cave.wishes(merged).length, 2);
+});
+await test('wishlist: exported without the removed wines, and imported in the first cellar only', () => {
+  const state = cave.createCellar(1, 8);
+  cave.deleteWish(state, cave.addWish(state, { name: 'Retiré', quantity: 1 }).id);
+  cave.addWish(state, { name: 'Gardé', quantity: 1 });
+  const file = cave.parseBackup(JSON.stringify(cave.backup(state)));
+  equal(file.wishes.map((w) => w.name), ['Gardé']);
+  const named = { ...cave.createCellar(1, 8), cellar: { id: 'main', name: 'Maison', updatedAt: '2026-12-01T10:00:00.000Z' } };
+  equal(cave.wishes(cave.adopt(file, cave.createCellar(1, 8))).length, 1);
+  equal(cave.wishes(cave.adopt(file, named)).length, 1);
+  equal('wishes' in cave.adopt(file, cave.createNamedCellar('Chalet')), false);
+  // A backup made before the list existed does not erase it.
+  equal(cave.wishes(cave.adopt(cave.createCellar(1, 8), state)).length, 1);
+});
+await test('wishlist: a damaged list is rejected', () => {
+  const state = cave.createCellar(1, 8);
+  cave.addWish(state, { name: 'A', quantity: 1 });
+  for (const change of [{ id: '' }, { name: 3 }, { color: 'bleu' }, { updatedAt: 'hier' }, { price: 'cher' }, { quantity: 'six' }]) {
+    throws(() => cave.parseBackup(JSON.stringify({ ...state, wishes: [{ ...state.wishes[0], ...change }] })), 'invalidBackup');
+  }
+  throws(() => cave.parseBackup(JSON.stringify({ ...state, wishes: {} })), 'invalidBackup');
+});

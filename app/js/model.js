@@ -21,7 +21,7 @@ const now = () => new Date().toISOString();
 // Always later than the previous change, even if a phone's clock is behind.
 /** @param {string} previous */
 const after = (previous) => new Date(Date.parse(previous) + 1).toISOString();
-/** @param {Shelf | Bottle | CellarInfo} item */
+/** @param {Shelf | Bottle | CellarInfo | Wish} item */
 const stamp = (item) => {
   const next = item.updatedAt ? after(item.updatedAt) : '';
   item.updatedAt = now() > next ? now() : next;
@@ -140,9 +140,7 @@ export function freeSlots(state, from = null) {
  */
 export function addBottles(state, fields, quantity = 1, from = null) {
   const data = clean(fields);
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
-    throw new AppError('quantity');
-  }
+  checkQuantity(quantity);
   const slots = from ? freeSlots(state, from) : [];
   /** @type {Bottle[]} */
   const added = [];
@@ -260,6 +258,7 @@ export function merge(a, b) {
   const state = structuredClone({ ...a, ...b, version: Math.max(a.version, b.version), shelves: latest(a.shelves, b.shelves), bottles: latest(a.bottles, b.bottles) });
   // The name of the cellar follows the same rule as records.
   if (a.cellar && b.cellar) state.cellar = structuredClone(latest([a.cellar], [b.cellar])[0]);
+  if (a.wishes || b.wishes) state.wishes = structuredClone(latest(a.wishes ?? [], b.wishes ?? []));
   repair(state);
   state.shelves.sort((x, y) => x.name.localeCompare(y.name, 'fr') || compare(x.id, y.id));
   return state;
@@ -272,7 +271,7 @@ export function merge(a, b) {
 const compare = (x, y) => (x < y ? -1 : Number(x > y));
 
 /**
- * @template {Shelf | Bottle | CellarInfo} T
+ * @template {Shelf | Bottle | CellarInfo | Wish} T
  * @param {T[]} a
  * @param {T[]} b
  */
@@ -319,6 +318,59 @@ function repair(state) {
   }
 }
 
+// Wishlist: the wines to buy, for all the cellars. It is an optional section of the first cellar.
+/** @param {Cellar} state */
+export const wishes = (state) => (state.wishes ?? []).filter((w) => !w.deletedAt);
+
+/**
+ * @param {Cellar} state
+ * @param {Fields} fields
+ */
+export function addWish(state, fields) {
+  const wish = { id: newId(), ...cleanWish(fields), updatedAt: now() };
+  state.wishes = [...(state.wishes ?? []), wish];
+  return wish;
+}
+
+/**
+ * @param {Cellar} state
+ * @param {string} id
+ * @param {Fields} fields
+ */
+export function updateWish(state, id, fields) {
+  const wish = findWish(state, id);
+  Object.assign(wish, cleanWish(fields));
+  stamp(wish);
+}
+
+/**
+ * @param {Cellar} state
+ * @param {string} id
+ */
+export function deleteWish(state, id) {
+  const wish = findWish(state, id);
+  wish.deletedAt = now();
+  stamp(wish);
+}
+
+/**
+ * @param {Cellar} state
+ * @param {string} id
+ */
+export function findWish(state, id) {
+  const wish = wishes(state).find((w) => w.id === id);
+  if (!wish) throw new AppError('noWish');
+  return wish;
+}
+
+/** @param {Fields} fields */
+function cleanWish(fields) {
+  const { name, producer, appellation, notes, vintage, price, color } = clean(fields);
+  const quantity = Number(fields.quantity);
+  checkQuantity(quantity);
+  return { name, producer, appellation, notes, vintage, price, color, where: String(fields.where ?? '').trim(), quantity };
+}
+
 // Named cellars. The first cellar of a device needs no "cellar" section until it is renamed.
 /** @param {string} name */
 export function cellarName(name) {
@@ -354,6 +406,9 @@ export function deleteCellar(state) {
   stamp(state.cellar);
 }
 
+// A new cellar always has an id of its own. The first one has none until it is renamed.
+const isFirst = (/** @type {Cellar} */ state) => !state.cellar || state.cellar.id === 'main';
+
 // An imported backup brings its bottles, not the identity of the cellar it comes from.
 /**
  * @param {Cellar} backup
@@ -363,6 +418,10 @@ export function deleteCellar(state) {
 export function adopt(backup, current) {
   const content = { ...backup };
   delete content.cellar;
+  // The wishlist is only kept in the first cellar. A backup without one, from an earlier version, does not erase it.
+  delete content.wishes;
+  const wishlist = isFirst(current) ? backup.wishes ?? current.wishes : undefined;
+  if (wishlist) content.wishes = wishlist;
   return current.cellar ? { ...content, cellar: current.cellar } : content;
 }
 
@@ -371,7 +430,12 @@ export function adopt(backup, current) {
  * @param {Cellar} state
  * @returns {Cellar}
  */
-export const backup = (state) => ({ ...state, shelves: shelves(state), bottles: state.bottles.filter((b) => !b.deletedAt) });
+export const backup = (state) => ({
+  ...state,
+  shelves: shelves(state),
+  bottles: state.bottles.filter((b) => !b.deletedAt),
+  ...(state.wishes && { wishes: wishes(state) }),
+});
 
 // The name of a cellar as part of a branch name.
 /** @param {string} name */
@@ -410,6 +474,11 @@ export function parseBackup(text) {
     if (p && !(isId(p.shelfId) && Number.isInteger(p.level) && Number.isInteger(p.slot))) fail();
     for (const key of NUMBER_FIELDS) if (b[key] != null && !Number.isFinite(b[key])) fail();
   }
+  if (data.wishes !== undefined && !Array.isArray(data.wishes)) fail();
+  for (const w of data.wishes ?? []) {
+    if (!isId(w?.id) || !isDate(w.updatedAt) || typeof w.name !== 'string' || !COLORS.includes(w.color)) fail();
+    for (const key of ['vintage', 'price', 'quantity']) if (w[key] != null && !Number.isFinite(w[key])) fail();
+  }
   if (info !== undefined && !(isId(info?.id) && isDate(info.updatedAt) && typeof info.name === 'string')) fail();
   return data;
 }
@@ -425,6 +494,11 @@ export function migrate(data, migrations = MIGRATIONS, target = FORMAT) {
     result = { ...migrations[version](structuredClone(result)), version: version + 1 };
   }
   return result;
+}
+
+/** @param {number} quantity */
+function checkQuantity(quantity) {
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) throw new AppError('quantity');
 }
 
 /**

@@ -85,6 +85,8 @@ The local copy, the exports and the shared `cave.json` file use the same format,
 - Dates are in UTC, in ISO 8601 format with milliseconds.
 - A named cellar also has `"cellar": { "id", "name", "updatedAt" }`, and `deletedAt` once deleted. The first cellar only
   gets this section when it is renamed.
+- The first cellar can have a `wishes` section, the wishlist for all the cellars. Each wine has `id`, `updatedAt`, the
+  fields of a bottle except the drinking window and the position, `where` and `quantity`. `price` is the maximum price.
 
 `version` is the format number, not the app version. The rules for changing it are in
 [AGENTS.md](../AGENTS.md#changing-the-data-format).
@@ -97,7 +99,7 @@ The local copy, the exports and the shared `cave.json` file use the same format,
 
 ## Interface
 
-- Four tabs. "Wine shelves" and "About" are screens inside the settings: they have an entry of their own in the browser's
+- Five tabs. "Wine shelves" and "About" are screens inside the settings: they have an entry of their own in the browser's
   history, so that the back gesture of the phone leaves them. Tabs never add an entry.
 - Records, forms, choices and questions open in the single `<dialog>` of the page, a sheet at the bottom of a phone and a
   window on a wide screen. It closes if synchronization removes the cellar it is about.
@@ -146,6 +148,7 @@ token is enough to create a branch.
 - Two bottles in the same slot: the most recently changed one keeps it, the other becomes unplaced.
 - A bottle on a shelf or slot that no longer exists becomes unplaced.
 - Two shelves with the same name: one of them is renamed.
+- The wines of the wishlist are merged one by one, like bottles.
 
 ### Known limits
 
@@ -153,6 +156,8 @@ token is enough to create a branch.
 - A device whose clock is ahead has priority until the others catch up.
 - The GitHub API used here returns the content of files up to 1 MB per cellar, enough for well over a thousand bottles.
   Beyond that, the app would stop synchronizing without overwriting anything.
+- A device older than the wishlist can send back an outdated list. The next synchronization of an up-to-date device
+  that has the missing wines restores them.
 - Deleted and drunk records are never purged. A bottle cannot be moved to another cellar.
 
 ## Scope

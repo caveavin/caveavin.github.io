@@ -1,5 +1,5 @@
 // Saving on the device, with an in-memory storage.
-import { addBottles, createCellar, FORMAT, stock } from '../app/js/model.js';
+import { addBottles, addWish, createCellar, FORMAT, stock, wishes } from '../app/js/model.js';
 import { createStore } from '../app/js/store.js';
 import { equal, test, throws } from './harness.js';
 
@@ -112,4 +112,19 @@ await test('store: a cellar removed in another tab gives way to the first one', 
   a.remove();
   b.reload();
   equal([b.current, b.ids()], ['main', ['main']]);
+});
+await test('store: a cellar that is not displayed can be changed', () => {
+  const storage = memory();
+  const store = createStore(storage);
+  store.create('Chalet');
+  const chalet = store.current;
+  const origins = [];
+  store.subscribe((origin) => origins.push(origin));
+  store.changeIn('main', (state) => addWish(state, { name: 'Envie', quantity: 1 }));
+  equal([store.current, wishes(store.state).length, wishes(store.stateOf('main')).length, origins], [chalet, 0, 1, ['user']]);
+  const before = storage.getItem(KEY);
+  throws(() => store.changeIn('main', (state) => { state.wishes = []; addWish(state, { name: '' }); }), 'nameRequired');
+  equal(storage.getItem(KEY), before);
+  store.changeIn(chalet, (state) => addBottles(state, { name: 'Vin' }));
+  equal([store.state.bottles.length, store.isSavedUnder(KEY)], [1, true]);
 });

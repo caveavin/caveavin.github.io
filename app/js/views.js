@@ -1,7 +1,7 @@
 // The screens. Each function returns the elements to display.
 import { cap, group, icon, iconButton, row, rowText, shortVintage } from './components.js';
-import { attempt, cellarLabel, compareNames, errorText, formatDate, formatMonth, label, place, store, syncer, tried, ui } from './context.js';
-import { ask, openBottle, openCellarName, openForm, openSyncForm } from './dialogs.js';
+import { attempt, cellarLabel, compareNames, errorText, FIRST, formatDate, formatMonth, formatPrice, label, place, store, syncer, tried, ui } from './context.js';
+import { ask, openBottle, openCellarName, openDrunk, openForm, openSyncForm, openWish } from './dialogs.js';
 import { button, compact, el, toast } from './dom.js';
 import { LANGUAGES, language, t } from './i18n.js';
 import * as cave from './model.js';
@@ -11,7 +11,7 @@ const PROJECT = 'https://github.com/caveavin/caveavin.github.io';
 const CAPACITY = 8; // slots per row on an added wine shelf
 
 /** @type {Record<string, () => Node[]>} */
-export const views = { plan: renderPlan, list: renderList, history: renderHistory, settings: renderSettings, shelves: renderShelves, about: renderAbout };
+export const views = { plan: renderPlan, list: renderList, wishes: renderWishes, history: renderHistory, settings: renderSettings, shelves: renderShelves, about: renderAbout };
 
 // The name search only applies to the list, where its field is.
 /** @param {Bottle} b */
@@ -83,6 +83,21 @@ function renderList() {
   return compact([sorted.length > 0 && section(t('header.count', sorted.length)), bottleList(sorted)]);
 }
 
+function renderWishes() {
+  /** @type {Wish[]} */
+  let wishes;
+  try {
+    wishes = cave.wishes(store.stateOf(FIRST));
+  } catch (error) {
+    return [empty(errorText(error))];
+  }
+  if (!wishes.length) return [empty(t('wish.empty'))];
+  return [group(...wishes.sort(compareNames).map((w) => el('button', { type: 'button', className: 'row wish', onclick: () => openWish(w) },
+    cap(w),
+    rowText(label(w), [w.appellation, w.producer, w.where].filter(Boolean).join(' · ')),
+    el('span', { className: 'amount' }, w.price != null && el('span', { textContent: `≤ ${formatPrice(w.price)}` }), w.quantity > 1 && el('span', { textContent: `× ${w.quantity}` })))))];
+}
+
 function renderHistory() {
   const drunk = cave.history(store.state);
   if (!drunk.length) return [empty(t('history.empty'))];
@@ -103,7 +118,7 @@ function renderDrunk(b) {
     rating.setAttribute('role', 'img');
     rating.setAttribute('aria-label', t('drink.stars', stars));
   }
-  return el('div', { className: 'row drunk' }, cap(b),
+  return el('button', { type: 'button', className: 'row drunk', onclick: () => openDrunk(b) }, cap(b),
     rowText(label(b), [formatDate(b.consumedAt ?? ''), b.comment].filter(Boolean).join(' · ')), stars > 0 && rating);
 }
 

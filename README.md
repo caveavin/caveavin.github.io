@@ -14,6 +14,7 @@ consumed bottles. It works offline, with no mandatory account, no dependency and
 - Records: estate, appellation, vintage, color, price, drinking window and notes.
 - Search by text, and filters by color or "drink soon", in the list and on the map.
 - Consumed bottles, with rating and impressions.
+- Wishlist of the wines to buy.
 - JSON export and import.
 - English and French interface, light and dark themes, made for phones and usable on a computer.
 - Optional synchronization between devices through a private GitHub repository.
