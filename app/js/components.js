@@ -1,5 +1,7 @@
 // Building blocks shared by the screens and the dialogs: icons, and rows of a list.
 import { compact, el, svg } from './dom.js';
+import { t } from './i18n.js';
+import { stars } from './model.js';
 
 /** @type {Record<string, string>} Drawn on a 24 x 24 grid. */
 const PATHS = {
@@ -61,8 +63,18 @@ export const row = (glyph, title, detail, onclick, { className = '', end = 'next
 export const group = (...rows) => el('div', { className: 'group' }, ...compact(rows));
 
 // The bottom of a bottle, with the last two digits of its vintage.
-/** @param {Bottle | Wish} bottle */
+/** @param {BottleView | Wine | Wish} bottle */
 export const cap = (bottle) => el('span', { className: `cap ${bottle.color}`, textContent: shortVintage(bottle) });
 
-/** @param {Bottle | Wish} bottle */
+/** @param {BottleView | Wine | Wish} bottle */
 export const shortVintage = ({ vintage }) => (vintage ? String(vintage).slice(-2) : '');
+
+/** @param {Bottle} bottle */
+export function starRating(bottle) {
+  const count = stars(bottle);
+  if (!count) return null;
+  const node = el('span', { className: 'stars', textContent: '★'.repeat(count) });
+  node.setAttribute('role', 'img');
+  node.setAttribute('aria-label', t('drink.stars', count));
+  return node;
+}

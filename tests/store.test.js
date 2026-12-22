@@ -128,3 +128,17 @@ await test('store: a cellar that is not displayed can be changed', () => {
   store.changeIn(chalet, (state) => addBottles(state, { name: 'Vin' }));
   equal([store.state.bottles.length, store.isSavedUnder(KEY)], [1, true]);
 });
+await test('store: a cellar that is not displayed is copied before its format changes', () => {
+  const storage = memory();
+  const old = JSON.stringify({ version: 1, shelves: [], bottles: [{ id: 'b', name: 'Vin', color: 'rouge', updatedAt: '2026-12-01T10:00:00.000Z' }] });
+  const store = createStore(storage);
+  store.create('Chalet');
+  storage.setItem(KEY, old);
+  store.changeIn('main', (state) => addWish(state, { name: 'Envie', quantity: 1 }));
+  equal([storage.getItem(`${KEY}-v1`) === old, JSON.parse(storage.getItem(KEY)).version, stock(store.stateOf('main'))[0].name], [true, FORMAT, 'Vin']);
+  // Same thing when the change comes from synchronization, and the copy is not replaced afterwards.
+  storage.setItem(KEY, old);
+  store.replaceIn('main', store.stateOf('main'), 'sync');
+  store.replaceIn('main', createCellar(1, 8), 'sync');
+  equal([storage.getItem(`${KEY}-v1`) === old, storage.getItem(`${KEY}-v${FORMAT}`)], [true, null]);
+});

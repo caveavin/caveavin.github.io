@@ -56,18 +56,23 @@ The last two also exist for the other cellars, starting with `cave-a-vin:<id>`.
 
 ## Data format
 
-The local copy, the exports and the shared `cave.json` file use the same format, currently number 1.
+The local copy, the exports and the shared `cave.json` file use the same format, currently number 2.
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "shelves": [
     { "id": "initiale-0", "name": "A", "levels": [8, 8, 8, 8], "updatedAt": "2026-12-01T10:00:00.000Z" }
   ],
+  "wines": [
+    {
+      "id": "wine/fictional wine/2019/rouge//", "name": "Fictional wine", "producer": "", "appellation": "", "notes": "",
+      "vintage": 2019, "drinkFrom": 2024, "drinkTo": 2030, "color": "rouge", "updatedAt": "2026-12-01T10:00:00.000Z"
+    }
+  ],
   "bottles": [
     {
-      "id": "b1", "name": "Fictional wine", "producer": "", "appellation": "", "notes": "",
-      "vintage": 2019, "price": 12.5, "drinkFrom": 2024, "drinkTo": 2030, "color": "rouge",
+      "id": "b1", "wineId": "wine/fictional wine/2019/rouge//", "price": 12.5, "notes": "",
       "position": { "shelfId": "initiale-0", "level": 0, "slot": 7 },
       "updatedAt": "2026-12-01T10:00:00.000Z"
     }
@@ -75,8 +80,11 @@ The local copy, the exports and the shared `cave.json` file use the same format,
 }
 ```
 
-- Each physical bottle is one record. Identical bottles are not linked in the data: `identical()` compares their name,
-  vintage, color, estate and appellation, ignoring case and accents.
+- Each physical bottle is one record, attached to its wine by `wineId`. The wine holds what its bottles have in common.
+- Two wines are the same if their name, vintage, color, estate and appellation are, ignoring case and accents. The `id` is
+  made from these fields, so that every device creates the same one. It never changes afterwards, even if the wine is
+  renamed: do not read anything in it.
+- A wine is never marked as deleted. Without any bottle left, it is neither shown nor exported.
 - The app displays a shelf as a "wine shelf" (*casier à vin*) and a level as a "row" (*clayette*).
 - `level` and `slot` start at 0. `position` is `null` for an unplaced bottle.
 - `color` is `rouge`, `blanc`, `rose`, `bulles` or `autre`.
@@ -87,7 +95,7 @@ The local copy, the exports and the shared `cave.json` file use the same format,
 - A named cellar also has `"cellar": { "id", "name", "updatedAt" }`, and `deletedAt` once deleted. The first cellar only
   gets this section when it is renamed.
 - The first cellar can have a `wishes` section, the wishlist for all the cellars. Each wine has `id`, `updatedAt`, the
-  fields of a bottle except the drinking window and the position, `where` and `quantity`. `price` is the maximum price.
+  fields of the add form except the drinking window, `where` and `quantity`. `price` is the maximum price.
 
 `version` is the format number, not the app version. The rules for changing it are in
 [AGENTS.md](../AGENTS.md#changing-the-data-format).
@@ -97,6 +105,17 @@ The local copy, the exports and the shared `cave.json` file use the same format,
 | Older format | Migrated step by step. The original is first copied to `cave-vN.json`; without that copy, nothing is sent |
 | Newer format | Rejected without writing anything. The app asks to be updated |
 | Unknown field or section | Kept as is |
+
+### Format history
+
+| Format | App versions | Change |
+|---|---|---|
+| 1 | Up to 0.10 | Each bottle carried all the details of its wine |
+| 2 | From 0.11 | Wines have a record of their own |
+
+From 1 to 2, bottles are grouped with the rule above. The most recently changed record gives the details, and the most
+recent one with a drinking window gives the window. The date of a migrated wine is moved to January 1970, keeping the order: any
+change made in format 2 then wins over a device that migrates later.
 
 ## Interface
 
@@ -149,7 +168,7 @@ token is enough to create a branch.
 - Two bottles in the same slot: the most recently changed one keeps it, the other becomes unplaced.
 - A bottle on a shelf or slot that no longer exists becomes unplaced.
 - Two shelves with the same name: one of them is renamed.
-- The wines of the wishlist are merged one by one, like bottles.
+- Wines, and those of the wishlist, are merged one by one, like bottles.
 
 ### Known limits
 
@@ -157,8 +176,8 @@ token is enough to create a branch.
 - A device whose clock is ahead has priority until the others catch up.
 - The GitHub API used here returns the content of files up to 1 MB per cellar, enough for well over a thousand bottles.
   Beyond that, the app would stop synchronizing without overwriting anything.
-- A device older than the wishlist can send back an outdated list. The next synchronization of an up-to-date device
-  that has the missing wines restores them.
+- Two devices giving the same details to two different wines, at the same time: both are listed. Saving one of them again
+  brings them together.
 - Deleted and drunk records are never purged. A bottle cannot be moved to another cellar.
 
 ## Scope
@@ -177,6 +196,7 @@ token is enough to create a branch.
 | JavaScript checked by TypeScript, not compiled | Catches type errors while publishing the files as written | Types are written as comments |
 | No framework or dependency | Small, readable, nothing to compile, less exposed to compromised packages | More code to write by hand |
 | Private GitHub repository as the shared store | Free, private, with history, no server to maintain | One token per device, no real-time updates |
+| A record for each wine, and one for each bottle | Common details are typed once and stay consistent | Older versions cannot read the data |
 | One JSON file per cellar | Enough for a household cellar, readable and easy to back up | Size limit, whole file sent each time |
 
 ## Continuous integration

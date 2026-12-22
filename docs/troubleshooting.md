@@ -15,7 +15,7 @@ Tap the message at the top of the screen to read it in full.
 | "The file cave.json in the repository cannot be read" | The shared file is damaged. The app leaves it untouched. See [Restoring an earlier state](#restoring-an-earlier-state) |
 | "The branch of this cellar no longer exists" | The `cave/` branch was deleted on GitHub. Export the cellar if you want to keep it, then delete it in "Settings" and create it again |
 | "This cellar was deleted on another device" | It disappeared while a window was open here. The first cellar is shown, and nothing was changed |
-| "Update the app" | See [Updating the app](#updating-the-app) |
+| "Update the app" | Another device uses a newer data format. Nothing is lost: changes are sent after the update. See [Updating the app](#updating-the-app) |
 
 ## Replacing a token
 

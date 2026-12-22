@@ -141,7 +141,7 @@ def everyday_use(firefox):
 
         # The name search is in the list, the filters are in the list and on the map.
         page.js("tab('list'); typed('#search', 'imagin', 'input')")
-        equal(page.js("return [document.querySelectorAll('main .row').length, $('main .section').textContent]"), [3, '3 bouteilles'])
+        equal(page.js("return [document.querySelectorAll('main .row').length, $('main .section').textContent]"), [1, '3 en cave'])
         page.js("tab('plan')")
         equal(page.js("return [document.querySelectorAll('.dimmed').length, $('#search').checkVisibility()]"), [0, False])
         page.js("$('[data-color=blanc]').click()")
@@ -151,10 +151,10 @@ def everyday_use(firefox):
         page.js("$('#due-count').click(); $('[data-color=blanc]').click()")
 
         # From a bottle of the list to its place on the map.
-        page.js("tab('list'); $('main .row').click(); press('Voir sur le plan')")
-        equal(page.js("return [document.querySelectorAll('.target').length, $('.target').title.includes('Imaginaire'), $('dialog').open]"), [1, True, False])
+        page.js("tab('list'); $('main .row').click(); press('Voir dans la cave')")
+        equal(page.js("return [document.querySelectorAll('.target').length, $('.target').title.includes('Imaginaire'), $('dialog').open]"), [3, True, False])
         page.js("$('.target').click()")
-        equal(page.js("return [...document.querySelectorAll('dialog button')].some((b) => title(b) === 'Voir sur le plan')"), False)
+        equal(page.js("return [...document.querySelectorAll('dialog button')].some((b) => title(b) === 'Voir dans la cave')"), False)
         page.js("$('dialog').close(); typed('#search', '', 'input')")
 
         # A rejected action explains itself and changes nothing.
@@ -187,8 +187,8 @@ def everyday_use(firefox):
         firefox.wait("history.state.view === 'plan'", 'the history to follow')
 
         # Moving an unplaced bottle does not point at the bottle shown before.
-        page.js("slot(31).click(); press('Sortir du plan'); tab('list'); $('main .row').click(); press('Voir sur le plan')")
-        page.js("$('main .row').click(); press('Déplacer')")
+        page.js("slot(31).click(); press(\"Libérer l'emplacement\"); tab('list'); $('main .row').click(); press('Voir dans la cave')")
+        page.js("$('main .row').click(); press('Ranger dans la cave')")
         equal(page.js("return [$('#moving').hidden, document.querySelectorAll('.target').length]"), [False, 0])
         page.js("slot(31).click()")
         equal(page.js("return slot(31).title"), 'A-4-08 : Domaine Fictif 2018')
@@ -200,17 +200,18 @@ def everyday_use(firefox):
 
         # Identical bottles are edited together, unless the box is unchecked.
         page.js("slot(2).click(); press('Modifier')")
-        equal(page.js("return $('dialog .check').textContent"), 'Modifier aussi les 5 autres bouteilles identiques (dont 1 consommée)')
-        page.js("$('dialog [name=appellation]').value = 'Ici'; $('dialog [name=all]').click(); press('Enregistrer')")
+        equal(page.js("return $('dialog .check').textContent"), 'Modifier aussi les 5 autres bouteilles de ce vin (dont 1 consommée)')
+        page.js("$('dialog [name=appellation]').value = 'Ici'; $('dialog [name=all]').click()")
+        equal(page.js("const off = $('dialog [name=drinkTo]').disabled; press('Enregistrer'); return off"), True)
         page.js("slot(3).click(); press('Modifier'); $('dialog [name=appellation]').value = 'Partout'; press('Enregistrer')")
-        saved = "return JSON.parse(localStorage.getItem('cave-a-vin')).bottles.map((b) => b.appellation).filter(Boolean).sort()"
-        equal(page.js(saved), ['Ici'] + ['Partout'] * 5)
-        page.js("slot(2).click(); press('Modifier')")
+        lines = "tab('list'); return [...document.querySelectorAll('main .row')].map((r) => r.textContent)"
+        equal([any('Ici' in line and '1 en cave' in line for line in page.js(lines)), any('Partout' in line and '4 en cave1 consommée' in line for line in page.js(lines))], [True, True])
+        page.js("tab('plan'); slot(2).click(); press('Modifier')")
         equal(page.js("return $('dialog .check')"), None)
         page.js("$('dialog [name=appellation]').value = 'Partout'; press('Enregistrer')")
 
         # Every tab shows the version and fits a narrow phone, in both languages.
-        for code, first in (('en', 'Map'), ('fr', 'Plan')):
+        for code, first in (('en', 'Cellar'), ('fr', 'Cave')):
             page.js(f"tab('settings'); const s = $('main select'); s.value = '{code}'; s.dispatchEvent(new Event('change'))")
             page.open(url)
             equal(page.js("return [document.documentElement.lang, $('nav button').textContent]"), [code, first])
@@ -463,6 +464,71 @@ def several_cellars(firefox):
         equal([page.js("return $('dialog').open && Boolean($('dialog form'))"), cellars()], [False, ['Ma cave', 'Maison de campagne']])
 
 
+def wines(firefox):
+    page = Page(firefox)
+    at = '2026-12-01T10:00:00.000Z'
+
+    def bottle(n, **fields):
+        return {'id': f'b{n}', 'name': 'Vin ancien', 'vintage': 2015, 'color': 'rouge', 'price': 10 + n, 'updatedAt': at,
+                'position': {'shelfId': 'initiale-0', 'level': 0, 'slot': n}, **fields}
+
+    old = {'version': 1, 'shelves': [{'id': 'initiale-0', 'name': 'A', 'levels': [8, 8, 8, 8], 'updatedAt': at}],
+           'bottles': [bottle(0), bottle(1, name='vin ancien'), bottle(2, position=None, consumedAt=at, rating=4),
+                       bottle(3, name='Vin bu', position=None, consumedAt=at, rating=5)]}
+    with two_devices() as (hub, first, second):
+        # The shared file and the device are in format 1: both are converted, and both originals are kept.
+        hub.content = base64.b64encode(json.dumps(old).encode()).decode()
+        page.open(first)
+        page.js(f"localStorage.setItem('cave-a-vin', JSON.stringify({json.dumps(old)}))")
+        page.open(first)
+        equal(page.js("return JSON.parse(localStorage.getItem('cave-a-vin-v1')).bottles.length"), 4)
+        equal(page.js("tab('list'); return [...document.querySelectorAll('main .row .name, main .section')].map((n) => n.textContent)"),
+              ['2 en cave · 2 consommées', 'Vin ancien 2015', 'Vins épuisés', 'Vin bu 2015'])
+        equal(page.js("return [...document.querySelectorAll('main .row .stars')].map((n) => n.textContent)"), ['★ 4', '★ 5'])
+        page.js(SET_UP)
+        page.status('Synchronisé', 'the conversion of the shared file')
+
+        # The screen of a wine, edited for all its bottles.
+        page.js("tab('list'); $('main .row').click()")
+        equal(page.js("return [document.querySelectorAll('dialog .bottle').length, document.querySelectorAll('dialog .drunk').length, $('dialog dl').textContent.includes('4 sur 5 (1 note)')]"),
+              [2, 1, True])
+        page.js("press('Modifier'); $('dialog [name=name]').value = 'Vin corrigé'; $('dialog [name=notes]').value = 'Carafer'; press('Enregistrer')")
+        equal(page.names(), ['Vin corrigé 2015'] * 2)
+
+        # Bought again: a known wine fills in the form, even a finished one, and gets the new bottles.
+        page.js("tab('plan'); slot(5).click(); const s = $('dialog select'); s.value = [...s.options].find((o) => o.textContent.startsWith('Vin corrigé')).value; s.dispatchEvent(new Event('change'))")
+        equal(page.js("const f = $('dialog form').elements; return [f.name.value, f.vintage.value, f.color.value, f.price.value, f.quantity.value]"), ['Vin corrigé', '2015', 'rouge', '', '1'])
+        page.js("$('dialog [name=price]').value = '20'; press('Enregistrer'); tab('list')")
+        equal(page.js("return [document.querySelectorAll('main .row').length, $('main .row .amount').textContent]"), [2, '3 en cave1 consommée★ 4'])
+        page.js("$('main .row').click(); [...document.querySelectorAll('dialog .bottle')].find((b) => b.textContent.includes('A-1-06')).click(); press('Supprimer')")
+        page.confirm('Supprimer')
+
+        # From the wine, an unplaced bottle is put in the slot that is tapped.
+        page.js("tab('plan'); slot(1).click(); press(\"Libérer l'emplacement\"); tab('list'); $('main .row').click()")
+        page.js("[...document.querySelectorAll('dialog .bottle')].find((b) => b.textContent.includes('Non rangée')).click(); press('Ranger dans la cave')")
+        equal(page.js("return [$('#moving').hidden, slot(9).title]"), [False, 'A-2-02 : libre'])
+        page.js("slot(9).click()")
+        equal(page.js("return [$('#moving').hidden, slot(9).title]"), [True, 'A-2-02 : Vin corrigé 2015'])
+
+        # A finished wine goes back in the wishes.
+        page.js("tab('list'); [...document.querySelectorAll('main .row')].at(-1).click(); press('Remettre dans les envies'); press('Enregistrer')")
+        equal(page.js("tab('wishes'); return [...document.querySelectorAll('.wish')].map(title)"), ['Vin bu 2015'])
+        deadline = time.time() + 12
+        while b'Carafer' not in base64.b64decode(hub.content) or b'wishes' not in base64.b64decode(hub.content):
+            if time.time() > deadline:
+                raise AssertionError('timed out waiting for the changes to be sent')
+            time.sleep(.1)
+
+        # Another device, still holding format 1, joins without splitting the wine or undoing the correction.
+        page.open(second)
+        page.js(f"localStorage.setItem('cave-a-vin', JSON.stringify({json.dumps(old)}))")
+        page.open(second)
+        page.js(SET_UP)
+        page.status('Synchronisé', 'the other device')
+        equal(page.names(), ['Vin corrigé 2015'] * 2)
+        equal(page.js("tab('list'); return document.querySelectorAll('main .row').length"), 2)
+
+
 def wishlist(firefox):
     page = Page(firefox)
     wishes = "tab('wishes'); return [...document.querySelectorAll('.wish')].map(title)"
@@ -530,7 +596,7 @@ def run(scenario):
 
 if __name__ == '__main__':
     with ThreadPoolExecutor(max_workers=5) as pool:  # more browsers starting together can time out
-        outcomes = list(pool.map(run, (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, wishlist)))
+        outcomes = list(pool.map(run, (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, wishlist, wines)))
     for text, _ in outcomes:
         print(text)
     sys.exit(not all(ok for _, ok in outcomes))
