@@ -9,7 +9,8 @@ await test('the third-party files are the expected ones, with their licenses', a
 });
 await test('the sandbox stays closed', async () => {
   const page = await read('../app/ocr/frame.html');
-  const [, script] = page.match(/<script>([^]*)<\/script>/);
+  equal(page.toLowerCase().split('<script').length, 2); // a single script
+  const script = page.slice(page.indexOf('<script>') + '<script>'.length, page.lastIndexOf('</script>'));
   const hash = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(script)))));
   equal(page.match(/Content-Security-Policy" content="([^"]+)"/)[1],
     `default-src 'none'; script-src 'sha256-${hash}' blob: 'wasm-unsafe-eval'; worker-src blob:; base-uri 'none'; form-action 'none'`);
