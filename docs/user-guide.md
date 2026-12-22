@@ -12,7 +12,7 @@ Open <https://godpo6.github.io/cave-a-vin/> with an internet connection, then:
 - **Computer**: Chrome and Chromium can install it. In other browsers, use it in a tab.
 
 Once opened, the app also works offline. It updates itself when opened with a connection. The version number is at the
-bottom of « Réglages ».
+bottom of every page. « À propos » shows the license, privacy information and useful links.
 
 ## Describing your cellar
 

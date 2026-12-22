@@ -32,7 +32,7 @@ With one token per device, the other phone keeps working.
 ## Updating the app
 
 Close the app completely and open it again with a connection. A new version can take about ten minutes to become
-available. Check the number at the bottom of « Réglages ».
+available. Check the number at the bottom of the screen.
 
 Do not uninstall the app or clear its data to update it: changes not yet synchronized would be lost.
 

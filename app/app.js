@@ -3,6 +3,7 @@ import { isRepo, synchronize } from './sync.js';
 import { VERSION } from './version.js';
 
 const KEY = 'cave-a-vin';
+const PROJECT = 'https://github.com/godpo6/cave-a-vin';
 const SYNC_KEY = 'cave-a-vin-synchro'; // repository and token, on this device only
 const CAPACITY = 8; // slots per level on a new shelf
 const $ = (selector) => document.querySelector(selector);
@@ -111,7 +112,7 @@ function render() {
   $('#count').textContent = `${bottles.length} bouteille${bottles.length > 1 ? 's' : ''}`;
   for (const tab of document.querySelectorAll('nav button')) tab.classList.toggle('active', tab.dataset.view === view);
   if (moving && !bottles.some((b) => b.id === moving)) moving = null; // drunk or deleted on the other phone
-  $('#filters').hidden = view === 'settings' || view === 'history';
+  $('#filters').hidden = !['plan', 'list'].includes(view);
   $('#moving').hidden = !moving;
   if (moving) {
     const bottle = state.bottles.find((b) => b.id === moving);
@@ -119,7 +120,7 @@ function render() {
   }
   const main = $('main');
   const scroll = main.querySelector('.shelves')?.scrollLeft ?? 0;
-  main.replaceChildren(...{ plan: renderPlan, list: renderList, history: renderHistory, settings: renderSettings }[view]());
+  main.replaceChildren(...{ plan: renderPlan, list: renderList, history: renderHistory, settings: renderSettings, about: renderAbout }[view]());
   const plan = main.querySelector('.shelves');
   if (plan) plan.scrollLeft = scroll;
 }
@@ -221,8 +222,29 @@ function renderSettings() {
     button('Exporter la cave', exportBackup),
     button('Importer une sauvegarde', () => file.click()),
     file,
-    el('p', { className: 'empty', id: 'version', textContent: `Version ${VERSION}` }),
   ].filter(Boolean);
+}
+
+function renderAbout() {
+  const link = (text, path) => el('li', {}, el('a', { href: PROJECT + path, target: '_blank', rel: 'noopener noreferrer', textContent: text }));
+  return [
+    el('h2', { textContent: 'Cave à vin' }),
+    el('p', { textContent: `Version ${VERSION}. Application libre et gratuite pour organiser une cave à vin.` }),
+    el('h2', { textContent: 'Licence' }),
+    el('p', { textContent: '© 2026 Vivien Godard. Distribuée sous licence MIT : vous pouvez l\'utiliser, la modifier et la partager en conservant cette mention. Elle est fournie sans aucune garantie.' }),
+    el('p', { textContent: 'L\'application n\'utilise aucune bibliothèque tierce.' }),
+    el('h2', { textContent: 'Vos données' }),
+    el('p', { textContent: 'Elles restent sur cet appareil. Si vous activez la synchronisation, elles sont aussi enregistrées dans le dépôt GitHub privé que vous avez choisi. L\'application ne contient ni publicité ni mesure d\'audience.' }),
+    el('h2', { textContent: 'Assistance IA' }),
+    el('p', { textContent: 'Le code est écrit en grande partie avec Claude Code et n\'a pas fait l\'objet d\'un audit de sécurité indépendant. L\'application elle-même n\'utilise aucune IA.' }),
+    el('h2', { textContent: 'Liens' }),
+    el('ul', {},
+      link('Texte de la licence (en anglais)', '/blob/main/LICENSE'),
+      link('Guide d\'utilisation (en anglais)', '/blob/main/docs/user-guide.md'),
+      link('Nouveautés de chaque version', '/releases'),
+      link('Code source', ''),
+      link('Signaler un problème', '/issues')),
+  ];
 }
 
 function openSyncForm() {
@@ -371,6 +393,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) sche
 // Reload the data when another tab has changed it.
 addEventListener('storage', (e) => { if (e.key === KEY) { blocked = null; state = load(); render(); renderSync(); } });
 
+$('#version').textContent = `Version ${VERSION}`;
 render();
 renderSync();
 scheduleSync();

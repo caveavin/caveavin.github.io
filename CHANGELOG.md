@@ -5,9 +5,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-22
+
 ### Added
 
 - User guide, troubleshooting guide and technical documentation in `docs/`.
+- Version number at the bottom of every page.
+- Copyright holder shown as Vivien Godard in the license.
+- « À propos » tab with the license, privacy information and links.
 
 ### Changed
 
