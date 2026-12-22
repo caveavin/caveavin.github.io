@@ -2,9 +2,10 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
-  <meta name="theme-color" content="#5b1a2b">
+  <meta name="theme-color" content="#f8f4f5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#160e11" media="(prefers-color-scheme: dark)">
   <title>Cave à vin</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg">
@@ -13,27 +14,28 @@
 </head>
 <body>
   <header>
-    <h1 data-i18n="app.name">Cave à vin</h1>
-    <select id="cellar" data-i18n-label="cellar.title" hidden></select>
-    <span id="count"></span>
+    <button type="button" id="back" data-i18n-label="common.back" hidden></button>
+    <h1><button type="button" id="cellar"></button><span id="title"></span><small id="subtitle"></small></h1>
     <button type="button" id="sync" hidden></button>
-    <button type="button" id="add" class="primary" data-i18n="header.add"></button>
   </header>
-  <nav>
-    <button type="button" data-view="plan" data-i18n="tab.plan"></button>
-    <button type="button" data-view="list" data-i18n="tab.list"></button>
-    <button type="button" data-view="history" data-i18n="tab.history"></button>
-    <button type="button" data-view="settings" data-i18n="tab.settings"></button>
-    <button type="button" data-view="about" data-i18n="tab.about"></button>
-  </nav>
-  <div id="filters">
-    <input type="search" id="search" data-i18n-label="filter.search">
-    <select id="color" data-i18n-label="filter.color"></select>
-    <label><input type="checkbox" id="due"> <span data-i18n="filter.due"></span></label>
-  </div>
   <div id="moving" hidden><span id="moving-text"></span><button type="button" id="cancel-move" data-i18n="common.cancel"></button></div>
+  <div id="summary">
+    <p id="count"></p>
+    <button type="button" id="due-count"></button>
+  </div>
+  <div id="filters">
+    <label id="search-field"><input type="search" id="search" data-i18n-label="filter.search"></label>
+    <div id="chips" role="group" data-i18n-label="filter.title"></div>
+  </div>
   <main></main>
   <footer id="version"></footer>
+  <button type="button" id="add"></button>
+  <nav>
+    <button type="button" data-view="plan"><span data-i18n="tab.plan"></span></button>
+    <button type="button" data-view="list"><span data-i18n="tab.list"></span></button>
+    <button type="button" data-view="history"><span data-i18n="tab.history"></span></button>
+    <button type="button" data-view="settings"><span data-i18n="tab.settings"></span></button>
+  </nav>
   <dialog></dialog>
   <script type="module" src="js/main.js"></script>
 </body>

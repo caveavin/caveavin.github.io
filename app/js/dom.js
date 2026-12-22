@@ -34,6 +34,19 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 
+// A drawing on a 24 x 24 grid. It is decorative: the text next to it says the same.
+/** @param {string} path */
+export function svg(path) {
+  const space = 'http://www.w3.org/2000/svg';
+  const node = document.createElementNS(space, 'svg');
+  node.setAttribute('viewBox', '0 0 24 24');
+  node.setAttribute('aria-hidden', 'true');
+  const line = document.createElementNS(space, 'path');
+  line.setAttribute('d', path);
+  node.append(line);
+  return node;
+}
+
 /**
  * @param {string} text
  * @param {() => void} onclick
@@ -44,8 +57,22 @@ export const button = (text, onclick, className = '') => el('button', { type: 'b
 /** @param {...Node} content */
 export function showDialog(...content) {
   const dialog = $('dialog');
-  dialog.replaceChildren(...content);
+  dialog.replaceChildren(el('div', { className: 'sheet' }, ...content));
   if (!dialog.open) dialog.showModal();
 }
 
 export const closeDialog = () => $('dialog').close();
+
+// A short message at the bottom of the screen, above the open dialog if there is one.
+/** @type {ReturnType<typeof setTimeout> | undefined} */
+let hiding;
+/** @param {string} text */
+export function toast(text) {
+  $('#toast')?.remove();
+  clearTimeout(hiding);
+  const node = el('button', { type: 'button', id: 'toast', textContent: text, onclick: () => node.remove() });
+  node.setAttribute('role', 'alert');
+  const dialog = $('dialog');
+  (dialog.open ? dialog : document.body).append(node);
+  hiding = setTimeout(() => node.remove(), 8000);
+}

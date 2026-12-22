@@ -1,7 +1,7 @@
 # Cave à vin
 
-An installable web app (PWA) to organize a wine cellar: map of the wine shelves, bottle records, search and consumed bottles.
-It works offline, with no mandatory account, no dependency and no build step.
+An installable web app (PWA) to organize one or more wine cellars: map of the wine shelves, bottle records, search and
+consumed bottles. It works offline, with no mandatory account, no dependency and no build step.
 
 **[Open the app](https://caveavin.github.io/)** (in English or French)
 
@@ -9,19 +9,20 @@ It works offline, with no mandatory account, no dependency and no build step.
 
 ## Features
 
-- Visual map: wine shelves of 4 rows, with an adjustable number of slots per row.
+- Visual map: as many wine shelves as needed, of 4 rows each, with an adjustable number of slots per row.
+- Several cellars, each with its own wine shelves and bottles.
 - Records: estate, appellation, vintage, color, price, drinking window and notes.
-- Search by text or color, and a "drink soon" filter.
+- Search by text, and filters by color or "drink soon", in the list and on the map.
 - Consumed bottles, with rating and impressions.
 - JSON export and import.
-- English and French interface.
+- English and French interface, light and dark themes, made for phones and usable on a computer.
 - Optional synchronization between devices through a private GitHub repository.
 
 ## Documentation
 
 | Document | Content |
 |---|---|
-| [User guide](docs/user-guide.md) | Installing the app, managing bottles, setting up synchronization |
+| [User guide](docs/user-guide.md) | Installing the app, managing cellars and bottles, setting up synchronization |
 | [Troubleshooting](docs/troubleshooting.md) | Messages, expired token, lost phone, recovering data |
 | [Technical documentation](docs/technical.md) | Scope, architecture, data format, merge rules, design choices, repository settings |
 | [Issues](https://github.com/caveavin/caveavin.github.io/issues) | Planned work, ideas and known problems |

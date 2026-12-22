@@ -5,30 +5,43 @@ The app is available in English and French. This guide quotes the English labels
 ## Choosing the language
 
 The app follows the language of the device, and uses English if that language is not supported. To change it, open
-"Settings" and use the first list. The choice only applies to this device: two people sharing a cellar can each use their
-own language.
+"Settings" and use the "Language" list. The choice only applies to this device: two people sharing a cellar can each use
+their own language. The light or dark theme also follows the device.
 
 ## Installing the app
 
 Open <https://caveavin.github.io/> with an internet connection, then:
 
 - **Android (Chrome)**: menu ⋮, then *Install app* or *Add to Home screen*.
-- **iPhone (Safari)**: *Share* button, then *Add to Home Screen*. Always use the app from its icon afterwards, because
-  Safari and the installed app may keep separate data.
+- **iPhone (Safari)**: *Share* button, sometimes inside the ••• menu, then *Add to Home Screen*. Always use the app from
+  its icon afterwards, because Safari and the installed app may keep separate data.
 - **Computer (Chrome or Chromium)**: install button in the address bar.
 - **Linux (Firefox)**: button that adds the tab to the taskbar, in the address bar. If it is missing, open
   `about:config`, set `browser.taskbarTabs.enabled` to `true` and restart Firefox. Confirmed with Firefox 162 on
   Fedora 45, where this setting was needed.
 - **Other browsers**: use the app in a tab.
 
+The app needs iOS 16, Chrome 108, Firefox 121 or a later version.
+
 Once opened, the app also works offline. It updates itself when opened with a connection. The version number is at the
-bottom of every page. "About" shows the license, privacy information and useful links.
+bottom of every page. "About", in "Settings", shows the license, privacy information and useful links.
+
+## Finding your way around
+
+Four tabs, at the bottom of the screen on a phone and on the left on a computer:
+
+| Tab | Content |
+|---|---|
+| "Map" | The wine shelves, with the number of bottles and those to drink soon |
+| "Bottles" | The list of bottles, with the search |
+| "Consumed" | The bottles you drank, by month |
+| "Settings" | Cellar, wine shelves, synchronization, backups, language and "About" |
 
 ## Describing your cellar
 
-A new cellar has one wine shelf of 4 rows with 8 slots each. In "Settings" you can:
+A new cellar has one wine shelf of 4 rows with 8 slots each. In "Settings", then "Wine shelves", you can:
 
-- change the number of slots on each row, from 1 to 20;
+- change the number of slots on each row, from 1 to 20, with the − and + buttons;
 - add a wine shelf with "Add a wine shelf";
 - remove an empty wine shelf with "Remove wine shelf".
 
@@ -38,14 +51,13 @@ An address such as `A-2-05` means wine shelf A, row 2 from the top, slot 5.
 
 ## Several cellars
 
-In "Settings", under "Cellars":
+Tap the name of the cellar, above the map, to see all your cellars and switch between them. "New cellar" creates an empty
+one with a name of your choice, such as "Country house".
 
-- "New cellar" creates an empty cellar with a name of your choice, such as "Country house", and shows it;
-- "Rename this cellar" changes the name of the cellar shown;
-- "Delete this cellar" removes it. This is not possible for your first cellar.
+"Settings" applies to the cellar shown: "Rename this cellar" changes its name, "Delete this cellar" removes it. Your first
+cellar cannot be deleted.
 
-Once there are two cellars, a list at the top of the screen lets you switch between them. Each one has its own wine shelves,
-bottles, history and backups. A bottle cannot be moved from one cellar to another.
+Each cellar has its own wine shelves, bottles, history and backups. A bottle cannot be moved from one cellar to another.
 
 With synchronization, new cellars appear on the other devices. A deleted cellar disappears from all of them, but its
 bottles stay in the history of the data repository. Without synchronization, deleting a cellar erases it for good.
@@ -55,8 +67,8 @@ Update every device before creating a cellar: an older version of the app only s
 ## Managing bottles
 
 - **Add**: tap an empty slot in "Map". With a quantity above 1, the bottles fill the next free slots. The
-  "+ Add" button adds bottles without a slot: they appear under "Unplaced".
-- **View or edit**: tap a bottle, then "Edit".
+  "Add" button adds bottles without a slot: they appear under "Unplaced".
+- **View or edit**: tap a bottle, then "Edit". The less common fields are under "More details".
 - **Move**: tap a bottle, then "Move", then the destination. If the slot is taken, the two bottles swap places.
 - **Store an unplaced bottle**: tap an empty slot and pick it from the list, or use "Move".
 - **Drink**: tap a bottle, then "I drank this bottle". Rating and impressions are optional. The bottle moves to
@@ -65,9 +77,13 @@ Update every device before creating a cellar: an older version of the app only s
 
 ## Finding a bottle
 
-Search covers the name, estate, appellation, vintage and notes, and ignores accents. On the map, matching bottles are
-outlined in green. An orange ring marks bottles to drink by the end of next year at the latest; "Drink soon" shows
-only those.
+On the map, each bottle shows the last two digits of its vintage. An orange dot marks the bottles to drink by the end of
+next year at the latest.
+
+- **Filters**: "Drink soon" and the colors work on the map, where the other bottles fade, and in "Bottles". Tap a filter
+  again to remove it.
+- **Search**: in "Bottles", it covers the name, estate, appellation, vintage and notes, and ignores accents. Tap a bottle,
+  then "See on the map" to find its place.
 
 ## Sharing the cellar between devices
 
@@ -77,11 +93,11 @@ You need a GitHub account.
 2. Create one token per device at <https://github.com/settings/personal-access-tokens/new>:
    - *Repository access*: *Only select repositories*, with this repository only;
    - *Permissions*: *Contents* in *Read and write*, and nothing else. GitHub adds *Metadata* on its own.
-3. In the app, open "Settings", then "Set up" under "Synchronization". Enter the repository as `owner/name` and
-   the token.
+3. In the app, open "Settings", then "Synchronization". Enter the repository as `owner/name` and the token.
 
-The top of the screen shows "Synchronized at" and the time. The cellar is synchronized when the app opens, a few seconds
-after each change, when the connection returns and when you tap this button.
+All your cellars are then shared. A cloud at the top of the screen shows that they are synchronized. In case of a problem, a
+message appears next to it: tap it to know more. Synchronization runs when the app opens, a few seconds after each change,
+when the connection returns and when you tap the cloud.
 
 - Offline, changes stay on the device and are sent later.
 - If the same record is changed on two devices, the most recent change wins for the whole record.
@@ -91,5 +107,8 @@ Never share a token by email or text message: use a password manager. Note its e
 
 ## Backups
 
-"Export the cellar" saves a JSON file. "Import a backup" **replaces** the cellar when synchronization is off,
-and **merges** with it when synchronization is on. The token is never included in the export.
+Backups are in "Settings" and only concern the cellar shown: with several cellars, export each of them.
+
+"Export the cellar" saves a JSON file. "Import a backup" **replaces** the cellar when synchronization is off, and **merges**
+with it when synchronization is on. The app asks for confirmation first. The cellar keeps its name, and the token is never
+included in the export.

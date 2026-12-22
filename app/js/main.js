@@ -1,50 +1,84 @@
 // Starts the app: language, redrawing and events.
-import { cellarLabel, colorOptions, errorText, formatTime, label, store, syncer, ui } from './context.js';
-import { openForm } from './dialogs.js';
-import { $, $$, el } from './dom.js';
+import { icon } from './components.js';
+import { cellarLabel, errorText, formatTime, label, store, syncer, ui } from './context.js';
+import { ask, openCellars, openForm, openMessage } from './dialogs.js';
+import { $, $$, closeDialog, el, toast } from './dom.js';
 import { codeOf } from './errors.js';
 import { isLanguage, language, preferredLanguage, setLanguage, t } from './i18n.js';
-import { stock } from './model.js';
+import { COLORS, isDue, stock } from './model.js';
 import { VERSION } from './version.js';
 import { views } from './views.js';
 
 const LANGUAGE_KEY = 'cave-a-vin-language'; // on this device only: each person chooses their own
+/** @type {Record<string, () => string>} */
+const TITLES = {
+  list: () => t('tab.list'),
+  history: () => t('history.title'),
+  settings: () => t('tab.settings'),
+  shelves: () => t('settings.shelves'),
+  about: () => t('tab.about'),
+};
+const INSIDE_SETTINGS = ['shelves', 'about']; // screens opened from the settings, with a "back" button
 
-function renderCellars() {
+function renderHeader() {
   const cellars = store.cellars();
-  const select = $('#cellar');
-  select.hidden = cellars.length < 2;
-  select.replaceChildren(...cellars.map((c) => el('option', { value: c.id, textContent: cellarLabel(c.name) })));
-  select.value = store.current;
+  const name = cellarLabel(cellars.find((c) => c.id === store.current)?.name ?? null);
+  const onPlan = ui.view === 'plan';
+  $('#back').hidden = !INSIDE_SETTINGS.includes(ui.view);
+  $('#cellar').hidden = !onPlan;
+  $('#cellar').replaceChildren(el('span', { textContent: name }), icon('down'));
+  $('#title').textContent = onPlan ? '' : TITLES[ui.view]();
+  $('#subtitle').textContent = cellars.length > 1 && ['list', 'history'].includes(ui.view) ? name : '';
+  for (const tab of $$('nav button')) {
+    const active = tab.dataset.view === (INSIDE_SETTINGS.includes(ui.view) ? 'settings' : ui.view);
+    if (active) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+  }
 }
 
 function render() {
-  renderCellars();
+  const focused = /** @type {HTMLElement | null} */ (document.activeElement)?.dataset.key;
+  renderHeader();
   const bottles = stock(store.state);
+  const due = bottles.filter((b) => isDue(b)).length;
   const moving = bottles.find((b) => b.id === ui.moving);
   if (!moving) ui.moving = null; // drunk or deleted on the other phone
-  $('#count').textContent = t('header.count', bottles.length);
-  for (const tab of $$('nav button')) tab.classList.toggle('active', tab.dataset.view === ui.view);
-  $('#filters').hidden = !['plan', 'list'].includes(ui.view);
+  const withBottles = ['plan', 'list'].includes(ui.view);
+  $('#summary').hidden = ui.view !== 'plan';
+  $('#count').replaceChildren(el('strong', { textContent: bottles.length }), ` ${t('summary.bottles', bottles.length)}`);
+  $('#due-count').replaceChildren(el('strong', { textContent: due }), ` ${t('summary.due')}`);
+  $('#filters').hidden = !withBottles;
+  $('#search-field').hidden = ui.view !== 'list';
+  for (const node of [$('#due-count'), ...$$('#chips button')]) {
+    const { color } = node.dataset;
+    node.setAttribute('aria-pressed', String(color ? ui.filters.color === color : ui.filters.due));
+  }
+  $('#add').hidden = !withBottles || Boolean(moving);
   $('#moving').hidden = !moving;
   if (moving) $('#moving-text').textContent = t('plan.moving', label(moving));
-  const main = $('main');
-  const scroll = main.querySelector('.shelves')?.scrollLeft ?? 0;
-  main.replaceChildren(...views[ui.view]());
-  const shelves = main.querySelector('.shelves');
-  if (shelves) shelves.scrollLeft = scroll;
+  $('main').replaceChildren(...views[ui.view]());
+  if (focused) $(`[data-key="${focused}"]`)?.focus();
   renderSync();
 }
 
 const mustUpdate = () => store.blocked || codeOf(syncer.error) === 'newerShared';
 
+// Only a problem is written in full. Otherwise the icon is enough, and the text is for screen readers.
 function renderSync() {
   const node = $('#sync');
   node.hidden = !syncer.config && !store.blocked;
-  if (syncer.running) node.textContent = t('sync.running');
-  else if (mustUpdate()) node.textContent = t('sync.update');
-  else if (syncer.error) node.textContent = codeOf(syncer.error) === 'unreachable' ? t('sync.offline') : t('sync.failed');
-  else node.textContent = syncer.last ? t('sync.done', formatTime(syncer.last)) : t('sync.now');
+  const [glyph, text, problem] = syncState();
+  node.className = [problem ? 'problem' : 'quiet', syncer.running && 'running'].filter(Boolean).join(' ');
+  node.replaceChildren(icon(glyph), el('span', { textContent: text }));
+}
+
+/** @returns {[string, string, boolean]} */
+function syncState() {
+  if (syncer.running) return ['syncing', t('sync.running'), false];
+  if (mustUpdate()) return ['warning', t('sync.update'), true];
+  if (codeOf(syncer.error) === 'unreachable') return ['offline', t('sync.offline'), true];
+  if (syncer.error) return ['warning', t('sync.failed'), true];
+  return ['synced', syncer.last ? t('sync.done', formatTime(syncer.last)) : t('sync.now'), false];
 }
 
 // Translates the fixed parts of index.html, marked with data-i18n attributes.
@@ -54,8 +88,18 @@ function translatePage() {
   for (const node of $$('[data-i18n]')) node.textContent = t(node.dataset.i18n ?? '');
   for (const node of $$('[data-i18n-label]')) node.setAttribute('aria-label', t(node.dataset.i18nLabel ?? ''));
   $('#search').placeholder = t('filter.search');
-  $('#color').replaceChildren(el('option', { value: '', textContent: t('filter.allColors') }), ...colorOptions());
-  $('#color').value = ui.filters.color;
+  $('#add').replaceChildren(icon('add'), el('span', { textContent: t('header.add') }));
+  $('#chips').replaceChildren(el('button', { type: 'button', textContent: t('filter.due'), onclick: toggleDue }), ...COLORS.map((color) => {
+    const chip = el('button', { type: 'button', onclick: () => { ui.filters.color = ui.filters.color === color ? '' : color; render(); } },
+      el('span', { className: `dot ${color}` }), t(`color.${color}`));
+    chip.dataset.color = color;
+    return chip;
+  }));
+}
+
+function toggleDue() {
+  ui.filters.due = !ui.filters.due;
+  render();
 }
 
 ui.refresh = render;
@@ -65,39 +109,94 @@ ui.changeLanguage = (code) => {
   translatePage();
   render();
 };
-
-for (const tab of $$('nav button')) tab.onclick = () => { ui.view = tab.dataset.view ?? 'plan'; render(); };
-$('#cellar').onchange = () => {
-  store.select($('#cellar').value);
-  syncer.schedule();
+ui.go = (view) => {
+  if (view !== 'plan') ui.highlight = null;
+  const leaves = INSIDE_SETTINGS.includes(ui.view) && !INSIDE_SETTINGS.includes(view);
+  show(view);
+  if (leaving) return; // recorded once the browser has gone back
+  if (leaves) {
+    leaving = true;
+    history.back();
+  } else record();
 };
-$('#add').onclick = () => openForm(null);
-$('#cancel-move').onclick = () => { ui.moving = null; render(); };
-$('#search').oninput = () => { ui.filters.query = $('#search').value; render(); };
-$('#color').onchange = () => { ui.filters.color = $('#color').value; render(); };
-$('#due').onchange = () => { ui.filters.due = $('#due').checked; render(); };
-$('#sync').onclick = () => {
-  if (mustUpdate()) {
-    if (confirm(t('sync.confirmReload', errorText(store.problem ?? syncer.error)))) location.reload();
+
+// The "back" gesture of the phone leaves the screens inside the settings, not the app. They have an entry of their own in the
+// browser's history, which is removed when they are left through a tab.
+let leaving = false;
+function record() {
+  if (INSIDE_SETTINGS.includes(ui.view)) history.pushState({ view: ui.view }, '');
+  else history.replaceState({ view: ui.view }, '');
+}
+
+/** @param {string} view */
+function show(view) {
+  ui.view = view;
+  render();
+  scrollTo(0, 0);
+  const target = $('.slot.target');
+  target?.scrollIntoView({ block: 'center' });
+  target?.focus({ preventScroll: true });
+}
+
+for (const tab of $$('nav button')) {
+  const view = tab.dataset.view ?? 'plan';
+  tab.prepend(icon(view));
+  tab.onclick = () => ui.go(view);
+}
+$('#back').append(icon('back'));
+$('#back').onclick = () => history.back();
+addEventListener('popstate', (e) => {
+  if (leaving) {
+    leaving = false;
+    record();
     return;
   }
-  if (syncer.error) alert(errorText(syncer.error));
+  closeDialog();
+  show(e.state?.view ?? 'plan');
+});
+$('#search-field').prepend(icon('search'));
+$('#cellar').onclick = openCellars;
+$('#add').onclick = () => openForm(null);
+$('#due-count').onclick = toggleDue;
+$('#cancel-move').onclick = () => { ui.moving = null; render(); };
+$('#search').oninput = () => { ui.filters.query = $('#search').value; render(); };
+$('#sync').onclick = () => {
+  if (mustUpdate()) {
+    ask(t('sync.confirmReload', errorText(store.problem ?? syncer.error)), t('sync.reload'), () => location.reload());
+    return;
+  }
+  if (syncer.error) openMessage(errorText(syncer.error));
   syncer.run();
+};
+// A tap beside a dialog closes it, except a form: what has been typed would be lost.
+$('dialog').onclick = (/** @type {MouseEvent} */ e) => {
+  if (e.target === $('dialog') && !$('dialog form')) closeDialog();
 };
 addEventListener('online', () => syncer.schedule());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncer.schedule(); });
 // Reload the data when another tab has changed it.
 addEventListener('storage', (e) => { if (store.isSavedUnder(e.key)) store.reload(); });
 
-store.subscribe(render);
+// An open dialog is about the cellar on screen. If synchronization removes that cellar, nothing may be applied to the next one.
+let shown = store.current;
+store.subscribe(() => {
+  const removed = !store.ids().includes(shown);
+  if (shown !== store.current && $('dialog').open) {
+    closeDialog();
+    if (removed) toast(t('cellar.removed'));
+  }
+  shown = store.current;
+  render();
+});
 syncer.subscribe(renderSync);
 
 const savedLanguage = localStorage.getItem(LANGUAGE_KEY);
 setLanguage(savedLanguage && isLanguage(savedLanguage) ? savedLanguage : preferredLanguage(navigator.languages));
 $('#version').textContent = `Version ${VERSION}`;
+history.replaceState({ view: ui.view }, '');
 translatePage();
 render();
-if (store.problem) alert(errorText(store.problem));
+if (store.problem) openMessage(errorText(store.problem));
 syncer.schedule();
 navigator.serviceWorker?.register('sw.js');
 navigator.storage?.persist?.();

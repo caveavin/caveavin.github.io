@@ -1,11 +1,11 @@
 // What the screens share: the cellar, synchronization, the state of the interface and common texts.
 import { AppError } from './errors.js';
 import { language, locale, t } from './i18n.js';
-import { address, COLORS } from './model.js';
+import { address } from './model.js';
 import { createStore } from './store.js';
 import { branches, download, publish, synchronize } from './sync.js';
 import { createSyncer } from './syncer.js';
-import { el } from './dom.js';
+import { toast } from './dom.js';
 
 export const store = createStore(localStorage);
 export const syncer = createSyncer({ store, storage: localStorage, synchronize, remote: { publish, branches, download } });
@@ -14,8 +14,10 @@ export const syncer = createSyncer({ store, storage: localStorage, synchronize, 
 export const ui = {
   view: 'plan',
   moving: null, // id of the bottle being moved
+  highlight: null, // id of the bottle to point out on the map
   filters: { query: '', color: '', due: false },
-  // Both are set by main.js.
+  // All are set by main.js.
+  go: () => {},
   refresh: () => {},
   changeLanguage: () => {},
 };
@@ -37,7 +39,7 @@ export function tried(work) {
     work();
     return true;
   } catch (error) {
-    alert(errorText(error));
+    toast(errorText(error));
     return false;
   }
 }
@@ -49,11 +51,12 @@ export const cellarLabel = (name) => name ?? t('cellar.main');
 export const label = (bottle) => [bottle.name, bottle.vintage].filter(Boolean).join(' ');
 /** @param {Position | null} position */
 export const place = (position) => address(store.state, position) ?? t('plan.unplacedOne');
-export const colorOptions = () => COLORS.map((value) => el('option', { value, textContent: t(`color.${value}`) }));
 /** @param {number} price */
 export const formatPrice = (price) => price.toLocaleString(locale(), { style: 'currency', currency: 'EUR' });
 /** @param {string} date */
-export const formatDate = (date) => new Date(date).toLocaleDateString(locale());
+export const formatDate = (date) => new Date(date).toLocaleDateString(locale(), { day: 'numeric', month: 'long' });
+/** @param {string} date */
+export const formatMonth = (date) => new Date(date).toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
 /** @param {Date} date */
 export const formatTime = (date) => date.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 /**
