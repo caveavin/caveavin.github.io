@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+## 0.8.0 - 2026-12-22
+
 ### Added
 
 - "See on the map" button in the record of a bottle.
