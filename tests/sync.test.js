@@ -111,3 +111,55 @@ await test('migration: untouched copy of the old format, only once, before the u
   await rejects(synchronize(other, config, refused.request, parse), 'readOnly');
   equal(refused.file.replace(/\s/g, ''), original);
 });
+
+// Answers some requests differently: "answer" returns a status, or nothing to let the request through.
+const intercept = (hub, answer) => async (url, options) => {
+  const status = answer(url, options.method ?? 'GET');
+  return status ? { ok: status < 300, status, json: async () => ({}) } : hub.request(url, options);
+};
+
+await test('wrong repository name: no request at all', async () => {
+  const hub = fakeGitHub();
+  await rejects(synchronize(cellarWith(1), { ...config, repo: '../x' }, hub.request), 'repoFormat');
+  equal(hub.headers.length, 0);
+});
+await test('every GitHub error has its code, at every step', async () => {
+  const codes = async (step) => {
+    const seen = [];
+    for (const status of [401, 403, 404, 429, 500]) {
+      const request = intercept(fakeGitHub(), (url, method) => (step(url, method) ? status : 0));
+      try { await synchronize(cellarWith(1), config, request); seen.push(null); } catch (error) { seen.push([error.code, ...error.details].join(' ')); }
+    }
+    return seen;
+  };
+  equal(await codes((url) => !url.includes('/contents/')), ['token', 'forbidden', 'noRepo', 'forbidden', 'github 500']);
+  equal(await codes((url, method) => url.includes('/contents/') && method === 'GET'), ['token', 'forbidden', null, 'forbidden', 'github 500']);
+  equal(await codes((url, method) => method === 'PUT'), ['token', 'readOnly', 'readOnly', 'forbidden', 'github 500']);
+});
+await test('a busy file is tried four times', async () => {
+  for (const status of [409, 422]) {
+    let tries = 0;
+    const request = intercept(fakeGitHub(), (url, method) => { if (method === 'PUT') { tries++; return status; } return 0; });
+    await rejects(synchronize(cellarWith(1), config, request), 'busy');
+    equal(tries, 4);
+  }
+});
+await test('migration: never sent if the copy cannot be checked, continues if the other phone made it', async () => {
+  const next = cave.FORMAT + 1;
+  const parse = (text) => { const d = JSON.parse(text); return d.version === next ? d : { ...cave.parseBackup(text), version: next }; };
+  const name = `cave-v${cave.FORMAT}.json`;
+  const run = async (answer) => {
+    const hub = fakeGitHub();
+    await synchronize(cellarWith(1), config, hub.request);
+    const copies = [];
+    const request = intercept(hub, (url, method) => { if (!url.endsWith(name)) return 0; copies.push(method); return answer(hub, method, copies.length); });
+    let code = null;
+    try { await synchronize({ ...cellarWith(1), version: next }, config, request, parse); } catch (error) { code = error.code; }
+    return [code, copies.join(), JSON.parse(atob(hub.file)).version];
+  };
+  equal(await run(() => 500), ['github', 'GET', cave.FORMAT]);
+  equal(await run((hub, method) => (method === 'PUT' ? 422 : 404)), ['github', 'GET,PUT,GET', cave.FORMAT]);
+  // The other phone creates the copy between the check and the upload.
+  equal(await run((hub, method, n) => { if (n === 2) hub.copies[name] = 'copy'; return 0; }), [null, 'GET,PUT,GET', next]);
+  equal(await run((hub) => { hub.copies[name] = 'copy'; return 0; }), [null, 'GET', next]);
+});

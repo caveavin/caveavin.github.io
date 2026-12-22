@@ -41,7 +41,7 @@ private GitHub repository you choose. Clearing the browser's data erases the loc
 | `app/` | The app, deployed as is |
 | `tests/` | Tests, and one sample file per data format |
 | `docs/` | Documentation |
-| `scripts/` | Version management |
+| `scripts/` | Version management, measurement of the tests |
 | `types/` | Data types, for checking only |
 | `.github/` | Workflows, templates, contributing and security policies |
 
