@@ -11,6 +11,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 - English interface, in addition to French. The app follows the language of the device, and the choice can be changed in
   the settings.
+- ESLint and type checking, required for each change. Development only: the published app still has no dependency.
 
 ### Changed
 

@@ -4,12 +4,23 @@ import { canonical, merge } from './model.js';
 const KEY = 'cave-a-vin-synchro'; // repository and token, on this device only
 const DELAY_AFTER_CHANGE = 3000;
 
+/**
+ * @param {object} options
+ * @param {Store} options.store
+ * @param {DeviceStorage} options.storage
+ * @param {(state: Cellar, config: SyncConfig) => Promise<Cellar>} options.synchronize
+ * @param {number} [options.delay]
+ * @returns {Syncer}
+ */
 export function createSyncer({ store, storage, synchronize, delay = DELAY_AFTER_CHANGE }) {
+  /** @type {(() => void)[]} */
   const listeners = [];
   const notify = () => listeners.forEach((listener) => listener());
-  let timer = 0;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
   let again = false;
 
+  /** @type {Syncer} */
   const syncer = {
     running: false,
     error: null,

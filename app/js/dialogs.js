@@ -5,6 +5,7 @@ import { t } from './i18n.js';
 import * as cave from './model.js';
 import { isRepo } from './sync.js';
 
+/** @param {Bottle} bottle */
 export function openBottle(bottle) {
   const rows = [
     [t('bottle.location'), place(bottle.position)],
@@ -30,6 +31,7 @@ export function openBottle(bottle) {
   );
 }
 
+/** @param {Bottle} bottle */
 function openDrink(bottle) {
   const rating = el('select', { name: 'rating' }, el('option', { value: '', textContent: t('drink.noRating') }),
     ...[1, 2, 3, 4, 5].map((n) => el('option', { value: n, textContent: '★'.repeat(n) })));
@@ -47,9 +49,21 @@ function openDrink(bottle) {
   showDialog(form);
 }
 
+/**
+ * @param {Bottle | null} bottle
+ * @param {Position | null} position
+ */
 export function openForm(bottle, position = null) {
+  /** @type {Record<string, any>} */
+  const current = bottle ?? {};
+  /**
+   * @param {string} name
+   * @param {string} text
+   * @param {string} type
+   * @param {Record<string, any>} extra
+   */
   const input = (name, text, type = 'text', extra = {}) => el('label', { textContent: text },
-    el('input', { name, type, value: bottle?.[name] ?? '', ...extra }));
+    el('input', { name, type, value: current[name] ?? '', ...extra }));
   const color = el('select', { name: 'color' }, ...colorOptions());
   color.value = bottle?.color ?? 'rouge';
   const year = { min: 1800, max: 2200 };

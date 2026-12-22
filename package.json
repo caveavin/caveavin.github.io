@@ -7,8 +7,16 @@
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server 8000 --bind 127.0.0.1",
-    "check": "for f in app/sw.js app/js/*.js tests/*.js; do node --check \"$f\" || exit 1; done",
+    "lint": "eslint .",
+    "types": "tsc",
+    "check": "npm run lint && npm run types",
     "test": "node tests/all.js",
     "test:e2e": "python3 tests/e2e/run.py"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
+    "typescript": "7.1.2"
   }
 }
