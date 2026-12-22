@@ -80,20 +80,6 @@ class Firefox:
             time.sleep(.1)
         raise AssertionError(f'timed out waiting for: {what}')
 
-    def accept_alert(self):
-        """Accepts the open alert or confirmation and returns its text."""
-        deadline = time.time() + 5
-        while True:
-            try:
-                text = self.command('WebDriver:GetAlertText')['value']
-                break
-            except RuntimeError:
-                if time.time() > deadline:
-                    raise
-                time.sleep(.1)
-        self.command('WebDriver:AcceptAlert')
-        return text
-
     def screenshot(self, path):
         Path(path).write_bytes(base64.b64decode(self.command('WebDriver:TakeScreenshot', full=False)['value']))
 

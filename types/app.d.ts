@@ -85,7 +85,9 @@ type ElementProperties = Record<string, any> & {
 interface Interface {
   view: string;
   moving: string | null;
+  highlight: string | null;
   filters: { query: string; color: string; due: boolean };
+  go(view: string): void;
   refresh(): void;
   changeLanguage(code: string): void;
 }

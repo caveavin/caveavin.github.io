@@ -1,37 +1,45 @@
-// The five screens. Each function returns the elements to display.
-import { attempt, cellarLabel, compareNames, errorText, formatDate, label, place, store, syncer, tried, ui } from './context.js';
-import { openBottle, openForm, openSyncForm } from './dialogs.js';
-import { button, compact, el } from './dom.js';
+// The screens. Each function returns the elements to display.
+import { cap, group, icon, iconButton, row, rowText, shortVintage } from './components.js';
+import { attempt, cellarLabel, compareNames, errorText, formatDate, formatMonth, label, place, store, syncer, tried, ui } from './context.js';
+import { ask, openBottle, openCellarName, openForm, openSyncForm } from './dialogs.js';
+import { button, compact, el, toast } from './dom.js';
 import { LANGUAGES, language, t } from './i18n.js';
 import * as cave from './model.js';
 import { VERSION } from './version.js';
 
 const PROJECT = 'https://github.com/caveavin/caveavin.github.io';
-const CAPACITY = 8; // slots per level on an added shelf
+const CAPACITY = 8; // slots per row on an added wine shelf
 
 /** @type {Record<string, () => Node[]>} */
-export const views = { plan: renderPlan, list: renderList, history: renderHistory, settings: renderSettings, about: renderAbout };
+export const views = { plan: renderPlan, list: renderList, history: renderHistory, settings: renderSettings, shelves: renderShelves, about: renderAbout };
 
-const filtering = () => ui.filters.query || ui.filters.color || ui.filters.due;
+// The name search only applies to the list, where its field is.
 /** @param {Bottle} b */
-const found = (b) => cave.matches(b, ui.filters.query, ui.filters.color, ui.filters.due);
+const chosen = (b) => cave.matches(b, '', ui.filters.color, ui.filters.due);
+/** @param {string} text */
+const section = (text) => el('h2', { className: 'section', textContent: text });
+/** @param {string} text */
+const empty = (text) => el('p', { className: 'empty', textContent: text });
 
 function renderPlan() {
   const cellar = el('div', { className: 'shelves' });
   for (const shelf of cave.shelves(store.state)) {
-    const card = el('section', { className: 'shelf' }, el('h2', { textContent: t('plan.shelf', shelf.name) }));
+    const bottles = cave.stock(store.state).filter((b) => b.position?.shelfId === shelf.id).length;
+    const slots = shelf.levels.reduce((sum, n) => sum + n, 0);
+    const card = el('section', { className: 'shelf' }, el('h2', { textContent: t('plan.shelf', shelf.name) }, el('small', { textContent: `${bottles} / ${slots}` })));
     shelf.levels.forEach((capacity, level) => {
-      const row = el('div', { className: 'level' });
-      row.style.setProperty('--slots', String(capacity));
-      for (let slot = 0; slot < capacity; slot++) row.append(renderSlot({ shelfId: shelf.id, level, slot }));
-      card.append(el('div', { className: 'row' }, el('span', { textContent: level + 1 }), row));
+      const slotsOfRow = el('div', { className: 'level' });
+      slotsOfRow.style.setProperty('--slots', String(capacity));
+      for (let slot = 0; slot < capacity; slot++) slotsOfRow.append(renderSlot({ shelfId: shelf.id, level, slot }));
+      card.append(el('div', { className: 'board' }, el('span', { textContent: level + 1 }), slotsOfRow));
     });
     cellar.append(card);
   }
   const loose = cave.unplaced(store.state);
   return compact([
     cellar,
-    loose.length ? el('section', {}, el('h2', { textContent: t('plan.unplaced', loose.length) }), bottleList(loose.filter(found))) : null,
+    loose.length > 0 && section(t('plan.unplaced', loose.length)),
+    loose.length > 0 && bottleList(loose.filter(chosen)),
   ]);
 }
 
@@ -41,100 +49,131 @@ function renderSlot(position) {
   const where = place(position);
   const node = button('', () => {
     const { moving } = ui;
+    ui.highlight = null;
     if (moving) {
       if (attempt((state) => cave.moveBottle(state, moving, position))) { ui.moving = null; ui.refresh(); }
     } else if (bottle) openBottle(bottle);
     else openForm(null, position);
   }, 'slot');
-  node.textContent = String(position.slot + 1);
   node.title = t('plan.slot', where, bottle ? label(bottle) : t('plan.free'));
   node.setAttribute('aria-label', node.title);
+  node.append(el('span', { textContent: bottle ? shortVintage(bottle) : '' }));
   if (bottle) {
+    const target = bottle.id === ui.highlight || bottle.id === ui.moving;
     node.classList.add('full', bottle.color);
     if (cave.isDue(bottle)) node.classList.add('due');
-    if (filtering()) node.classList.add(found(bottle) ? 'found' : 'dimmed');
-    if (bottle.id === ui.moving) node.classList.add('found');
+    if (target) node.classList.add('target');
+    else if (ui.filters.color || ui.filters.due) node.classList.add(chosen(bottle) ? 'found' : 'dimmed');
   }
   return node;
 }
 
 /** @param {Bottle[]} bottles */
 function bottleList(bottles) {
-  if (!bottles.length) return el('p', { className: 'empty', textContent: t('list.empty') });
-  return el('ul', {}, ...bottles.map((b) => {
-    const item = button('', () => openBottle(b), 'item');
-    item.append(
-      el('span', { className: `dot ${b.color}` }),
-      el('span', {}, el('strong', { textContent: label(b) }),
-        el('small', { textContent: [b.appellation, b.producer, place(b.position), cave.isDue(b) && t('list.due')].filter(Boolean).join(' · ') })),
-    );
-    return el('li', {}, item);
-  }));
+  if (!bottles.length) return empty(t('list.empty'));
+  return group(...bottles.map((b) => el('button', { type: 'button', className: 'row bottle', onclick: () => openBottle(b) },
+    cap(b),
+    rowText(label(b), [b.appellation, b.producer, place(b.position)].filter(Boolean).join(' · ')),
+    cave.isDue(b) && el('span', { className: 'tag', textContent: t('list.due') }))));
 }
 
 function renderList() {
-  const sorted = cave.stock(store.state).filter(found).sort(compareNames);
-  return [bottleList(sorted)];
+  const { query, color, due } = ui.filters;
+  const sorted = cave.stock(store.state).filter((b) => cave.matches(b, query, color, due)).sort(compareNames);
+  return compact([sorted.length > 0 && section(t('header.count', sorted.length)), bottleList(sorted)]);
 }
 
 function renderHistory() {
   const drunk = cave.history(store.state);
-  if (!drunk.length) return [el('p', { className: 'empty', textContent: t('history.empty') })];
-  return [el('ul', {}, ...drunk.map((b) => el('li', { className: 'item' }, el('span', { className: `dot ${b.color}` }),
-    el('span', {}, el('strong', { textContent: label(b) }),
-      el('small', { textContent: [b.consumedAt && formatDate(b.consumedAt), '★'.repeat(cave.stars(b)), b.comment].filter(Boolean).join(' · ') })))))];
+  if (!drunk.length) return [empty(t('history.empty'))];
+  /** @type {Map<string, Bottle[]>} */
+  const months = new Map();
+  for (const b of drunk) {
+    const month = formatMonth(b.consumedAt ?? '');
+    months.set(month, [...(months.get(month) ?? []), b]);
+  }
+  return [...months].flatMap(([month, bottles]) => [section(month), group(...bottles.map(renderDrunk))]);
+}
+
+/** @param {Bottle} b */
+function renderDrunk(b) {
+  const stars = cave.stars(b);
+  const rating = el('span', { className: 'stars', textContent: '★'.repeat(stars) });
+  if (stars) {
+    rating.setAttribute('role', 'img');
+    rating.setAttribute('aria-label', t('drink.stars', stars));
+  }
+  return el('div', { className: 'row drunk' }, cap(b),
+    rowText(label(b), [formatDate(b.consumedAt ?? ''), b.comment].filter(Boolean).join(' · ')), stars > 0 && rating);
 }
 
 const currentName = () => cellarLabel(store.cellars().find((c) => c.id === store.current)?.name ?? null);
 
 function renderSettings() {
-  const shelfSettings = cave.shelves(store.state).map((shelf) => el('fieldset', {},
-    el('legend', { textContent: t('plan.shelf', shelf.name) }),
-    ...shelf.levels.map((capacity, level) => el('label', { textContent: t('settings.level', level + 1) },
-      el('input', {
-        type: 'number', min: 1, max: cave.MAX_CAPACITY, value: capacity,
-        onchange: (e) => { if (!attempt((state) => cave.resizeLevel(state, shelf.id, level, Number(e.target.value)))) ui.refresh(); },
-      }))),
-    button(t('settings.removeShelf'), () => {
-      if (confirm(t('settings.confirmRemoveShelf', shelf.name))) attempt((state) => cave.removeShelf(state, shelf.id));
-    }, 'danger'),
-  ));
   const file = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: importBackup });
   const languages = el('select', { onchange: (e) => ui.changeLanguage(e.target.value) },
     ...Object.entries(LANGUAGES).map(([value, textContent]) => el('option', { value, textContent, lang: value })));
   languages.value = language();
+  const about = row('about', t('tab.about'), null, () => ui.go('about'));
+  about.dataset.view = 'about';
+  const shelves = row('plan', t('settings.shelves'), t('settings.shelfCount', cave.shelves(store.state).length), () => ui.go('shelves'));
+  shelves.dataset.view = 'shelves';
   return compact([
-    el('label', { textContent: `${t('settings.language')} ` }, languages),
-    el('h2', { textContent: t('cellar.title') }),
-    el('p', { textContent: t('cellar.current', currentName()) }),
-    button(t('cellar.new'), () => {
-      const name = prompt(t('cellar.namePrompt'));
-      if (name !== null && tried(() => store.create(name))) syncer.schedule();
-    }),
-    button(t('cellar.rename'), () => {
-      const name = prompt(t('cellar.namePrompt'), currentName());
-      if (name !== null) tried(() => store.rename(name));
-    }),
-    store.current !== 'main' && button(t('cellar.delete'), () => {
-      const shared = store.entry(store.current)?.branch;
-      if (confirm(shared ? t('cellar.confirmDelete', currentName()) : t('cellar.confirmErase', currentName()))) tried(() => store.remove());
-    }, 'danger'),
-    ...shelfSettings,
-    button(t('settings.addShelf'), () => attempt((state) => cave.addShelf(state, CAPACITY))),
-    el('h2', { textContent: t('sync.title') }),
-    el('p', { textContent: syncer.config ? t('sync.repo', syncer.config.repo) : t('sync.intro') }),
-    button(syncer.config ? t('sync.change') : t('sync.setUp'), openSyncForm),
-    syncer.config && button(t('sync.stop'), () => {
-      if (!confirm(t('sync.confirmStop'))) return;
-      syncer.stop();
-      ui.refresh();
-    }, 'danger'),
-    el('h2', { textContent: t('backup.title') }),
-    el('p', { textContent: t('backup.help') }),
-    button(t('backup.export'), exportBackup),
-    button(t('backup.import'), () => file.click()),
-    file,
+    section(t('cellar.section')),
+    group(
+      row('edit', t('cellar.rename'), currentName(), () => openCellarName(currentName(), (name) => store.rename(name))),
+      shelves),
+    section(t('sync.section')),
+    group(
+      row('synced', t('sync.title'), syncer.config?.repo ?? t('sync.off'), openSyncForm),
+      syncer.config && row('offline', t('sync.stop'), null, () => ask(t('sync.confirmStop'), t('sync.stop'), () => { syncer.stop(); ui.refresh(); }, 'danger')),
+      row('download', t('backup.export'), null, exportBackup),
+      row('unplace', t('backup.import'), null, () => file.click()),
+      file),
+    el('p', { className: 'help', textContent: t('backup.help') }),
+    section(t('settings.app')),
+    group(el('label', { className: 'row' }, icon('language'), rowText(t('settings.language'), null), languages), about),
+    store.current !== 'main' && group(row('remove', t('cellar.delete'), null, confirmDeleteCellar, { className: 'danger', end: null })),
   ]);
+}
+
+function confirmDeleteCellar() {
+  const shared = store.entry(store.current)?.branch;
+  ask(shared ? t('cellar.confirmDelete', currentName()) : t('cellar.confirmErase', currentName()), t('common.delete'), () => store.remove(), 'danger');
+}
+
+function renderShelves() {
+  return [
+    el('p', { className: 'help', textContent: t('settings.shelvesHelp') }),
+    ...cave.shelves(store.state).map((shelf) => el('fieldset', { className: 'shelf' },
+      el('legend', { textContent: t('plan.shelf', shelf.name) }),
+      ...shelf.levels.map((capacity, level) => renderCapacity(shelf, capacity, level)),
+      button(t('settings.removeShelf'), () => ask(t('settings.confirmRemoveShelf', shelf.name), t('common.delete'),
+        () => attempt((state) => cave.removeShelf(state, shelf.id)), 'danger'), 'danger'))),
+    button(t('settings.addShelf'), () => attempt((state) => cave.addShelf(state, CAPACITY)), 'tonal wide'),
+  ];
+}
+
+/**
+ * @param {Shelf} shelf
+ * @param {number} capacity
+ * @param {number} level
+ */
+function renderCapacity(shelf, capacity, level) {
+  /** @param {number} next */
+  const resize = (next) => { if (!attempt((state) => cave.resizeLevel(state, shelf.id, level, next))) ui.refresh(); };
+  const less = iconButton('less', t('settings.fewerSlots', level + 1), () => resize(capacity - 1), 'step');
+  const more = iconButton('add', t('settings.moreSlots', level + 1), () => resize(capacity + 1), 'step');
+  // Keeps the keyboard focus on the button when the screen is drawn again.
+  less.dataset.key = `less-${shelf.id}-${level}`;
+  more.dataset.key = `more-${shelf.id}-${level}`;
+  less.disabled = capacity <= 1;
+  more.disabled = capacity >= cave.MAX_CAPACITY;
+  const field = el('input', {
+    type: 'number', inputMode: 'numeric', min: 1, max: cave.MAX_CAPACITY, value: capacity, onchange: (e) => resize(Number(e.target.value)),
+  });
+  field.setAttribute('aria-label', t('settings.row', level + 1));
+  return el('div', { className: 'capacity' }, el('span', { textContent: t('settings.row', level + 1) }), less, field, more);
 }
 
 function renderAbout() {
@@ -142,19 +181,19 @@ function renderAbout() {
    * @param {string} text
    * @param {string} path
    */
-  const link = (text, path) => el('li', {}, el('a', { href: PROJECT + path, target: '_blank', rel: 'noopener noreferrer', textContent: text }));
+  const link = (text, path) => el('a', { className: 'row', href: PROJECT + path, target: '_blank', rel: 'noopener noreferrer' }, rowText(text, null), icon('next'));
   return [
-    el('h2', { textContent: t('app.name') }),
+    section(t('app.name')),
     el('p', { textContent: t('about.intro', VERSION) }),
-    el('h2', { textContent: t('about.license') }),
+    section(t('about.license')),
     el('p', { textContent: t('about.licenseText') }),
     el('p', { textContent: t('about.dependencies') }),
-    el('h2', { textContent: t('about.data') }),
+    section(t('about.data')),
     el('p', { textContent: t('about.dataText') }),
-    el('h2', { textContent: t('about.ai') }),
+    section(t('about.ai')),
     el('p', { textContent: t('about.aiText') }),
-    el('h2', { textContent: t('about.links') }),
-    el('ul', {},
+    section(t('about.links')),
+    group(
       link(t('about.licenseLink'), '/blob/main/LICENSE'),
       link(t('about.guideLink'), '/blob/main/docs/user-guide.md'),
       link(t('about.releasesLink'), '/releases'),
@@ -173,14 +212,13 @@ function exportBackup() {
 async function importBackup(event) {
   const [file] = event.target.files;
   if (!file) return;
+  event.target.value = ''; // so that the same file can be chosen again
+  const replace = (/** @type {Cellar} */ next) => tried(() => store.replace(next, 'user'));
   try {
     const data = cave.adopt(cave.parseBackup(await file.text()), store.state);
-    if (syncer.config) {
-      if (confirm(t('backup.confirmMerge'))) {
-        store.replace(cave.merge(data, store.state), 'user');
-      }
-    } else if (confirm(t('backup.confirmReplace'))) store.replace(data, 'user');
+    if (syncer.config) ask(t('backup.confirmMerge'), t('backup.merge'), () => replace(cave.merge(data, store.state)));
+    else ask(t('backup.confirmReplace'), t('backup.replace'), () => replace(data));
   } catch (error) {
-    alert(errorText(error));
+    toast(errorText(error));
   }
 }

@@ -25,7 +25,7 @@ Modules are layered, and each one only uses the layers below it.
 | Startup | `main.js` | Language, redrawing, events |
 | Screens | `views.js`, `dialogs.js` | What each screen and dialog displays |
 | Shared by the screens | `context.js` | Creates the store and the syncer, state of the interface, common texts |
-| Interface tools | `dom.js`, `i18n.js` | Building elements, displayed text in each language |
+| Interface tools | `components.js`, `dom.js`, `i18n.js` | Icons and list rows, building elements, displayed text in each language |
 | Services | `store.js`, `syncer.js` | Saving on the device; when to synchronize |
 | Logic | `model.js`, `sync.js` | Cellar rules, validation, migration and merging; exchanges with the GitHub API |
 | Base | `errors.js`, `version.js` | Expected errors, generated version number |
@@ -37,6 +37,7 @@ Rules, checked by `tests/architecture.test.js`:
 - An expected error is an `AppError` with a code, such as `shelfInUse`. Only the interface turns it into a message, from
   the `error.shelfInUse` text.
 - Every change to the cellar goes through the store: it either succeeds and is saved, or changes nothing.
+- Questions and errors are shown inside the app, never with `alert`, `confirm` or `prompt`.
 - No circular import, no text interpreted as HTML, and every module available offline.
 
 ## Local storage

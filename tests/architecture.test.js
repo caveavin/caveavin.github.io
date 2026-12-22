@@ -28,6 +28,12 @@ await test('the browser page and storage are only used where expected', async ()
     equal([module, /\b(document|window|localStorage)\.|\b(alert|confirm)\(/.test(source)], [module, false]);
   }
 });
+await test('questions and errors are shown inside the app', async () => {
+  for (const path of graph.keys()) {
+    const source = (await read(`../app/${path}`)).replace(/\/\/.*$/gm, '');
+    equal([path, /\b(alert|confirm|prompt)\(/.test(source)], [path, false]);
+  }
+});
 await test('no module interprets text as HTML or code', async () => {
   for (const path of graph.keys()) {
     const source = (await read(`../app/${path}`)).replace(/\/\/.*$/gm, '');

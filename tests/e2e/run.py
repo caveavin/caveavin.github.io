@@ -20,12 +20,17 @@ ROOT = Path(__file__).resolve().parents[2]
 VERSION = json.loads((ROOT / 'package.json').read_text())['version']
 HELPERS = """
 const $ = (s) => document.querySelector(s);
-const press = (text, root = 'dialog') => [...document.querySelectorAll(root + ' button')].find((b) => b.textContent === text).click();
+const title = (button) => (button.querySelector('.name') ?? button).textContent;
+const press = (text, root = 'dialog') => [...document.querySelectorAll(root + ' button')].find((b) => title(b) === text).click();
+const typed = (selector, value, event) => { $(selector).value = value; $(selector).dispatchEvent(new Event(event)); };
 const slot = (n) => document.querySelectorAll('.slot')[n];
 const tab = (view) => $(`[data-view=${view}]`).click();
 const add = (n, fields) => {
   slot(n).click();
-  for (const [name, value] of Object.entries(fields)) $(`dialog [name=${name}]`).value = value;
+  for (const [name, value] of Object.entries(fields)) {
+    if (name === 'color') $(`dialog [name=color][value=${value}]`).click();
+    else $(`dialog [name=${name}]`).value = value;
+  }
   press('Enregistrer');
 };
 """
@@ -58,14 +63,19 @@ class Page:
     def import_backup(self, text):
         self.js("tab('settings'); const input = $('input[type=file]'); const d = new DataTransfer();"
                 f"d.items.add(new File([{json.dumps(text)}], 'backup.json')); input.files = d.files; input.dispatchEvent(new Event('change'))")
-        self.firefox.accept_alert()
+        self.confirm('Remplacer')
+
+    def confirm(self, label):
+        """Accepts the confirmation on screen and returns its question."""
+        self.firefox.wait("document.querySelector('dialog[open] .message')", f'the question before "{label}"')
+        return self.js(f"const text = $('dialog .message').textContent; press({json.dumps(label)}); return text")
 
     def names(self):
         """Names of the bottles on the map, in slot order."""
         return self.js("tab('plan'); return [...document.querySelectorAll('.slot')].map((s) => s.title.split(' : ')[1]).filter((n) => n !== 'libre')")
 
 
-SET_UP = """tab('settings'); press('Configurer', 'main'); const [repo, token] = document.querySelectorAll('dialog input');
+SET_UP = """tab('settings'); press('Synchronisation', 'main'); const [repo, token] = document.querySelectorAll('dialog input');
             repo.value = 'example/cave-data'; token.value = 'fake-token'; press('Enregistrer'); tab('plan')"""
 
 
@@ -125,26 +135,50 @@ def everyday_use(firefox):
               ['9 bouteilles', 6, 0])
         page.js("slot(0).click(); press('Déplacer'); slot(31).click()")
         equal(page.js("return [slot(0).title, slot(31).title, $('#moving').hidden]"), ['A-1-01 : libre', 'A-4-08 : Domaine Fictif 2018', True])
-        page.js("slot(1).click(); press(\"J'ai bu cette bouteille\"); $('dialog select').value = '4'; press('Valider'); tab('history')")
+        page.js("slot(1).click(); press(\"J'ai bu cette bouteille\"); $('dialog .star:nth-of-type(5) input').click(); press('Valider'); tab('history')")
         equal(page.js("return [$('#count').textContent, $('main').innerText.includes('★★★★')]"), ['8 bouteilles', True])
-        page.js("tab('plan'); $('#search').value = 'imagin'; $('#search').dispatchEvent(new Event('input'))")
+
+        # The name search is in the list, the filters are in the list and on the map.
+        page.js("tab('list'); typed('#search', 'imagin', 'input')")
+        equal(page.js("return [document.querySelectorAll('main .row').length, $('main .section').textContent]"), [3, '3 bouteilles'])
+        page.js("tab('plan')")
+        equal(page.js("return [document.querySelectorAll('.dimmed').length, $('#search').checkVisibility()]"), [0, False])
+        page.js("$('[data-color=blanc]').click()")
         equal(page.js("return [document.querySelectorAll('.found').length, document.querySelectorAll('.dimmed').length]"), [3, 5])
+        page.js("$('#due-count').click()")
+        equal(page.js("return [$('#due-count strong').textContent, document.querySelectorAll('.found').length]"), ['5', 0])
+        page.js("$('#due-count').click(); $('[data-color=blanc]').click()")
+
+        # From a bottle of the list to its place on the map.
+        page.js("tab('list'); $('main .row').click(); press('Voir sur le plan')")
+        equal(page.js("return [document.querySelectorAll('.target').length, $('.target').title.includes('Imaginaire'), $('dialog').open]"), [1, True, False])
+        page.js("$('.target').click()")
+        equal(page.js("return [...document.querySelectorAll('dialog button')].some((b) => title(b) === 'Voir sur le plan')"), False)
+        page.js("$('dialog').close(); typed('#search', '', 'input')")
 
         # A rejected action explains itself and changes nothing.
-        firefox.js("setTimeout(() => { document.querySelector('[data-view=settings]').click(); "
-                   "const i = document.querySelector('fieldset input'); i.value = 2; i.dispatchEvent(new Event('change')); })")
-        equal(firefox.accept_alert(), "Déplacez d'abord les bouteilles des emplacements à supprimer.")
-        equal(page.js("return $('fieldset input').value"), '8')
+        page.js("tab('settings'); tab('shelves'); typed('fieldset input', 2, 'change')")
+        equal(page.js("return [$('#toast').textContent, $('fieldset input').value]"), ["Déplacez d'abord les bouteilles des emplacements à supprimer.", '8'])
+        page.js("$('[data-key^=more]').click()")
+        equal(page.js("return $('fieldset input').value"), '9')
+        page.js("$('[data-key^=less]').click(); $('#back').click()")
+        firefox.wait("document.querySelector('#title').textContent === 'Réglages'", 'the settings, after going back')
+
+        # A field hidden under "more details" is shown when it is wrong.
+        page.js("tab('plan'); slot(0).click(); $('dialog [name=name]').value = 'Prix faux'; $('dialog [name=price]').value = '-1'; press('Enregistrer')")
+        equal(page.js("return [$('dialog').open, $('dialog details').open]"), [True, True])
+        page.js("press('Annuler')")
 
         # Every tab shows the version and fits a narrow phone, in both languages.
         for code, first in (('en', 'Map'), ('fr', 'Plan')):
             page.js(f"tab('settings'); const s = $('main select'); s.value = '{code}'; s.dispatchEvent(new Event('change'))")
             page.open(url)
             equal(page.js("return [document.documentElement.lang, $('nav button').textContent]"), [code, first])
-            for view in ('plan', 'list', 'history', 'settings', 'about'):
-                equal(page.js(f"tab('{view}'); const v = $('#version'); return [v.textContent, v.checkVisibility()]"), [f'Version {VERSION}', True])
+            for view in ('plan', 'list', 'history', 'settings', 'shelves', 'about'):
+                equal(page.js(f"if (!$('[data-view={view}]')) tab('settings'); tab('{view}'); const v = $('#version'); return [v.textContent, v.checkVisibility()]"), [f'Version {VERSION}', True])
             page.js("document.body.style.width = '360px'")
             equal(page.js("return [...document.querySelectorAll('nav button')].every((b) => b.scrollWidth <= b.clientWidth + 1)"), True)
+            page.js("tab('settings')")
 
         # Export, erase, import.
         page.js("tab('settings'); press('Exporter la cave', 'main')")
@@ -161,7 +195,7 @@ def everyday_use(firefox):
         assert '"rating": 4' in backup
         page.import_backup(backup.replace('"rating": 4', '"rating": -1'))
         page.count(8, 'the imported cellar')
-        equal(page.js("tab('history'); return [document.querySelectorAll('main li').length, $('main').innerText.includes('★')]"), [1, False])
+        equal(page.js("tab('history'); return [document.querySelectorAll('main .drunk').length, $('main').innerText.includes('★')]"), [1, False])
 
         # Offline: the server is gone, the service worker answers.
         firefox.wait('navigator.serviceWorker.controller', 'the service worker')
@@ -234,8 +268,8 @@ def two_phones(firefox):
         page.js("add(20, { name: 'Vin D' })")
         page.status('échec', 'the refusal')
         page.js("tab('settings'); const s = $('main select'); s.value = 'en'; s.dispatchEvent(new Event('change'))")
-        firefox.js("setTimeout(() => document.querySelector('#sync').click())")
-        equal(firefox.accept_alert(), 'Synchronization refused: this repository is public. Use a private one.')
+        page.js("$('#sync').click()")
+        equal(page.js("return $('dialog .message').textContent"), 'Synchronization refused: this repository is public. Use a private one.')
         equal(hub.uploads, before)
         equal([hub.tokens, b'fake-token' in json.dumps(hub.data).encode()], [{'Bearer fake-token'}, False])
 
@@ -266,9 +300,8 @@ def restore_earlier_state(firefox):
 
         # A mistake reaches both phones: one bottle deleted, one drunk, one added.
         before = hub.uploads
-        firefox.js("setTimeout(() => { document.querySelectorAll('.slot')[0].click();"
-                   "[...document.querySelectorAll('dialog button')].find((b) => b.textContent === 'Supprimer').click(); })")
-        firefox.accept_alert()
+        page.js("slot(0).click(); press('Supprimer')")
+        page.confirm('Supprimer')
         page.js("slot(1).click(); press(\"J'ai bu cette bouteille\"); press('Valider'); add(2, { name: 'Erreur' })")
         uploaded(hub, before)
         page.open(first)
@@ -279,9 +312,8 @@ def restore_earlier_state(firefox):
         for url in (first, second):
             page.open(url)
             page.status('Synchronisé', 'an idle state')
-            firefox.js("setTimeout(() => { document.querySelector('[data-view=settings]').click();"
-                       "[...document.querySelectorAll('main button')].find((b) => b.textContent === 'Arrêter la synchronisation').click(); })")
-            firefox.accept_alert()
+            page.js("tab('settings'); press('Arrêter la synchronisation', 'main')")
+            page.confirm('Arrêter la synchronisation')
             page.import_backup(wanted)
             page.count(2, 'the earlier cellar')
 
@@ -306,26 +338,14 @@ def restore_earlier_state(firefox):
 def several_cellars(firefox):
     page = Page(firefox)
 
-    def prompt(label, answer):
-        firefox.js("setTimeout(() => { document.querySelector('[data-view=settings]').click();"
-                   f"[...document.querySelectorAll('main button')].find((b) => b.textContent === {json.dumps(label)}).click(); }})")
-        deadline = time.time() + 5
-        while True:
-            try:
-                firefox.command('WebDriver:SendAlertText', text=answer)
-                break
-            except RuntimeError:
-                if time.time() > deadline:
-                    raise
-                time.sleep(.1)
-        firefox.command('WebDriver:AcceptAlert')
+    def create(name):
+        page.js(f"tab('plan'); $('#cellar').click(); press('Nouvelle cave'); $('dialog input').value = {json.dumps(name)}; press('Enregistrer')")
 
     def cellars():
-        return page.js("return $('#cellar').hidden ? [] : [...$('#cellar').options].map((o) => o.textContent)")
+        return page.js("tab('plan'); $('#cellar').click(); const names = [...document.querySelectorAll('dialog .cellar')].map(title); $('dialog').close(); return names")
 
     def choose(name):
-        page.js(f"const s = $('#cellar'); s.value = [...s.options].find((o) => o.textContent === {json.dumps(name)}).value;"
-                "s.dispatchEvent(new Event('change')); tab('plan')")
+        page.js(f"tab('plan'); $('#cellar').click(); press({json.dumps(name)})")
 
     def wait_for(condition, what):
         deadline = time.time() + 12
@@ -339,9 +359,8 @@ def several_cellars(firefox):
         page.js("add(0, { name: 'Vin maison' });" + SET_UP)
         page.status('Synchronisé', 'the first upload')
         main = hub.content
-        equal(cellars(), [])
-        prompt('Nouvelle cave', 'Maison de campagne')
-        page.js("tab('plan')")
+        equal(cellars(), ['Ma cave'])
+        create('Maison de campagne')
         page.count(0, 'the new, empty cellar')
         page.js("add(3, { name: 'Vin campagne' })")
         wait_for(lambda: 'cave/maison-de-campagne' in hub.branches
@@ -358,28 +377,28 @@ def several_cellars(firefox):
         page.open(second)
         equal(page.names(), ['Vin campagne'])
 
-        prompt('Renommer cette cave', 'Chalet')
+        page.js("tab('settings'); press('Renommer cette cave', 'main'); $('dialog input').value = 'Chalet'; press('Enregistrer')")
+        equal(page.js("tab('list'); return $('#subtitle').textContent"), 'Chalet')
         wait_for(lambda: hub.branch('cave/maison-de-campagne')['cellar']['name'] == 'Chalet', 'the new name')
         page.open(first)
         wait_for(lambda: cellars() == ['Ma cave', 'Chalet'], 'the new name on the other device')
 
         choose('Chalet')
-        firefox.js("setTimeout(() => { document.querySelector('[data-view=settings]').click();"
-                   "[...document.querySelectorAll('main button')].find((b) => b.textContent === 'Supprimer cette cave').click(); })")
-        equal(firefox.accept_alert().startswith('Supprimer la cave « Chalet »'), True)
+        page.js("tab('settings'); press('Supprimer cette cave', 'main')")
+        equal(page.confirm('Supprimer').startswith('Supprimer la cave « Chalet »'), True)
         wait_for(lambda: hub.branch('cave/maison-de-campagne')['cellar'].get('deletedAt'), 'the deletion to be sent')
-        equal(cellars(), [])
+        equal(cellars(), ['Ma cave'])
         page.open(second)
-        wait_for(lambda: cellars() == [], 'the deletion on the other device')
+        wait_for(lambda: cellars() == ['Ma cave'], 'the deletion on the other device')
         equal(page.names(), ['Vin maison'])
         # Nothing is erased from the repository, and the deleted cellar does not come back.
         equal(len(hub.branch('cave/maison-de-campagne')['bottles']), 1)
         page.open(second)
         page.status('Synchronisé', 'another synchronization')
-        equal([cellars(), page.js("return Object.keys(localStorage).filter((k) => k.startsWith('cave-a-vin:'))")], [[], []])
+        equal([cellars(), page.js("return Object.keys(localStorage).filter((k) => k.startsWith('cave-a-vin:'))")], [['Ma cave'], []])
 
         # A cellar with the same name as a deleted one gets a branch of its own.
-        prompt('Nouvelle cave', 'Maison de campagne')
+        create('Maison de campagne')
         wait_for(lambda: 'cave/maison-de-campagne-2' in hub.branches, 'a second branch')
 
         # A branch removed by hand is not created again, and nothing is erased on the device.

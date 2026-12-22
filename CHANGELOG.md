@@ -5,6 +5,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+### Added
+
+- "See on the map" button in the record of a bottle.
+  ([#33](https://github.com/caveavin/caveavin.github.io/issues/33))
+
+### Changed
+
+- New interface, closer to a mobile app: navigation at the bottom of the screen, records and forms in a sheet, clearer map
+  and settings, light and dark themes. "About" and the wine shelves are in the settings. The name search is in "Bottles".
+  ([#33](https://github.com/caveavin/caveavin.github.io/issues/33))
+
 ## 0.7.1 - 2026-12-22
 
 ### Changed
