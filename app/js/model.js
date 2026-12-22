@@ -208,6 +208,10 @@ export function deleteBottle(state, id) {
   stamp(bottle);
 }
 
+// A file can contain any value: an invalid rating is ignored, but left as is in the data.
+/** @param {Bottle} bottle */
+export const stars = ({ rating }) => (Number.isInteger(rating) && Number(rating) >= 1 && Number(rating) <= 5 ? Number(rating) : 0);
+
 /** @param {Bottle} bottle */
 export const isDue = (bottle, year = new Date().getFullYear()) => Boolean(bottle.drinkTo && bottle.drinkTo <= year + 1);
 

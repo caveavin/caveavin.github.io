@@ -15,6 +15,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 - Every change starts from an issue with a type. The project rules, scope and repository settings are documented.
 
+### Fixed
+
+- An invalid rating in a damaged file no longer prevents the "History" tab from opening.
+
 ### Security
 
 - Release workflow: third-party tools no longer run in the job that can write to the repository.

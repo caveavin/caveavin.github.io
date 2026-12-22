@@ -157,8 +157,11 @@ def everyday_use(firefox):
         page.js('localStorage.clear()')
         page.open(url)
         page.count(0, 'an empty cellar')
-        page.import_backup(backup)
+        # An invalid rating, from a damaged file, does not prevent the history from opening.
+        assert '"rating": 4' in backup
+        page.import_backup(backup.replace('"rating": 4', '"rating": -1'))
         page.count(8, 'the imported cellar')
+        equal(page.js("tab('history'); return [document.querySelectorAll('main li').length, $('main').innerText.includes('★')]"), [1, False])
 
         # Offline: the server is gone, the service worker answers.
         firefox.wait('navigator.serviceWorker.controller', 'the service worker')

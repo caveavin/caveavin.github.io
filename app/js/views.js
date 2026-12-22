@@ -82,7 +82,7 @@ function renderHistory() {
   if (!drunk.length) return [el('p', { className: 'empty', textContent: t('history.empty') })];
   return [el('ul', {}, ...drunk.map((b) => el('li', { className: 'item' }, el('span', { className: `dot ${b.color}` }),
     el('span', {}, el('strong', { textContent: label(b) }),
-      el('small', { textContent: [b.consumedAt && formatDate(b.consumedAt), b.rating && '★'.repeat(b.rating), b.comment].filter(Boolean).join(' · ') })))))];
+      el('small', { textContent: [b.consumedAt && formatDate(b.consumedAt), '★'.repeat(cave.stars(b)), b.comment].filter(Boolean).join(' · ') })))))];
 }
 
 function renderSettings() {
