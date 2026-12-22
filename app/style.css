@@ -45,7 +45,7 @@ header {
 h1 { flex: 1; font-size: 1.5rem; line-height: 1.2; }
 h1 small { display: block; font-size: .9rem; font-weight: 400; color: var(--soft); }
 #cellar { display: flex; align-items: center; gap: .25rem; max-width: 100%; min-height: 2.75rem; font-weight: 700; }
-#cellar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#cellar span { line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #back { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-left: -.6rem; border-radius: 50%; }
 #sync { flex: none; display: flex; align-items: center; justify-content: center; gap: .4rem; min-width: 2.75rem; height: 2.75rem; border-radius: 1.4rem; }
 #sync.problem { padding: 0 .9rem; background: var(--tint); font-size: .9rem; font-weight: 600; }
