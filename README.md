@@ -1,7 +1,7 @@
 # Cave à vin
 
 An installable web app (PWA) to organize one or more wine cellars: map of the wine shelves, bottle records, search and
-consumed bottles. It works offline, with no mandatory account, no dependency and no build step.
+consumed bottles. It works offline, with no mandatory account and no build step.
 
 **[Open the app](https://caveavin.github.io/)** (in English or French)
 
@@ -57,7 +57,12 @@ Then open <http://localhost:8000/app/>.
 
 ## Tests
 
-In the browser, at <http://localhost:8000/tests/>, or with Node.js 22 or later:
+First download the files that read the photos of labels, about 32 MB, once. The app itself runs without them, except for
+this feature:
+
+    python3 scripts/vendor.py
+
+Then, in the browser, at <http://localhost:8000/tests/>, or with Node.js 22 or later:
 
     npm test
 

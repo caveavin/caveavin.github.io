@@ -20,6 +20,7 @@ jobs:
       - run: python3 scripts/version.py --check "$TAG"
       - run: npm ci --ignore-scripts
       - run: npm run check
+      - run: python3 scripts/vendor.py
       - run: npm test
 
   # Can write to the repository, so it only runs the project's own script.

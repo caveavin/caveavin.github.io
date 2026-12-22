@@ -353,7 +353,7 @@ export const stars = ({ rating }) => (Number.isInteger(rating) && Number(rating)
 export const isDue = (bottle, year = new Date().getFullYear()) => Boolean(bottle.drinkTo && bottle.drinkTo <= year + 1);
 
 /** @param {string} text */
-const fold = (text) => String(text).normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+export const fold = (text) => String(text).normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
 /**
  * @param {BottleView} bottle

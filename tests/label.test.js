@@ -1,0 +1,53 @@
+// Sorting the lines read on a label. Every wine and estate is fictional.
+import { readLabel } from '../app/js/label.js';
+import { equal, test } from './harness.js';
+
+const lines = (text) => text.split('\n').map((line) => ({ text: line, size: 20 }));
+const reads = (texts, expected) => {
+  const sorted = (o) => Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1));
+  equal(sorted(readLabel(lines(texts.join('\n')))), sorted(expected));
+};
+
+await test('label of an estate: the estate is the name', () => {
+  reads(['GRAND VIN DE BORDEAUX', 'CHATEAU FICTIF', '2015', 'PAUILLAC', 'APPELLATION PAUILLAC CONTRÔLÉE', 'MIS EN BOUTEILLE AU CHÂTEAU', '13,5% vol. 75 cl'],
+    { name: 'Château Fictif', appellation: 'Pauillac', vintage: 2015, color: 'rouge' });
+});
+await test('label with a cuvée: the estate is kept apart', () => {
+  reads(['Domaine Imaginaire', 'Les Trois Chouettes', 'Sancerre', 'Appellation d’Origine Contrôlée', 'Blanc 2021', 'Produit de France'],
+    { name: 'Les Trois Chouettes', producer: 'Domaine Imaginaire', appellation: 'Sancerre', vintage: 2021, color: 'blanc' });
+});
+await test('appellation on several lines, unknown, or with a qualifier', () => {
+  reads(['Domaine Imaginaire', 'APPELLATION', 'CHINON', 'CONTRÔLÉE'], { name: 'Domaine Imaginaire', appellation: 'Chinon' });
+  reads(['Domaine Imaginaire', 'Appellation Val Fictif Protégée'], { name: 'Domaine Imaginaire', appellation: 'Val Fictif' });
+  reads(['Domaine Imaginaire', 'SAINT EMILION GRAND CRU'], { name: 'Domaine Imaginaire', appellation: 'Saint-Émilion Grand Cru', color: 'rouge' });
+  reads(['Chablis 1er Cru AOC'], { name: 'Chablis 1er Cru', appellation: 'Chablis 1er Cru', color: 'blanc' });
+});
+await test('an estate named after an appellation or a color is not mistaken for it', () => {
+  reads(['Château Margaux Fictif'], { name: 'Château Margaux Fictif' });
+  reads(['Château Cheval Rouge', 'Bordeaux'], { name: 'Château Cheval Rouge', appellation: 'Bordeaux' });
+});
+await test('the vintage is not the founding year, a postcode or a year to come', () => {
+  reads(['Maison Imaginaire', 'Depuis 1895', '2018', '20190 Ville-Fictive', 'www.example.com'], { name: 'Maison Imaginaire', vintage: 2018 });
+  reads(['Domaine Imaginaire', '2099'], { name: 'Domaine Imaginaire' });
+});
+await test('color from the words of the label', () => {
+  equal(['Champagne Fictif\nBrut', 'Vin rosé', 'Pinot noir', 'Riesling', 'Rouge et blanc', 'Crémant de Loire'].map((text) => readLabel(lines(text)).color),
+    ['bulles', 'rose', 'rouge', 'blanc', undefined, 'bulles']);
+});
+await test('capitals are softened, other spellings are kept', () => {
+  equal(readLabel(lines("L'ORÉE DES BOIS")).name, "L'Orée des Bois");
+  equal(readLabel(lines('Cuvée d’Été')).name, 'Cuvée d’Été');
+});
+await test('nothing useful in the text', () => {
+  for (const text of ['', ' \n ', '75 cl', 'Contient des sulfites\n12 % vol']) equal(readLabel(lines(text)), {});
+});
+await test('misread letters: a close appellation is recognized, a different one is not', () => {
+  equal(['BOURGOGNF', 'Côte de Brouiilly', 'Chignon', 'Appellation Val Fictif Contrólée'].map((text) => readLabel(lines(text)).appellation),
+    ['Bourgogne', 'Côte de Brouilly', undefined, 'Val Fictif']);
+});
+await test('the largest line is the name, and cut words are ignored', () => {
+  equal(readLabel([{ text: 'versaire', size: 90 }, { text: 'Paul Fictif', size: 30 }, { text: 'LA CHOUETTE', size: 60 }]), { name: 'La Chouette' });
+});
+await test('an appellation on two lines is not the shorter one', () => {
+  reads(['Domaine Imaginaire', 'Crémant de', 'Bourgogne', 'Brut'], { name: 'Domaine Imaginaire', appellation: 'Crémant de Bourgogne', color: 'bulles' });
+});

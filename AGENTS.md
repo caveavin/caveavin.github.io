@@ -30,6 +30,8 @@ exists in a conversation is lost for the next person.
   commit message or a screenshot.
 - Using `innerHTML`, `eval` or an equivalent, or loosening the Content-Security-Policy in `app/index.html`.
   The only accepted exception is `connect-src https://api.github.com`, for synchronization.
+- Running third-party code outside the sandbox of `app/ocr/frame.html`, or loosening this sandbox: no `allow-same-origin`,
+  no network. See [docs/technical.md](docs/technical.md#reading-the-photo-of-a-label).
 - Weakening, skipping or removing a test, a lint rule or a type to make a check pass.
 - Rewriting published history or force-pushing.
 - Committing to `main` directly, or bypassing or loosening its protection. Every change goes through a pull request.

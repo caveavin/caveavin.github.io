@@ -51,6 +51,9 @@ type Fields = Record<string, unknown>;
 
 interface SyncConfig { repo: string; token: string }
 
+/** A line of text read on a label. "size" is the height of the letters. */
+interface LabelLine { text: string; size: number }
+
 type DeviceStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 type ChangeOrigin = 'user' | 'sync' | 'reload';

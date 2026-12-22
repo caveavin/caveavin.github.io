@@ -33,6 +33,12 @@ export async function read(path) {
   return response.text();
 }
 
+export async function readBytes(path) {
+  const url = new URL(path, import.meta.url);
+  if (url.protocol === 'file:') return (await import('node:fs/promises')).readFile(url);
+  return (await fetch(url)).arrayBuffer();
+}
+
 export function report() {
   const failures = results.filter((line) => line.startsWith('FAIL')).length;
   const text = [...results, `${results.length} tests, ${failures} failed`].join('\n');

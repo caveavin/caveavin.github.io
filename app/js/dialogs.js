@@ -1,9 +1,11 @@
 // Bottom sheets: records, forms, choices and confirmations.
 import { cap, group, icon, iconButton, row, rowText, starRating } from './components.js';
-import { attempt, cellarLabel, compareNames, FIRST, formatDate, formatPrice, formatRating, label, place, store, syncer, tried, ui } from './context.js';
+import { attempt, cellarLabel, compareNames, errorText, FIRST, formatDate, formatPrice, formatRating, label, place, store, syncer, tried, ui } from './context.js';
 import { button, closeDialog, compact, el, showDialog, toast } from './dom.js';
 import { t } from './i18n.js';
+import { readLabel } from './label.js';
 import * as cave from './model.js';
+import { readPhoto } from './photo.js';
 import { isRepo } from './sync.js';
 
 const heading = (/** @type {string} */ title, /** @type {string} */ detail = '') => el('hgroup', {}, el('h2', { textContent: title }), detail && el('p', { textContent: detail }));
@@ -195,6 +197,7 @@ function openDrink(bottle) {
  * @param {Record<string, any>} options.current values shown at first
  * @param {(Node | null)[]} [options.before] fields placed before the name
  * @param {Wine[]} [options.known] wines that can be chosen to fill in the form
+ * @param {boolean} [options.scan] whether a photo of the label can fill in the form
  * @param {boolean} [options.quantity] whether to ask for a number of bottles
  * @param {string} [options.quantityText]
  * @param {string} [options.notesText]
@@ -204,8 +207,12 @@ function openDrink(bottle) {
  * @param {Node | null} [options.after] shown just before the buttons
  * @param {(fields: Fields) => boolean} options.save returns true to close the form
  */
-function openWineForm({ title, current, before = [], known = [], quantity = true, quantityText = t('bottle.quantity'), notesText = t('bottle.notes'), main = () => [], more, details, after = null, save }) {
+function openWineForm({ title, current, before = [], known = [], scan = false, quantity = true, quantityText = t('bottle.quantity'), notesText = t('bottle.notes'), main = () => [], more, details, after = null, save }) {
   const input = inputs(current);
+  /** @type {Map<string, { previous: string, value: string }>} */
+  const filled = new Map();
+  /** @type {(name: string) => any} */
+  const field = (name) => form.elements.namedItem(name);
   const hidden = el('details', { open: ['producer', 'appellation', 'notes', ...details].some((name) => current[name]) },
     el('summary', {}, el('span', { textContent: t('form.more') }), icon('down')),
     input('producer', t('bottle.producer')),
@@ -222,6 +229,15 @@ function openWineForm({ title, current, before = [], known = [], quantity = true
   ...before,
   known.length > 0 && el('label', { className: 'field', textContent: t('form.known') }, el('select', { onchange: (e) => fill(known[Number(e.target.value)]) },
     el('option', { value: '', textContent: t('form.choose') }), ...known.map((wine, i) => el('option', { value: i, textContent: [label(wine), origin(wine)].filter(Boolean).join(' · ') })))),
+  scan && photoButtons((lines) => {
+    const found = readLabel(lines);
+    // Another photo takes back what the previous one filled in, unless it was corrected by hand.
+    for (const [name, { previous, value }] of filled) if (field(name).value === value) field(name).value = previous;
+    filled.clear();
+    for (const [name, value] of Object.entries(found)) filled.set(name, { previous: field(name).value, value: String(value) });
+    set(found);
+    return filled.size > 0;
+  }),
   // With wines to choose from, the keyboard of the phone must not cover them.
   input('name', t('bottle.name'), 'text', { required: true, autofocus: !known.length }),
   el('fieldset', { className: 'choices' },
@@ -238,13 +254,45 @@ function openWineForm({ title, current, before = [], known = [], quantity = true
   actions(t('common.save')));
   /** @param {Wine | undefined} wine */
   const fill = (wine) => {
-    if (!wine) return;
-    for (const name of WINE_FIELDS) /** @type {any} */ (form.elements.namedItem(name)).value = wine[name] ?? '';
-    if (wine.producer || wine.appellation || wine.drinkFrom || wine.drinkTo) hidden.open = true;
+    if (wine) set(Object.fromEntries(WINE_FIELDS.map((name) => [name, wine[name] ?? ''])));
+  };
+  /** @param {Partial<Record<keyof WineDetails, string | number | null>>} values */
+  const set = (values) => {
+    for (const [name, value] of Object.entries(values)) field(name).value = value;
+    if (values.producer || values.appellation || values.drinkFrom || values.drinkTo) hidden.open = true;
   };
   // An invalid field must be visible for the browser to explain the problem.
   form.addEventListener('invalid', (e) => { if (hidden.contains(/** @type {Node} */ (e.target))) hidden.open = true; }, true);
   showDialog(form);
+}
+
+// Two buttons, because a phone that offers to choose a photo does not always offer to take one.
+/** @param {(lines: LabelLine[]) => boolean} fill returns false if nothing was recognized */
+function photoButtons(fill) {
+  const status = el('p', { className: 'help' });
+  status.setAttribute('role', 'status');
+  /** @param {any} event */
+  const read = async ({ target }) => {
+    const [file] = target.files;
+    target.value = ''; // so that the same photo can be chosen again
+    if (!file) return;
+    const say = (/** @type {string} */ text) => { status.textContent = text; };
+    buttons.forEach((b) => { b.disabled = true; });
+    say(t('label.reading'));
+    try {
+      const lines = await readPhoto(file);
+      if (status.isConnected) say(fill(lines) ? t('label.filled') : t('label.nothing'));
+    } catch (error) {
+      say(errorText(error));
+    } finally {
+      buttons.forEach((b) => { b.disabled = false; });
+    }
+  };
+  const picker = () => el('input', { type: 'file', accept: 'image/*', hidden: true, onchange: read });
+  const [camera, library] = [picker(), picker()];
+  camera.setAttribute('capture', 'environment'); // opens the camera at the back of a phone. A computer asks for a file
+  const buttons = [button(t('label.take'), () => camera.click(), 'tonal'), button(t('label.choose'), () => library.click(), 'tonal')];
+  return el('div', {}, el('div', { className: 'pair' }, ...buttons), status, camera, library);
 }
 
 /** @type {(keyof WineDetails)[]} */
@@ -286,6 +334,7 @@ export function openForm(bottle, position = null) {
       onchange: (e) => { if (attempt((state) => cave.moveBottle(state, e.target.value, position))) closeDialog(); },
     }, el('option', { value: '', textContent: t('form.choose') }), ...loose.map((b) => el('option', { value: b.id, textContent: label(b) })))) : null],
     known: bottle ? [] : cave.wines(store.state).map(({ wine }) => wine).sort(compareNames),
+    scan: !bottle,
     quantity: !bottle,
     more: bottleDetails,
     details: ['price', 'drinkFrom', 'drinkTo'],
@@ -333,6 +382,7 @@ export function openWishForm(wish, from = null) {
   openWineForm({
     title: wish ? t('common.edit') : t('wish.new'),
     current: wish ?? { name, color, vintage, producer, appellation },
+    scan: !wish && !from,
     quantityText: t('wish.quantity'),
     main: (input) => [input('price', t('wish.maxPriceInput'), 'number', PRICE), input('where', t('wish.where'))],
     more: () => [],

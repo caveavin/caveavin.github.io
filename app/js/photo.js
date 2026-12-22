@@ -1,0 +1,98 @@
+// Reads the text of a photo on this device. The library that does it is not trusted: it runs in a sandboxed frame without
+// network, storage or access to the page, and only receives the pixels of the photo. See docs/technical.md.
+import { AppError } from './errors.js';
+
+const FOLDER = new URL('../ocr/', import.meta.url);
+// Name and SHA-256 fingerprint of each file. A file that differs is never run.
+/** @type {Record<string, [string, string]>} */
+export const FILES = {
+  engine: ['ort.js', '51bd7168175767324ab0acfcfc4ca94a096a3826e3ebac9ccc4f195eb865f8dd'],
+  wasm: ['ort.wasm', '4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d'],
+  detection: ['detection.ort', 'c21be8d8268f0f45e2693b1d52432a290a56d008f6c1ff28b4baa7c35bab250e'],
+  recognition: ['recognition.onnx', '497dbed20b7fd86334c9deb5082c2958982a316bb16e3589ebc6502cd85cae79'],
+  characters: ['characters.txt', '7274e68c7675355e45dd75c360c83faa0d0624de33a704c799a7da8897662201'],
+};
+const MAX_SIDE = 1600;
+const START = 15000;
+const READ = 120000;
+
+/** @param {BufferSource} data */
+export const fingerprint = async (data) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+
+/** @param {string} name */
+async function download(name) {
+  const response = await fetch(new URL(name, FOLDER)).catch(() => null);
+  if (!response?.ok) throw new AppError('scannerOffline');
+  return response.arrayBuffer();
+}
+
+/** @param {[string, string]} file */
+async function verified([name, expected]) {
+  const data = await download(`vendor/${name}`);
+  if (await fingerprint(data) !== expected) throw new AppError('scannerAltered');
+  return data;
+}
+
+// Only the pixels are kept: neither the place nor the date recorded in the photo.
+/** @param {Blob} file */
+async function pixels(file) {
+  const bitmap = await createImageBitmap(file).catch(() => { throw new AppError('photo'); });
+  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(bitmap.width * scale)), height: Math.max(1, Math.round(bitmap.height * scale)) });
+  const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const { data, width, height } = context.getImageData(0, 0, canvas.width, canvas.height);
+  return { data, width, height };
+}
+
+// What comes out of the sandbox is checked like any input.
+/** @param {any} answer */
+export function checkLines(answer) {
+  if (!Array.isArray(answer?.lines)) throw new AppError('scanner');
+  return answer.lines.slice(0, 100)
+    .filter((/** @type {any} */ line) => typeof line?.text === 'string' && Number.isFinite(line.size))
+    .map((/** @type {any} */ { text, size }) => ({ text: text.slice(0, 200), size }));
+}
+
+/**
+ * @param {Blob} file
+ * @returns {Promise<LabelLine[]>}
+ */
+export async function readPhoto(file) {
+  const image = await pixels(file);
+  const [reader, ...files] = await Promise.all([download('reader.js').then((data) => new TextDecoder().decode(data)), ...Object.values(FILES).map(verified)]);
+  const input = Object.fromEntries(Object.keys(FILES).map((key, i) => [key, files[i]]));
+  const text = (/** @type {string} */ key) => new TextDecoder().decode(input[key]);
+  const message = { ...input, reader, engine: text('engine'), characters: text('characters'), image };
+
+  const frame = document.createElement('iframe');
+  frame.setAttribute('sandbox', 'allow-scripts'); // never "allow-same-origin": the frame would be the app again
+  frame.setAttribute('allow', '');
+  frame.hidden = true;
+  frame.src = new URL('frame.html', FOLDER).href;
+  /** @type {(event: MessageEvent) => void} */
+  let listen = () => {};
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  try {
+    return checkLines(await new Promise((resolve, reject) => {
+      timer = setTimeout(() => reject(new AppError('scannerOffline')), START);
+      listen = ({ source, data }) => {
+        if (source !== frame.contentWindow || data !== 'ready') return;
+        clearTimeout(timer);
+        timer = setTimeout(() => reject(new AppError('scanner')), READ);
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = (answer) => resolve(answer.data);
+        frame.contentWindow?.postMessage(message, '*', [port2, input.wasm, input.detection, input.recognition, image.data.buffer]);
+      };
+      addEventListener('message', listen);
+      document.body.append(frame);
+    }));
+  } finally {
+    clearTimeout(timer);
+    removeEventListener('message', listen);
+    frame.remove(); // stops the reader and forgets the photo
+  }
+}
