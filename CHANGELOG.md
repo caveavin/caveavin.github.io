@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-22
+
 ### Added
 
 - Several cellars, each with its own bottles. They are created, renamed and deleted in "Settings", and shared through
