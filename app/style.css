@@ -4,7 +4,7 @@
 body { margin: 0 auto; max-width: 70rem; padding: 0 .75rem 3rem; font: 1rem/1.4 system-ui, sans-serif; }
 header, nav, #filters, #moving, .actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 header h1 { font-size: 1.3rem; margin-right: auto; }
-nav { margin-bottom: .75rem; }
+nav { margin-bottom: .75rem; align-items: stretch; }
 nav button { flex: 1; }
 nav button.active { background: var(--wine); color: white; }
 button, input, select, textarea { font: inherit; padding: .45rem .7rem; border: 1px solid var(--line); border-radius: .4rem; }

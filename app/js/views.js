@@ -144,7 +144,7 @@ function renderAbout() {
    */
   const link = (text, path) => el('li', {}, el('a', { href: PROJECT + path, target: '_blank', rel: 'noopener noreferrer', textContent: text }));
   return [
-    el('h2', { textContent: 'Cave à vin' }),
+    el('h2', { textContent: t('app.name') }),
     el('p', { textContent: t('about.intro', VERSION) }),
     el('h2', { textContent: t('about.license') }),
     el('p', { textContent: t('about.licenseText') }),

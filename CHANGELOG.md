@@ -5,6 +5,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+### Changed
+
+- Clearer words. English: "Wine cellar", "Wine shelf", "Row" and "Consumed bottles". French: « Casier à vin »,
+  « Clayette » and « Bouteilles consommées ».
+  ([#16](https://github.com/caveavin/caveavin.github.io/issues/16))
+
 ## 0.7.0 - 2026-12-22
 
 ### Added

@@ -73,6 +73,7 @@ The local copy, the exports and the shared `cave.json` file use the same format,
 ```
 
 - Each physical bottle is one record.
+- The app displays a shelf as a "wine shelf" (*casier à vin*) and a level as a "row" (*clayette*).
 - `level` and `slot` start at 0. `position` is `null` for an unplaced bottle.
 - `color` is `rouge`, `blanc`, `rose`, `bulles` or `autre`.
 - A drunk bottle has `consumedAt`, and optionally `rating` (1 to 5) and `comment`.
