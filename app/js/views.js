@@ -1,7 +1,7 @@
 // The screens. Each function returns the elements to display.
-import { cap, group, icon, iconButton, row, rowText, shortVintage } from './components.js';
+import { cap, group, icon, iconButton, row, rowText, shortVintage, starRating } from './components.js';
 import { attempt, cellarLabel, compareNames, errorText, FIRST, formatDate, formatMonth, formatPrice, label, place, store, syncer, tried, ui } from './context.js';
-import { ask, openBottle, openCellarName, openDrunk, openForm, openSyncForm, openWish } from './dialogs.js';
+import { ask, openBottle, openCellarName, openDrunk, openForm, openSyncForm, openWine, openWish } from './dialogs.js';
 import { button, compact, el, toast } from './dom.js';
 import { LANGUAGES, language, t } from './i18n.js';
 import * as cave from './model.js';
@@ -14,7 +14,7 @@ const CAPACITY = 8; // slots per row on an added wine shelf
 export const views = { plan: renderPlan, list: renderList, wishes: renderWishes, history: renderHistory, settings: renderSettings, shelves: renderShelves, about: renderAbout };
 
 // The name search only applies to the list, where its field is.
-/** @param {Bottle} b */
+/** @param {BottleView} b */
 const chosen = (b) => cave.matches(b, '', ui.filters.color, ui.filters.due);
 /** @param {string} text */
 const section = (text) => el('h2', { className: 'section', textContent: text });
@@ -59,7 +59,7 @@ function renderSlot(position) {
   node.setAttribute('aria-label', node.title);
   node.append(el('span', { textContent: bottle ? shortVintage(bottle) : '' }));
   if (bottle) {
-    const target = bottle.id === ui.highlight || bottle.id === ui.moving;
+    const target = [bottle.id, bottle.wineId].includes(ui.highlight ?? '') || bottle.id === ui.moving;
     node.classList.add('full', bottle.color);
     if (cave.isDue(bottle)) node.classList.add('due');
     if (target) node.classList.add('target');
@@ -68,7 +68,7 @@ function renderSlot(position) {
   return node;
 }
 
-/** @param {Bottle[]} bottles */
+/** @param {BottleView[]} bottles */
 function bottleList(bottles) {
   if (!bottles.length) return empty(t('list.empty'));
   return group(...bottles.map((b) => el('button', { type: 'button', className: 'row bottle', onclick: () => openBottle(b) },
@@ -77,10 +77,30 @@ function bottleList(bottles) {
     cave.isDue(b) && el('span', { className: 'tag', textContent: t('list.due') }))));
 }
 
+// One line per wine: those in the cellar, then those with no bottle left.
 function renderList() {
   const { query, color, due } = ui.filters;
-  const sorted = cave.stock(store.state).filter((b) => cave.matches(b, query, color, due)).sort(compareNames);
-  return compact([sorted.length > 0 && section(t('header.count', sorted.length)), bottleList(sorted)]);
+  const all = cave.wines(store.state).sort((a, b) => compareNames(a.wine, b.wine));
+  /** @param {BottleView} b */
+  const found = (b) => cave.matches(b, query, color, due);
+  const present = all.filter(({ stock }) => stock.some(found));
+  const finished = all.filter(({ stock, drunk }) => !stock.length && !due && drunk.some(found));
+  if (!present.length && !finished.length) return [empty(t('list.empty'))];
+  return compact([
+    present.length > 0 && section(t('header.count', present.reduce((sum, { stock }) => sum + stock.length, 0))),
+    present.length > 0 && group(...present.map(renderWine)),
+    finished.length > 0 && section(t('wine.finished')),
+    finished.length > 0 && group(...finished.map(renderWine)),
+  ]);
+}
+
+/** @param {WineView} view */
+function renderWine({ wine, stock }) {
+  return el('button', { type: 'button', className: 'row wine', onclick: () => openWine(wine.id) },
+    cap(wine),
+    rowText(label(wine), [wine.appellation, wine.producer, stock.length === 1 && place(stock[0].position)].filter(Boolean).join(' · ')),
+    stock.length > 0 && cave.isDue(wine) && el('span', { className: 'tag', textContent: t('list.due') }),
+    stock.length > 1 && el('span', { className: 'amount', textContent: `× ${stock.length}` }));
 }
 
 function renderWishes() {
@@ -101,7 +121,7 @@ function renderWishes() {
 function renderHistory() {
   const drunk = cave.history(store.state);
   if (!drunk.length) return [empty(t('history.empty'))];
-  /** @type {Map<string, Bottle[]>} */
+  /** @type {Map<string, BottleView[]>} */
   const months = new Map();
   for (const b of drunk) {
     const month = formatMonth(b.consumedAt ?? '');
@@ -110,16 +130,10 @@ function renderHistory() {
   return [...months].flatMap(([month, bottles]) => [section(month), group(...bottles.map(renderDrunk))]);
 }
 
-/** @param {Bottle} b */
+/** @param {BottleView} b */
 function renderDrunk(b) {
-  const stars = cave.stars(b);
-  const rating = el('span', { className: 'stars', textContent: '★'.repeat(stars) });
-  if (stars) {
-    rating.setAttribute('role', 'img');
-    rating.setAttribute('aria-label', t('drink.stars', stars));
-  }
   return el('button', { type: 'button', className: 'row drunk', onclick: () => openDrunk(b) }, cap(b),
-    rowText(label(b), [formatDate(b.consumedAt ?? ''), b.comment].filter(Boolean).join(' · ')), stars > 0 && rating);
+    rowText(label(b), [formatDate(b.consumedAt ?? ''), b.comment].filter(Boolean).join(' · ')), starRating(b));
 }
 
 const currentName = () => cellarLabel(store.cellars().find((c) => c.id === store.current)?.name ?? null);

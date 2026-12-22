@@ -5,6 +5,24 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+**Update every device.** This version changes the data format. A device on an older version keeps its data, but stops
+synchronizing until it is updated. The original data is kept, on the device and in the data repository.
+
+### Added
+
+- Each wine has a record of its own, with its bottles in the cellar and consumed, its average rating and its notes. Editing it
+  changes all its bottles.
+  ([#45](https://github.com/caveavin/caveavin.github.io/issues/45))
+- Finished wines are listed in "Bottles". They can be edited, and put back in the wishes.
+  ([#45](https://github.com/caveavin/caveavin.github.io/issues/45))
+
+### Changed
+
+- "Bottles" shows one line per wine, with the number of bottles.
+  ([#45](https://github.com/caveavin/caveavin.github.io/issues/45))
+- The drinking window is common to the bottles of a wine. When they differed, the most recently changed one is kept.
+  ([#45](https://github.com/caveavin/caveavin.github.io/issues/45))
+
 ## 0.10.0 - 2026-12-22
 
 ### Changed

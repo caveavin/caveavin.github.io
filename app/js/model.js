@@ -6,22 +6,24 @@ import { AppError } from './errors.js';
 
 // Data format number, separate from the app version.
 // Only increase it for a breaking change (see AGENTS.md), with a migration below.
-export const FORMAT = 1;
+export const FORMAT = 2;
 // MIGRATIONS[n] converts data from format n to format n + 1.
 /** @type {Record<number, (data: any) => any>} */
-const MIGRATIONS = {};
+const MIGRATIONS = { 1: createWines };
 
 export const COLORS = ['rouge', 'blanc', 'rose', 'bulles', 'autre']; // stored values, translated by the interface
 export const LEVELS = 4;
 export const MAX_CAPACITY = 20;
 const TEXT_FIELDS = ['name', 'producer', 'appellation', 'notes'];
 const NUMBER_FIELDS = ['vintage', 'price', 'drinkFrom', 'drinkTo'];
+// What makes two bottles the same wine.
+const WINE_KEY = ['name', 'vintage', 'color', 'producer', 'appellation'];
 
 const now = () => new Date().toISOString();
 // Always later than the previous change, even if a phone's clock is behind.
 /** @param {string} previous */
 const after = (previous) => new Date(Date.parse(previous) + 1).toISOString();
-/** @param {Shelf | Bottle | CellarInfo | Wish} item */
+/** @param {Shelf | Wine | Bottle | CellarInfo | Wish} item */
 const stamp = (item) => {
   const next = item.updatedAt ? after(item.updatedAt) : '';
   item.updatedAt = now() > next ? now() : next;
@@ -30,7 +32,7 @@ const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString
 
 export function createCellar(shelfCount = 3, capacity = 10) {
   /** @type {Cellar} */
-  const state = { version: FORMAT, shelves: [], bottles: [] };
+  const state = { version: FORMAT, shelves: [], wines: [], bottles: [] };
   for (let i = 0; i < shelfCount; i++) addShelf(state, capacity);
   // The initial layout must give way to a layout already changed elsewhere.
   state.shelves.forEach((s, i) => { s.id = `initiale-${i}`; s.updatedAt = new Date(0).toISOString(); });
@@ -39,11 +41,37 @@ export function createCellar(shelfCount = 3, capacity = 10) {
 
 /** @param {Cellar} state */
 export const shelves = (state) => state.shelves.filter((s) => !s.deletedAt);
+
+// Bottles as saved, to change them.
 /** @param {Cellar} state */
-export const stock = (state) => state.bottles.filter((b) => !b.deletedAt && !b.consumedAt);
+const stored = (state) => state.bottles.filter((b) => !b.deletedAt && !b.consumedAt);
+/**
+ * @param {Cellar} state
+ * @param {string} shelfId
+ * @param {number} level
+ * @param {number} slot
+ */
+const storedAt = (state, shelfId, level, slot) => stored(state).find(
+  (b) => b.position && b.position.shelfId === shelfId && b.position.level === level && b.position.slot === slot);
+
+// Bottles as displayed, with the details of their wine. These are copies: changing them has no effect.
+/**
+ * @param {Cellar} state
+ * @param {Bottle[]} bottles
+ * @returns {BottleView[]}
+ */
+function describe(state, bottles) {
+  const byId = new Map(state.wines.map((wine) => [wine.id, wine]));
+  return bottles.map((bottle) => {
+    const { name, producer, appellation, vintage, drinkFrom, drinkTo, color, notes } = /** @type {Wine} */ (byId.get(bottle.wineId));
+    return { ...bottle, name, producer, appellation, vintage, drinkFrom, drinkTo, color, wineNotes: notes };
+  });
+}
+
 /** @param {Cellar} state */
-export const history = (state) => state.bottles
-  .filter((b) => !b.deletedAt && b.consumedAt)
+export const stock = (state) => describe(state, stored(state));
+/** @param {Cellar} state */
+export const history = (state) => describe(state, state.bottles.filter((b) => !b.deletedAt && b.consumedAt))
   .sort((a, b) => compare(b.consumedAt ?? '', a.consumedAt ?? ''));
 /** @param {Cellar} state */
 export const unplaced = (state) => stock(state).filter((b) => !b.position);
@@ -52,9 +80,32 @@ export const unplaced = (state) => stock(state).filter((b) => !b.position);
  * @param {string} shelfId
  * @param {number} level
  * @param {number} slot
+ * @returns {BottleView | undefined}
  */
-export const bottleAt = (state, shelfId, level, slot) => stock(state).find(
-  (b) => b.position && b.position.shelfId === shelfId && b.position.level === level && b.position.slot === slot);
+export function bottleAt(state, shelfId, level, slot) {
+  const bottle = storedAt(state, shelfId, level, slot);
+  return bottle && describe(state, [bottle])[0];
+}
+
+// The wines with their bottles. A wine whose bottles were all deleted is not listed.
+/**
+ * @param {Cellar} state
+ * @returns {WineView[]}
+ */
+export function wines(state) {
+  /** @type {Map<string, WineView>} */
+  const views = new Map(state.wines.map((wine) => [wine.id, { wine, stock: [], drunk: [] }]));
+  for (const bottle of stock(state)) views.get(bottle.wineId)?.stock.push(bottle);
+  for (const bottle of history(state)) views.get(bottle.wineId)?.drunk.push(bottle);
+  return [...views.values()].filter((view) => view.stock.length || view.drunk.length);
+}
+
+// The average of the ratings given, or null.
+/** @param {Bottle[]} drunk */
+export function averageRating(drunk) {
+  const ratings = drunk.map(stars).filter(Boolean);
+  return ratings.length ? { value: ratings.reduce((sum, n) => sum + n, 0) / ratings.length, count: ratings.length } : null;
+}
 
 /**
  * @param {Cellar} state
@@ -91,7 +142,7 @@ export function resizeLevel(state, shelfId, level, capacity) {
     throw new AppError('capacity', MAX_CAPACITY);
   }
   const shelf = findShelf(state, shelfId);
-  const blocking = stock(state).some((b) => b.position?.shelfId === shelfId
+  const blocking = stored(state).some((b) => b.position?.shelfId === shelfId
     && b.position.level === level && b.position.slot >= capacity);
   if (blocking) throw new AppError('levelInUse');
   shelf.levels[level] = capacity;
@@ -104,7 +155,7 @@ export function resizeLevel(state, shelfId, level, capacity) {
  */
 export function removeShelf(state, shelfId) {
   const shelf = findShelf(state, shelfId);
-  if (stock(state).some((b) => b.position?.shelfId === shelfId)) {
+  if (stored(state).some((b) => b.position?.shelfId === shelfId)) {
     throw new AppError('shelfInUse');
   }
   shelf.deletedAt = now();
@@ -121,7 +172,7 @@ export function freeSlots(state, from = null) {
   for (const shelf of shelves(state)) {
     shelf.levels.forEach((capacity, level) => {
       for (let slot = 0; slot < capacity; slot++) {
-        if (!bottleAt(state, shelf.id, level, slot)) all.push({ shelfId: shelf.id, level, slot });
+        if (!storedAt(state, shelf.id, level, slot)) all.push({ shelfId: shelf.id, level, slot });
       }
     });
   }
@@ -141,32 +192,100 @@ export function freeSlots(state, from = null) {
 export function addBottles(state, fields, quantity = 1, from = null) {
   const data = clean(fields);
   checkQuantity(quantity);
+  const wineId = wineFor(state, data).id;
   const slots = from ? freeSlots(state, from) : [];
   /** @type {Bottle[]} */
   const added = [];
   for (let i = 0; i < quantity; i++) {
-    const bottle = { id: newId(), ...data, position: slots[i] ?? null, updatedAt: now() };
+    const bottle = { id: newId(), wineId, price: data.price, notes: data.notes, position: slots[i] ?? null, updatedAt: now() };
     state.bottles.push(bottle);
     added.push(bottle);
   }
   return added;
 }
 
-/** @param {Bottle} bottle */
-const wineKey = (bottle) => [bottle.name, bottle.vintage ?? '', bottle.color, bottle.producer ?? '', bottle.appellation ?? '']
-  .map((value) => fold(String(value)).trim()).join('\n');
+// Ignores case and accents. "/" separates the fields, so it is replaced inside them.
+/** @param {any} wine */
+const wineKey = (wine) => WINE_KEY.map((field) => fold(wine[field] ?? '').trim().replace(/%/g, '%25').replace(/\//g, '%2F')).join('/');
+// The same wine gets the same id on every device.
+/** @param {any} wine */
+const wineId = (wine) => `wine/${wineKey(wine)}`;
 
-// The other bottles of the same wine, consumed or not. Price, drinking window and notes can differ.
+/** @param {BottleDetails} data */
+const wineDetails = ({ name, producer, appellation, vintage, drinkFrom, drinkTo, color }) => ({ name, producer, appellation, vintage, drinkFrom, drinkTo, color });
+
 /**
  * @param {Cellar} state
  * @param {string} id
  */
-export function identical(state, id) {
-  const key = wineKey(findBottle(state, id));
-  return state.bottles.filter((b) => b.id !== id && !b.deletedAt && wineKey(b) === key);
+const bottlesOf = (state, id) => state.bottles.filter((b) => b.wineId === id && !b.deletedAt);
+
+// Changes a record only if a value differs, so that nothing is sent for nothing. Returns what changed.
+/**
+ * @param {Wine | Bottle} item
+ * @param {Record<string, any>} data
+ */
+function assign(item, data) {
+  const known = /** @type {Record<string, any>} */ (item);
+  const changes = Object.fromEntries(Object.entries(data).filter(([key, value]) => (known[key] ?? '') !== (value ?? '')));
+  if (Object.keys(changes).length) {
+    Object.assign(item, changes);
+    stamp(item);
+  }
+  return changes;
 }
 
-// "all" also changes the identical bottles, but only for the fields that differ from the edited bottle: they keep the rest.
+// The known wine with these details, or a new one. A drinking window completes or replaces the known one.
+/**
+ * @param {Cellar} state
+ * @param {BottleDetails} data
+ */
+function wineFor(state, data) {
+  const key = wineKey(data);
+  const same = state.wines.filter((w) => wineKey(w) === key);
+  const known = same.find((w) => bottlesOf(state, w.id).length) ?? same[0];
+  if (known) {
+    assign(known, { drinkFrom: data.drinkFrom ?? known.drinkFrom, drinkTo: data.drinkTo ?? known.drinkTo });
+    return known;
+  }
+  // The id may belong to a wine that was renamed since.
+  const id = state.wines.some((w) => w.id === wineId(data)) ? newId() : wineId(data);
+  const wine = { id, ...wineDetails(data), notes: '', updatedAt: now() };
+  state.wines.push(wine);
+  return wine;
+}
+
+// Changes a wine, for all its bottles. If it becomes the same as another one, their bottles are brought together.
+/**
+ * @param {Cellar} state
+ * @param {string} id
+ * @param {Fields} fields
+ */
+export function updateWine(state, id, fields) {
+  const wine = findWine(state, id);
+  const cleaned = clean(fields);
+  const data = { ...wineDetails(cleaned), notes: cleaned.notes };
+  const key = wineKey(data);
+  const twin = state.wines.find((w) => w.id !== id && wineKey(w) === key && bottlesOf(state, w.id).length);
+  if (!twin) { assign(wine, data); return; }
+  assign(twin, {
+    ...data,
+    drinkFrom: data.drinkFrom ?? twin.drinkFrom,
+    drinkTo: data.drinkTo ?? twin.drinkTo,
+    notes: [...new Set([twin.notes, data.notes])].filter(Boolean).join('\n'),
+  });
+  for (const bottle of bottlesOf(state, id)) assign(bottle, { wineId: twin.id });
+}
+
+// The other bottles of the same wine, consumed or not.
+/**
+ * @param {Cellar} state
+ * @param {string} id
+ */
+export const identical = (state, id) => bottlesOf(state, findBottle(state, id).wineId).filter((b) => b.id !== id);
+
+// With "all", the wine is corrected for all its bottles, and a new price or new notes are copied to them.
+// Without it, only this bottle changes: with other details, it leaves its wine for another one.
 /**
  * @param {Cellar} state
  * @param {string} id
@@ -174,17 +293,13 @@ export function identical(state, id) {
  */
 export function updateBottle(state, id, fields, all = false) {
   const bottle = findBottle(state, id);
-  const data = clean(fields);
-  const others = all ? identical(state, id) : [];
-  const known = /** @type {Record<string, any>} */ (bottle);
-  const changes = Object.fromEntries(Object.entries(data).filter(([key, value]) => (known[key] ?? '') !== (value ?? '')));
-  Object.assign(bottle, data);
-  stamp(bottle);
-  if (!Object.keys(changes).length) return;
-  for (const other of others) {
-    Object.assign(other, changes);
-    stamp(other);
-  }
+  const wine = findWine(state, bottle.wineId);
+  const others = identical(state, id);
+  const data = clean({ ...wineDetails({ ...wine, price: null }), ...fields });
+  const changes = assign(bottle, { price: data.price, notes: data.notes });
+  if (all || !others.length) updateWine(state, wine.id, { ...wineDetails(data), notes: wine.notes });
+  else if (wineKey(data) !== wineKey(wine)) assign(bottle, { wineId: wineFor(state, data).id });
+  if (all) for (const other of others) assign(other, changes);
 }
 
 /**
@@ -197,7 +312,7 @@ export function moveBottle(state, id, position) {
   if (position) {
     const shelf = findShelf(state, position.shelfId);
     if (!(position.slot >= 0 && position.slot < shelf.levels[position.level])) throw new AppError('noSlot');
-    const other = bottleAt(state, position.shelfId, position.level, position.slot);
+    const other = storedAt(state, position.shelfId, position.level, position.slot);
     // Occupied slot: the two bottles swap places.
     if (other && other.id !== id) {
       other.position = bottle.position;
@@ -234,14 +349,14 @@ export function deleteBottle(state, id) {
 /** @param {Bottle} bottle */
 export const stars = ({ rating }) => (Number.isInteger(rating) && Number(rating) >= 1 && Number(rating) <= 5 ? Number(rating) : 0);
 
-/** @param {Bottle} bottle */
+/** @param {{ drinkTo: number | null }} bottle */
 export const isDue = (bottle, year = new Date().getFullYear()) => Boolean(bottle.drinkTo && bottle.drinkTo <= year + 1);
 
 /** @param {string} text */
 const fold = (text) => String(text).normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
 /**
- * @param {Bottle} bottle
+ * @param {BottleView} bottle
  * @param {string} query
  * @param {string} color
  * @param {boolean} dueOnly
@@ -249,7 +364,7 @@ const fold = (text) => String(text).normalize('NFD').replace(/\p{Diacritic}/gu, 
 export function matches(bottle, query, color = '', dueOnly = false) {
   if (color && bottle.color !== color) return false;
   if (dueOnly && !isDue(bottle)) return false;
-  const haystack = fold([bottle.name, bottle.producer, bottle.appellation, bottle.vintage, bottle.notes].join(' '));
+  const haystack = fold([bottle.name, bottle.producer, bottle.appellation, bottle.vintage, bottle.notes, bottle.wineNotes].join(' '));
   return fold(query).split(/\s+/).every((word) => haystack.includes(word));
 }
 
@@ -270,7 +385,8 @@ export function canonical(value) {
 }
 
 // Merges two states: for each record, the most recent change wins.
-// For shelves and bottles the result does not depend on argument order, so phones converge.
+// Wines are never deleted: a bottle added on one device cannot lose its wine because of another.
+// For shelves, wines and bottles the result does not depend on argument order, so phones converge.
 // Unknown sections come from a newer app: they are kept as is, and those of "b"
 // (the reference state) win, since this version cannot edit them.
 /**
@@ -279,7 +395,7 @@ export function canonical(value) {
  * @returns {Cellar}
  */
 export function merge(a, b) {
-  const state = structuredClone({ ...a, ...b, version: Math.max(a.version, b.version), shelves: latest(a.shelves, b.shelves), bottles: latest(a.bottles, b.bottles) });
+  const state = structuredClone({ ...a, ...b, version: Math.max(a.version, b.version), shelves: latest(a.shelves, b.shelves), wines: latest(a.wines, b.wines), bottles: latest(a.bottles, b.bottles) });
   // The name of the cellar follows the same rule as records.
   if (a.cellar && b.cellar) state.cellar = structuredClone(latest([a.cellar], [b.cellar])[0]);
   if (a.wishes || b.wishes) state.wishes = structuredClone(latest(a.wishes ?? [], b.wishes ?? []));
@@ -295,7 +411,7 @@ export function merge(a, b) {
 const compare = (x, y) => (x < y ? -1 : Number(x > y));
 
 /**
- * @template {Shelf | Bottle | CellarInfo | Wish} T
+ * @template {Shelf | Wine | Bottle | CellarInfo | Wish} T
  * @param {T[]} a
  * @param {T[]} b
  */
@@ -326,7 +442,7 @@ function repair(state) {
   }
   // Same slot chosen twice: the last bottle placed keeps it, the other becomes unplaced.
   const taken = new Set();
-  const recentFirst = stock(state)
+  const recentFirst = stored(state)
     .sort((x, y) => compare(y.updatedAt, x.updatedAt) || compare(x.id, y.id));
   for (const bottle of recentFirst) {
     if (!bottle.position) continue;
@@ -457,6 +573,7 @@ export function adopt(backup, current) {
 export const backup = (state) => ({
   ...state,
   shelves: shelves(state),
+  wines: state.wines.filter((w) => bottlesOf(state, w.id).length),
   bottles: state.bottles.filter((b) => !b.deletedAt),
   ...(state.wishes && { wishes: wishes(state) }),
 });
@@ -481,8 +598,8 @@ export function parseBackup(text) {
   if (data.version > FORMAT) {
     throw new AppError('newerData');
   }
-  data = migrate(data);
-  if (!Array.isArray(data.shelves) || !Array.isArray(data.bottles)) fail();
+  try { data = migrate(data); } catch { fail(); }
+  if (![data.shelves, data.wines, data.bottles].every(Array.isArray)) fail();
   const info = data.cellar;
   /** @param {unknown} v */
   const isId = (v) => typeof v === 'string' && v.length > 0;
@@ -492,16 +609,24 @@ export function parseBackup(text) {
     if (!isId(s?.id) || !isDate(s.updatedAt) || typeof s.name !== 'string' || !Array.isArray(s.levels)
       || !s.levels.every((/** @type {unknown} */ c) => Number.isInteger(c) && Number(c) >= 1 && Number(c) <= MAX_CAPACITY)) fail();
   }
+  /** @type {(record: any, fields: string[]) => boolean} */
+  const hasNumbers = (record, fields) => fields.every((key) => record[key] == null || Number.isFinite(record[key]));
+  const known = new Set();
+  for (const w of data.wines) {
+    if (!isId(w?.id) || !isDate(w.updatedAt) || typeof w.name !== 'string' || !COLORS.includes(w.color)) fail();
+    if (!hasNumbers(w, ['vintage', 'drinkFrom', 'drinkTo'])) fail();
+    known.add(w.id);
+  }
   for (const b of data.bottles) {
-    if (!isId(b?.id) || !isDate(b.updatedAt) || (b.consumedAt && !isDate(b.consumedAt)) || typeof b.name !== 'string' || !COLORS.includes(b.color)) fail();
+    if (!isId(b?.id) || !isDate(b.updatedAt) || (b.consumedAt && !isDate(b.consumedAt)) || !known.has(b.wineId)) fail();
     const p = b.position;
     if (p && !(isId(p.shelfId) && Number.isInteger(p.level) && Number.isInteger(p.slot))) fail();
-    for (const key of NUMBER_FIELDS) if (b[key] != null && !Number.isFinite(b[key])) fail();
+    if (!hasNumbers(b, ['price'])) fail();
   }
   if (data.wishes !== undefined && !Array.isArray(data.wishes)) fail();
   for (const w of data.wishes ?? []) {
     if (!isId(w?.id) || !isDate(w.updatedAt) || typeof w.name !== 'string' || !COLORS.includes(w.color)) fail();
-    for (const key of ['vintage', 'price', 'quantity']) if (w[key] != null && !Number.isFinite(w[key])) fail();
+    if (!hasNumbers(w, ['vintage', 'price', 'quantity'])) fail();
   }
   if (info !== undefined && !(isId(info?.id) && isDate(info.updatedAt) && typeof info.name === 'string')) fail();
   return data;
@@ -518,6 +643,40 @@ export function migrate(data, migrations = MIGRATIONS, target = FORMAT) {
     result = { ...migrations[version](structuredClone(result)), version: version + 1 };
   }
   return result;
+}
+
+// Format 1 to 2: the details common to the bottles of a wine move to a record of their own.
+// Two devices can do this separately, and an old backup can be imported later. So a wine has the same id everywhere, and its
+// date only keeps the order of the changes, long before any change made in format 2: that one always wins.
+/** @param {any} data */
+function createWines(data) {
+  const { bottles, ...rest } = data;
+  /** @type {Map<string, any>} */
+  const byId = new Map();
+  // The most recent record gives the details, deleted ones last.
+  const recentFirst = [...bottles].sort((x, y) => Number(Boolean(x.deletedAt)) - Number(Boolean(y.deletedAt))
+    || compare(y.updatedAt, x.updatedAt) || compare(x.id, y.id));
+  for (const b of recentFirst) {
+    const id = wineId(b);
+    if (!byId.has(id)) {
+      byId.set(id, {
+        id, name: b.name, producer: b.producer ?? '', appellation: b.appellation ?? '', vintage: b.vintage ?? null, drinkFrom: null, drinkTo: null, color: b.color,
+        notes: '', updatedAt: new Date(Math.floor(Date.parse(b.updatedAt) / 1000)).toISOString(),
+      });
+    }
+    // A record without a drinking window does not hide the one of another bottle.
+    const wine = byId.get(id);
+    if (wine.drinkFrom == null && wine.drinkTo == null) Object.assign(wine, { drinkFrom: b.drinkFrom ?? null, drinkTo: b.drinkTo ?? null });
+  }
+  return {
+    ...rest,
+    wines: [...byId.values()],
+    bottles: bottles.map((/** @type {any} */ b) => {
+      const own = { ...b, wineId: wineId(b) };
+      for (const field of [...WINE_KEY, 'drinkFrom', 'drinkTo']) delete own[field];
+      return own;
+    }),
+  };
 }
 
 /** @param {number} quantity */
@@ -550,6 +709,16 @@ function findShelf(state, id) {
   const shelf = shelves(state).find((s) => s.id === id);
   if (!shelf) throw new AppError('noShelf');
   return shelf;
+}
+
+/**
+ * @param {Cellar} state
+ * @param {string} id
+ */
+export function findWine(state, id) {
+  const wine = state.wines.find((w) => w.id === id);
+  if (!wine) throw new AppError('noBottle');
+  return wine;
 }
 
 /**

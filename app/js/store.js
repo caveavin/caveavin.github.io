@@ -50,7 +50,7 @@ export function createStore(storage) {
       if (id === current) { store.change(action); return; }
       const state = store.stateOf(id);
       action(state);
-      storage.setItem(keyOf(id), JSON.stringify(state));
+      save(id, state);
       notify('user');
     },
 
@@ -73,7 +73,7 @@ export function createStore(storage) {
 
     replaceIn(id, next, origin) {
       if (id === current) return store.replace(next, origin);
-      storage.setItem(keyOf(id), JSON.stringify(next));
+      save(id, next);
       notify(origin);
     },
 
@@ -166,6 +166,19 @@ export function createStore(storage) {
 
     isSavedUnder: (key) => key === keyOf(current) || key === KEY || key === INDEX,
   };
+
+  // Saves a cellar that is not displayed. It is migrated only now: keep a copy of the original first.
+  /**
+   * @param {string} id
+   * @param {Cellar} state
+   */
+  function save(id, state) {
+    const key = keyOf(id);
+    const saved = storage.getItem(key);
+    const version = saved ? JSON.parse(saved).version : state.version;
+    if (saved && version < state.version) storage.setItem(`${key}-v${version}`, saved);
+    storage.setItem(key, JSON.stringify(state));
+  }
 
   // Two cellars with the same name could not be told apart.
   /**

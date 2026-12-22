@@ -14,7 +14,7 @@ export const syncer = createSyncer({ store, storage: localStorage, synchronize, 
 export const ui = {
   view: 'plan',
   moving: null, // id of the bottle being moved
-  highlight: null, // id of the bottle to point out on the map
+  highlight: null, // id of the bottle or wine to point out on the map
   filters: { query: '', color: '', due: false },
   // All are set by main.js.
   go: () => {},
@@ -50,20 +50,20 @@ export const FIRST = 'main';
 /** @param {string | null} name the first cellar has no name until it is renamed */
 export const cellarLabel = (name) => name ?? t('cellar.main');
 
-/** @param {Bottle | Wish} bottle */
+/** @param {BottleView | Wine | Wish} bottle */
 export const label = (bottle) => [bottle.name, bottle.vintage].filter(Boolean).join(' ');
 /** @param {Position | null} position */
 export const place = (position) => address(store.state, position) ?? t('plan.unplacedOne');
 /** @param {number} price */
 export const formatPrice = (price) => price.toLocaleString(locale(), { style: 'currency', currency: 'EUR' });
 /** @param {string} date */
-export const formatDate = (date) => new Date(date).toLocaleDateString(locale(), { day: 'numeric', month: 'long' });
+export const formatDate = (date, year = false) => new Date(date).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: year ? 'numeric' : undefined });
 /** @param {string} date */
 export const formatMonth = (date) => new Date(date).toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
 /** @param {Date} date */
 export const formatTime = (date) => date.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 /**
- * @param {Bottle | Wish} a
- * @param {Bottle | Wish} b
+ * @param {BottleView | Wine | Wish} a
+ * @param {BottleView | Wine | Wish} b
  */
 export const compareNames = (a, b) => a.name.localeCompare(b.name, language()) || (a.vintage ?? 0) - (b.vintage ?? 0);

@@ -1,8 +1,8 @@
 // Bottom sheets: records, forms, choices and confirmations.
-import { group, icon, iconButton, row } from './components.js';
+import { cap, group, icon, iconButton, row, rowText, starRating } from './components.js';
 import { attempt, cellarLabel, FIRST, formatDate, formatPrice, label, place, store, syncer, tried, ui } from './context.js';
 import { button, closeDialog, compact, el, showDialog, toast } from './dom.js';
-import { t } from './i18n.js';
+import { locale, t } from './i18n.js';
 import * as cave from './model.js';
 import { isRepo } from './sync.js';
 
@@ -70,11 +70,60 @@ export function openCellarName(current, save) {
 const terms = (rows) => el('dl', {}, ...rows.filter(([, value]) => value)
   .map(([term, value]) => el('div', {}, el('dt', { textContent: term }), el('dd', { textContent: value }))));
 
-/** @param {Bottle} bottle */
+/** @param {{ producer: string, appellation: string }} wine */
+const origin = (wine) => [wine.producer, wine.appellation].filter(Boolean).join(' · ');
+/** @param {{ drinkFrom: number | null, drinkTo: number | null }} wine */
+const drinkingWindow = (wine) => (wine.drinkFrom || wine.drinkTo) && `${wine.drinkFrom ?? '…'} – ${wine.drinkTo ?? '…'}`;
+
+// A wine, with its bottles in the cellar and consumed.
+/** @param {string} id */
+export function openWine(id) {
+  const view = cave.wines(store.state).find(({ wine }) => wine.id === id);
+  if (!view) return; // removed on another device
+  const { wine, stock, drunk } = view;
+  const average = cave.averageRating(drunk);
+  const placed = stock.filter((b) => b.position).length;
+  showDialog(...compact([
+    heading(label(wine), origin(wine)),
+    terms([
+      [t('bottle.color'), t(`color.${wine.color}`)],
+      [t('bottle.window'), drinkingWindow(wine)],
+      [t('wine.average'), average && t('wine.averageValue', average.value.toLocaleString(locale(), { maximumFractionDigits: 1 }), average.count)],
+      [t('wine.notes'), wine.notes],
+    ]),
+    placed > 0 && button(t('plan.show'), () => { ui.highlight = wine.id; closeDialog(); ui.go('plan'); }, 'tonal wide'),
+    button(stock.length ? t('wish.add') : t('wine.wishAgain'), () => openWishForm(null, wine), stock.length ? 'tonal wide' : 'primary wide'),
+    stock.length > 0 && el('h3', { textContent: t('header.count', stock.length) }),
+    stock.length > 0 && group(...stock.map((b) => el('button', { type: 'button', className: 'row bottle', onclick: () => openBottle(b) },
+      cap(b), rowText(place(b.position), [b.price != null && formatPrice(b.price), b.notes].filter(Boolean).join(' · '))))),
+    drunk.length > 0 && el('h3', { textContent: t('history.title') }),
+    drunk.length > 0 && group(...drunk.map((b) => el('button', { type: 'button', className: 'row drunk', onclick: () => openDrunk(b) },
+      cap(b), rowText(formatDate(b.consumedAt ?? '', true), b.comment ?? ''), starRating(b)))),
+    el('div', { className: 'tools' }, iconButton('edit', t('common.edit'), () => openWineEdit(wine))),
+  ]));
+}
+
+/** @param {Wine} wine */
+function openWineEdit(wine) {
+  openWineForm({
+    title: t('wine.edit'),
+    current: wine,
+    quantity: false,
+    notesText: t('wine.notes'),
+    more: (input) => [windowFields(input)],
+    details: ['drinkFrom', 'drinkTo'],
+    save: (fields) => attempt((state) => cave.updateWine(state, wine.id, fields)),
+  });
+}
+
+/** @param {BottleView} bottle */
+const wineButton = (bottle) => button(t('wine.show'), () => openWine(bottle.wineId), 'tonal wide');
+
+/** @param {BottleView} bottle */
 export function openDrunk(bottle) {
   const stars = cave.stars(bottle);
   showDialog(
-    heading(label(bottle), [bottle.producer, bottle.appellation].filter(Boolean).join(' · ')),
+    heading(label(bottle), origin(bottle)),
     terms([
       [t('drink.date'), formatDate(bottle.consumedAt ?? '')],
       [t('drink.rating'), stars && t('drink.stars', stars)],
@@ -83,24 +132,27 @@ export function openDrunk(bottle) {
       [t('bottle.notes'), bottle.notes],
     ]),
     button(t('wish.add'), () => openWishForm(null, bottle), 'primary wide'),
+    wineButton(bottle),
   );
 }
 
-/** @param {Bottle} bottle */
+/** @param {BottleView} bottle */
 export function openBottle(bottle) {
   const { position } = bottle;
   const details = terms([
     [t('bottle.location'), place(bottle.position)],
     [t('bottle.color'), t(`color.${bottle.color}`)],
-    [t('bottle.window'), (bottle.drinkFrom || bottle.drinkTo) && `${bottle.drinkFrom ?? '…'} – ${bottle.drinkTo ?? '…'}`],
+    [t('bottle.window'), drinkingWindow(bottle)],
     [t('bottle.price'), bottle.price != null && formatPrice(bottle.price)],
     [t('bottle.notes'), bottle.notes],
+    [t('wine.notes'), bottle.wineNotes],
   ]);
   showDialog(...compact([
-    heading(label(bottle), [bottle.producer, bottle.appellation].filter(Boolean).join(' · ')),
+    heading(label(bottle), origin(bottle)),
     details,
     button(t('bottle.drink'), () => openDrink(bottle), 'primary wide'),
     position && ui.view !== 'plan' && button(t('plan.show'), () => { ui.highlight = bottle.id; closeDialog(); ui.go('plan'); }, 'tonal wide'),
+    wineButton(bottle),
     button(t('wish.add'), () => openWishForm(null, bottle), 'tonal wide'),
     el('div', { className: 'tools' },
       iconButton('move', t('bottle.move'), () => { ui.moving = bottle.id; ui.highlight = null; closeDialog(); ui.go('plan'); }),
@@ -111,7 +163,7 @@ export function openBottle(bottle) {
   ]));
 }
 
-/** @param {Bottle} bottle */
+/** @param {BottleView} bottle */
 function openDrink(bottle) {
   const comment = el('textarea', { rows: 3 });
   /** @param {number} n */
@@ -142,20 +194,21 @@ function openDrink(bottle) {
  * @param {(Node | null)[]} [options.before] fields placed before the name
  * @param {boolean} [options.quantity] whether to ask for a number of bottles
  * @param {string} [options.quantityText]
+ * @param {string} [options.notesText]
  * @param {(input: ReturnType<typeof inputs>) => Node[]} [options.main] other fields always visible
  * @param {(input: ReturnType<typeof inputs>) => Node[]} options.more fields under "more details", after the usual ones
  * @param {string[]} options.details names of the fields under "more details", opened if one is filled in
  * @param {Node | null} [options.after] shown just before the buttons
  * @param {(fields: Fields) => boolean} options.save returns true to close the form
  */
-function openWineForm({ title, current, before = [], quantity = true, quantityText = t('bottle.quantity'), main = () => [], more, details, after = null, save }) {
+function openWineForm({ title, current, before = [], quantity = true, quantityText = t('bottle.quantity'), notesText = t('bottle.notes'), main = () => [], more, details, after = null, save }) {
   const input = inputs(current);
   const hidden = el('details', { open: ['producer', 'appellation', 'notes', ...details].some((name) => current[name]) },
     el('summary', {}, el('span', { textContent: t('form.more') }), icon('down')),
     input('producer', t('bottle.producer')),
     input('appellation', t('bottle.appellation')),
     ...more(input),
-    el('label', { className: 'field', textContent: t('bottle.notes') }, el('textarea', { name: 'notes', rows: 3, value: current.notes ?? '' })));
+    el('label', { className: 'field', textContent: notesText }, el('textarea', { name: 'notes', rows: 3, value: current.notes ?? '' })));
   const form = el('form', {
     onsubmit: (e) => {
       e.preventDefault();
@@ -198,13 +251,15 @@ function inputs(current) {
 }
 
 /** @param {ReturnType<typeof inputs>} input */
+const windowFields = (input) => el('div', { className: 'pair' }, input('drinkFrom', t('bottle.drinkFrom'), 'number', YEAR), input('drinkTo', t('bottle.drinkTo'), 'number', YEAR));
+/** @param {ReturnType<typeof inputs>} input */
 const bottleDetails = (input) => [
-  el('div', { className: 'pair' }, input('drinkFrom', t('bottle.drinkFrom'), 'number', YEAR), input('drinkTo', t('bottle.drinkTo'), 'number', YEAR)),
+  windowFields(input),
   input('price', t('bottle.priceInput'), 'number', PRICE),
 ];
 
 /**
- * @param {Bottle | null} bottle
+ * @param {BottleView | null} bottle
  * @param {Position | null} position
  */
 export function openForm(bottle, position = null) {
@@ -220,7 +275,7 @@ export function openForm(bottle, position = null) {
     more: bottleDetails,
     details: ['price', 'drinkFrom', 'drinkTo'],
     after: others.length ? el('label', { className: 'check' },
-      el('input', { type: 'checkbox', name: 'all', checked: true }),
+      el('input', { type: 'checkbox', name: 'all', checked: true, onchange: onlyThisBottle }),
       el('span', { textContent: t('form.identical', others.length, others.filter((b) => b.consumedAt).length) })) : null,
     save: (fields) => attempt((state) => (bottle
       ? cave.updateBottle(state, bottle.id, fields, Boolean(fields.all))
@@ -228,10 +283,16 @@ export function openForm(bottle, position = null) {
   });
 }
 
+// The drinking window belongs to the wine: it cannot be changed for one bottle.
+/** @param {any} event */
+function onlyThisBottle({ target }) {
+  for (const name of ['drinkFrom', 'drinkTo']) target.form.elements[name].disabled = !target.checked;
+}
+
 /** @param {Wish} wish */
 export function openWish(wish) {
   showDialog(
-    heading(label(wish), [wish.producer, wish.appellation].filter(Boolean).join(' · ')),
+    heading(label(wish), origin(wish)),
     terms([
       [t('bottle.color'), t(`color.${wish.color}`)],
       [t('wish.quantity'), wish.quantity],
@@ -247,10 +308,10 @@ export function openWish(wish) {
   );
 }
 
-// Without a wish, a new one is created. "from" is a bottle to copy.
+// Without a wish, a new one is created. "from" is a bottle or a wine to copy.
 /**
  * @param {Wish | null} wish
- * @param {Bottle | null} from
+ * @param {BottleView | Wine | null} from
  */
 export function openWishForm(wish, from = null) {
   const { name, color, vintage, producer, appellation } = from ?? {};

@@ -33,7 +33,7 @@ Five tabs, at the bottom of the screen on a phone and on the left on a computer:
 | Tab | Content |
 |---|---|
 | "Map" | The wine shelves, with the number of bottles and those to drink soon |
-| "Bottles" | The list of bottles, with the search |
+| "Bottles" | The wines with their number of bottles, and the search |
 | "Wishes" | The wines you would like to buy |
 | "Consumed" | The bottles you drank, by month |
 | "Settings" | Cellar, wine shelves, synchronization, backups, language and "About" |
@@ -70,14 +70,26 @@ Update every device before creating a cellar: an older version of the app only s
 - **Add**: tap an empty slot in "Map". With a quantity above 1, the bottles fill the next free slots. The
   "Add" button adds bottles without a slot: they appear under "Unplaced".
 - **View or edit**: tap a bottle, then "Edit". The less common fields are under "More details".
-- **Edit several identical bottles**: a box in the form, checked at first, also changes the other bottles with the same
-  name, vintage, color, estate and appellation, even consumed. Only what you change is copied: they keep their own slot,
-  price or notes otherwise. Uncheck it to change this bottle only.
+- **Edit the other bottles of the wine too**: a box in the form, checked at first, does it, even for the consumed ones.
+  Prices and notes are only copied if you change them. Uncheck the box to change this bottle only: with another vintage,
+  for example, it joins another wine.
 - **Move**: tap a bottle, then "Move", then the destination. If the slot is taken, the two bottles swap places.
 - **Store an unplaced bottle**: tap an empty slot and pick it from the list, or use "Move".
 - **Drink**: tap a bottle, then "I drank this bottle". Rating and impressions are optional. The bottle moves to
   "Consumed bottles". This cannot be undone.
 - **Delete**: "Delete" removes a record created by mistake, without counting it as consumed.
+
+## Wines
+
+Bottles with the same name, vintage, color, estate and appellation belong to the same wine. In "Bottles", tap a wine to see
+its bottles, in the cellar and consumed, and its average rating. From a bottle, use "See the wine".
+
+- **Common to all the bottles**: the name, vintage, color, estate, appellation, drinking window and "Notes about the wine".
+  Tap "Edit" in the wine to change them everywhere.
+- **Specific to each bottle**: the slot, price, notes, rating and impressions.
+- **Bring two wines together**: if the same wine was typed in two ways, edit one of them to match the other.
+- **Finished wines**: those with only consumed bottles are at the end of the list. "Put back in the wishes" adds one to
+  the wishlist.
 
 ## Finding a bottle
 
@@ -86,8 +98,8 @@ next year at the latest.
 
 - **Filters**: "Drink soon" and the colors work on the map, where the other bottles fade, and in "Bottles". Tap a filter
   again to remove it.
-- **Search**: in "Bottles", it covers the name, estate, appellation, vintage and notes, and ignores accents. Tap a bottle,
-  then "See on the map" to find its place.
+- **Search**: in "Bottles", it covers the name, estate, appellation, vintage and notes, and ignores accents. Tap a wine,
+  then "See on the map" to find its bottles.
 
 ## Wishlist
 

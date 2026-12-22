@@ -10,10 +10,21 @@ interface BottleDetails {
   color: string;
 }
 
-interface Bottle extends BottleDetails {
-  id: string; position: Position | null; updatedAt: string;
+/** What the bottles of a wine have in common. */
+type WineDetails = Omit<BottleDetails, 'price' | 'notes'>;
+
+interface Wine extends WineDetails { id: string; notes: string; updatedAt: string }
+
+/** A bottle as saved: its name, vintage... are those of its wine. */
+interface Bottle {
+  id: string; wineId: string; price: number | null; notes: string; position: Position | null; updatedAt: string;
   consumedAt?: string; rating?: number | null; comment?: string; deletedAt?: string;
 }
+
+/** A bottle as displayed, with the details of its wine. */
+interface BottleView extends Bottle, WineDetails { wineNotes: string }
+
+interface WineView { wine: Wine; stock: BottleView[]; drunk: BottleView[] }
 
 /** A wine to buy. "price" is the maximum price. */
 interface Wish extends Omit<BottleDetails, 'drinkFrom' | 'drinkTo'> {
@@ -22,7 +33,7 @@ interface Wish extends Omit<BottleDetails, 'drinkFrom' | 'drinkTo'> {
 
 interface CellarInfo { id: string; name: string; updatedAt: string; deletedAt?: string }
 
-interface Cellar { version: number; shelves: Shelf[]; bottles: Bottle[]; cellar?: CellarInfo; wishes?: Wish[] }
+interface Cellar { version: number; shelves: Shelf[]; wines: Wine[]; bottles: Bottle[]; cellar?: CellarInfo; wishes?: Wish[] }
 
 /** Where another cellar than the first one is shared. */
 interface CellarEntry { id: string; repo?: string; branch?: string }

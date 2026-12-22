@@ -119,7 +119,10 @@ await test('every past format is still readable, without loss', async () => {
     equal(c.version, cave.FORMAT);
     equal(cave.stock(c).map((b) => [b.name, cave.address(c, b.position)]), [['Vin fictif b1', 'A-1-08'], ['Vin fictif b2', null]]);
     equal(cave.history(c).map((b) => [b.rating, b.comment]), [[4, 'Très bon']]);
-    equal([c.bottles.length, c.bottles[0].vintage, c.bottles[0].price], [4, 2019, 12.5]);
+    equal([c.bottles.length, c.wines.length, c.bottles[0].price], [4, 4, 12.5]);
+    const { producer, appellation, notes, vintage, drinkFrom, drinkTo, color } = cave.stock(c)[0];
+    equal([producer, appellation, notes, vintage, drinkFrom, drinkTo, color],
+      ['Domaine Exemple', 'Appellation test', 'Été, « guillemets »', 2019, 2024, 2030, 'rouge']);
   }
 });
 await test('unknown fields and sections survive reading, editing and merging', () => {
@@ -130,7 +133,7 @@ await test('unknown fields and sections survive reading, editing and merging', (
   const d = cave.parseBackup(JSON.stringify(c));
   cave.updateBottle(d, x.id, { ...wine, name: 'Modifié' });
   const m = cave.merge(d, { ...structuredClone(c), achats: [{ id: 'a1' }, { id: 'a2' }] });
-  equal([m.bottles[0].name, m.bottles[0].cepage, m.achats.length], ['Modifié', 'Merlot', 2]);
+  equal([cave.stock(m)[0].name, cave.stock(m)[0].cepage, m.achats.length], ['Modifié', 'Merlot', 2]);
   equal(cave.merge(d, cave.createCellar(1, 8)).achats.length, 1);
 });
 await test('newer format rejected with a specific reason, absurd format invalid', () => {
@@ -168,9 +171,9 @@ await test('every change is dated after what it replaces, and wins the merge', (
   }
 });
 await test('merge: the last bottle placed keeps the slot, a slot that does not exist is left', () => {
-  const at = (id, updatedAt, slot = 0) => ({ ...wine, id, updatedAt, position: { shelfId: 'initiale-0', level: 0, slot } });
+  const at = (id, updatedAt, slot = 0) => ({ wineId: 'w', id, updatedAt, position: { shelfId: 'initiale-0', level: 0, slot } });
   const placed = (...bottles) => {
-    const c = { ...cave.createCellar(1, 8), bottles };
+    const c = { ...cave.createCellar(1, 8), wines: [{ ...wine, id: 'w', updatedAt: bottles[0].updatedAt }], bottles };
     return cave.stock(cave.merge(c, c)).filter((b) => b.position).map((b) => b.id);
   };
   const [old, recent] = ['2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.000Z'];
@@ -190,11 +193,13 @@ await test('every kind of damage in a backup is rejected', () => {
     ...['', 7, undefined].flatMap((id) => [(d) => { d.shelves[0].id = id; }, (d) => { d.bottles[0].id = id; }, (d) => { d.bottles[0].position.shelfId = id; }]),
     ...['2026-01-01', 'hier', '2026-99-01T00:00:00.000Z', 5].flatMap((date) => [
       (d) => { d.shelves[0].updatedAt = date; }, (d) => { d.bottles[0].updatedAt = date; }, (d) => { d.bottles[1].consumedAt = date; }]),
-    (d) => { d.shelves[0].name = 1; }, (d) => { d.bottles[0].name = null; }, (d) => { d.bottles[0].color = 'vert'; },
+    (d) => { d.shelves[0].name = 1; }, (d) => { d.wines[0].name = null; }, (d) => { d.wines[0].color = 'vert'; },
+    (d) => { d.wines = undefined; }, (d) => { d.wines = []; }, (d) => { d.wines[0] = null; }, (d) => { d.wines[0].id = ''; }, (d) => { d.wines[0].updatedAt = 'hier'; },
+    (d) => { d.wines[0].drinkFrom = 'tôt'; }, (d) => { d.wines[0].drinkTo = 'tard'; }, (d) => { d.bottles[1].wineId = 'x'; },
     (d) => { d.shelves[0].levels = 8; },
     ...[0, cave.MAX_CAPACITY + 1, 2.5, '8'].map((n) => (d) => { d.shelves[0].levels[2] = n; }),
     (d) => { d.bottles[0].position.level = '0'; }, (d) => { d.bottles[0].position.slot = 0.5; },
-    (d) => { d.bottles[0].price = '12'; }, (d) => { d.bottles[0].vintage = 'vieux'; },
+    (d) => { d.bottles[0].price = '12'; }, (d) => { d.wines[0].vintage = 'vieux'; },
   ];
   for (const damage of damages) throws(() => load(damage), 'invalidBackup');
 });
@@ -222,10 +227,11 @@ await test('drink soon: until the end of next year', () => {
 });
 await test('typed values are cleaned', () => {
   const c = cave.createCellar(1, 8);
-  const [b] = cave.addBottles(c, { name: ' Vin ', vintage: '2019', price: '12.5', drinkFrom: '', drinkTo: 'bientôt', color: 'vert' });
+  const [{ id }] = cave.addBottles(c, { name: ' Vin ', vintage: '2019', price: '12.5', drinkFrom: '', drinkTo: 'bientôt', color: 'vert' });
+  const [b] = cave.stock(c);
   equal([b.name, b.vintage, b.price, b.drinkFrom, b.drinkTo, b.color, b.notes], ['Vin', 2019, 12.5, null, null, 'autre', '']);
-  cave.updateBottle(c, b.id, { name: 'Vin', price: null, vintage: '0' });
-  equal([b.price, b.vintage], [null, 0]);
+  cave.updateBottle(c, id, { name: 'Vin', price: null, vintage: '0' });
+  equal([cave.stock(c)[0].price, cave.stock(c)[0].vintage], [null, 0]);
 });
 await test('free slots start from the chosen one, history from the latest', () => {
   const c = cave.createCellar(1, 2);
@@ -331,7 +337,7 @@ await test('wishlist: a damaged list is rejected', () => {
   }
   throws(() => cave.parseBackup(JSON.stringify({ ...state, wishes: {} })), 'invalidBackup');
 });
-await test('identical bottles: only the changed fields are copied, consumed ones included', () => {
+await test('bottles of a wine: corrected together, consumed ones included', () => {
   const state = cave.createCellar(1, 8);
   const lot = { name: 'Côte', color: 'rouge', vintage: 2020, producer: 'Domaine', price: 10, notes: 'Lot 1' };
   const [a, b] = cave.addBottles(state, lot, 2, { shelfId: state.shelves[0].id, level: 0, slot: 0 });
@@ -340,25 +346,97 @@ await test('identical bottles: only the changed fields are copied, consumed ones
   const [gone] = cave.addBottles(state, lot);
   cave.deleteBottle(state, gone.id);
   cave.drinkBottle(state, b.id, 4, 'Bon');
-  equal(cave.identical(state, a.id).map((x) => x.id), [b.id, later.id]);
-  const untouched = JSON.stringify([other, gone]);
-  const [before, position] = [later.updatedAt, { ...a.position }];
+  equal([state.wines.length, cave.identical(state, a.id).map((x) => x.id)], [2, [b.id, later.id]]);
+  const untouched = JSON.stringify([other, gone, later]);
+  const position = { ...a.position };
+  const shown = (id) => { const x = [...cave.stock(state), ...cave.history(state)].find((y) => y.id === id); return [x.name, x.drinkTo, x.price, x.notes]; };
 
   cave.updateBottle(state, a.id, { ...lot, name: 'Côte Fictive', drinkTo: '2030' }, true);
-  equal([a, b, later].map((x) => [x.name, x.drinkTo, x.price, x.notes]),
+  equal([a, b, later].map((x) => shown(x.id)),
     [['Côte Fictive', 2030, 10, 'Lot 1'], ['Côte Fictive', 2030, 10, 'Lot 1'], ['Côte Fictive', 2030, 15, 'Lot 2']]);
   equal([a.position, b.rating, b.comment, Boolean(b.consumedAt), later.position], [position, 4, 'Bon', true, null]);
-  equal([JSON.stringify([other, gone]) === untouched, later.updatedAt > before], [true, true]);
+  equal(JSON.stringify([other, gone, later]) === untouched, true);
 
-  // A field can be emptied everywhere, and one bottle can be changed alone.
-  cave.updateBottle(state, a.id, { ...a, drinkTo: '' }, true);
-  equal(later.drinkTo, null);
-  const same = later.updatedAt;
-  cave.updateBottle(state, a.id, { ...a }, true);
-  cave.updateBottle(state, a.id, { ...a, notes: 'Étiquette abîmée' });
-  equal([later.updatedAt, later.notes], [same, 'Lot 2']);
+  // A new price is copied to all, notes that were not changed are kept.
+  const same = { ...lot, name: 'Côte Fictive' };
+  cave.updateBottle(state, a.id, { ...same, price: 12, drinkTo: '' }, true);
+  equal([a, b, later].map((x) => shown(x.id).slice(1)), [[null, 12, 'Lot 1'], [null, 12, 'Lot 1'], [null, 12, 'Lot 2']]);
+  const before = JSON.stringify(state);
+  cave.updateBottle(state, a.id, { ...same, price: 12 }, true);
+  equal(JSON.stringify(state), before);
+  cave.updateBottle(state, a.id, { ...same, price: 12, notes: 'Étiquette abîmée' });
+  equal([shown(a.id)[3], shown(later.id)[3]], ['Étiquette abîmée', 'Lot 2']);
   // Nothing changes at all when a value is refused.
   const all = JSON.stringify(state);
-  throws(() => cave.updateBottle(state, a.id, { ...a, name: '' }, true), 'nameRequired');
+  throws(() => cave.updateBottle(state, a.id, { ...lot, name: '' }, true), 'nameRequired');
   equal(JSON.stringify(state), all);
+});
+await test('one bottle changed alone leaves its wine for another one', () => {
+  const state = cave.createCellar(1, 8);
+  const [a, b, c] = cave.addBottles(state, { ...wine, drinkTo: 2030 }, 3);
+  const [known] = cave.addBottles(state, { ...wine, vintage: 2021 });
+  cave.updateBottle(state, a.id, { ...wine, vintage: 2021 });
+  cave.updateBottle(state, b.id, { ...wine, vintage: 2022 });
+  equal([a.wineId === known.wineId, state.wines.length], [true, 3]);
+  equal(cave.stock(state).map((x) => [x.vintage, x.drinkTo]), [[2021, 2030], [2022, 2030], [2019, 2030], [2021, 2030]]);
+  // The last bottle of a wine corrects the wine itself.
+  cave.updateBottle(state, c.id, { ...wine, vintage: 2018 });
+  equal([state.wines.length, cave.stock(state)[2].vintage], [3, 2018]);
+  // The old name is free again: a new wine cannot take the id of the one that was renamed.
+  const [again] = cave.addBottles(state, wine);
+  equal([again.wineId !== c.wineId, cave.stock(state).at(-1).vintage, cave.stock(state)[2].vintage], [true, 2019, 2018]);
+});
+await test('a wine: edited, brought together with its twin, listed and rated', () => {
+  const state = cave.createCellar(1, 8);
+  const [a, b] = cave.addBottles(state, { ...wine, drinkTo: 2030 }, 2);
+  const [typo] = cave.addBottles(state, { ...wine, name: 'Chateau Tets' });
+  cave.updateWine(state, a.wineId, { ...wine, drinkTo: 2030, notes: 'Carafer' });
+  cave.updateWine(state, typo.wineId, { ...wine, name: 'CHATEAU TEST', notes: 'Offert' });
+  equal([typo.wineId, cave.wines(state).length], [a.wineId, 1]);
+  equal([cave.stock(state)[2].wineNotes, cave.stock(state)[2].drinkTo], ['Carafer\nOffert', 2030]);
+  equal([cave.matches(cave.stock(state)[0], 'carafer'), cave.matches(cave.stock(state)[0], 'xyz')], [true, false]);
+  throws(() => cave.updateWine(state, 'x', wine), 'noBottle');
+
+  equal(cave.averageRating(cave.history(state)), null);
+  cave.drinkBottle(state, a.id, 5);
+  cave.drinkBottle(state, b.id, 4);
+  cave.drinkBottle(state, typo.id);
+  const [{ stock, drunk }] = cave.wines(state);
+  equal([stock.length, drunk.length, cave.averageRating(drunk)], [0, 3, { value: 4.5, count: 2 }]);
+  // Without any bottle, the wine is not shown, nor exported, but it is still known.
+  for (const x of [a, b, typo]) cave.deleteBottle(state, x.id);
+  equal([cave.wines(state), cave.backup(state).wines, state.wines.length], [[], [], 2]);
+});
+
+// Format 1, as saved by the versions up to 0.10.
+const v1 = (...bottles) => JSON.stringify({ version: 1, shelves: cave.createCellar(1, 8).shelves, bottles: bottles.map((b, i) => ({
+  id: `b${i}`, name: 'Côte', producer: '', appellation: '', notes: '', vintage: 2019, price: null, drinkFrom: null, drinkTo: null, color: 'rouge', position: null,
+  updatedAt: '2026-12-01T10:00:00.000Z', ...b })) });
+await test('format 1 to 2: bottles of the same wine are grouped, the most recent details win', () => {
+  const state = cave.parseBackup(v1(
+    { drinkTo: 2028, price: 10, cepage: 'Merlot' },
+    { name: 'cote', drinkTo: 2030, price: 12, updatedAt: '2026-12-02T10:00:00.000Z' },
+    { name: 'COTE', updatedAt: '2026-12-03T10:00:00.000Z', consumedAt: '2026-12-03T10:00:00.000Z', rating: 3 },
+    { name: 'Côté', drinkTo: 2050, updatedAt: '2026-12-04T10:00:00.000Z', deletedAt: '2026-12-04T10:00:00.000Z' },
+    { vintage: 2020 }, { producer: 'Côte/2019' }));
+  equal(cave.wines(state).map((w) => [w.wine.name, w.wine.vintage, w.wine.drinkTo, w.stock.length, w.drunk.length]),
+    [['COTE', 2019, 2030, 2, 1], ['Côte', 2020, null, 1, 0], ['Côte', 2019, null, 1, 0]]);
+  equal(cave.stock(state).slice(0, 2).map((b) => [b.price, b.cepage ?? null]), [[10, 'Merlot'], [12, null]]);
+  equal(['name' in state.bottles[0], 'drinkTo' in state.bottles[0]], [false, false]);
+  for (const damaged of [{ version: 1, shelves: [] }, { version: 1, shelves: [], bottles: [null] }, { version: 1, shelves: [], bottles: [{ id: 'b', name: 'x' }] }]) {
+    throws(() => cave.parseBackup(JSON.stringify(damaged)), 'invalidBackup');
+  }
+});
+await test('format 1 to 2: devices migrating separately agree, and a later change wins', () => {
+  const phone = cave.parseBackup(v1({}, {}));
+  cave.updateWine(phone, phone.bottles[0].wineId, { name: 'Corrigé', color: 'rouge', vintage: 2019 });
+  // Not updated yet, this device moved a bottle and added one, at a later date than the correction.
+  const late = cave.parseBackup(v1({}, { updatedAt: '2998-01-01T00:00:00.000Z', price: 9 }, { id: 'new' }));
+  for (const merged of [cave.merge(phone, late), cave.merge(late, phone)]) {
+    equal([cave.wines(merged).length, cave.stock(merged).map((b) => [b.id, b.name, b.price])],
+      [1, [['b0', 'Corrigé', null], ['b1', 'Corrigé', 9], ['new', 'Corrigé', null]]]);
+  }
+  equal(cave.canonical(cave.merge(phone, late)), cave.canonical(cave.merge(late, phone)));
+  // An old backup imported later finds its wine too.
+  equal(cave.wines(cave.merge(cave.parseBackup(v1({}, {}, {})), phone)).length, 1);
 });
