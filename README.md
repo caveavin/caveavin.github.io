@@ -1,7 +1,7 @@
 # Cave à vin
 
 Application web installable (PWA) pour organiser une cave : plan des étagères, fiches des bouteilles, recherche et
-suivi des bouteilles bues. Elle fonctionne hors ligne, sans compte, sans dépendance et sans étape de compilation.
+suivi des bouteilles bues. Elle fonctionne hors ligne, sans compte obligatoire, sans dépendance et sans étape de compilation.
 
 ![Plan de la cave avec des bouteilles fictives](docs/plan.png)
 
@@ -12,6 +12,7 @@ suivi des bouteilles bues. Elle fonctionne hors ligne, sans compte, sans dépend
 - Recherche par texte ou couleur, et filtre « à boire bientôt ».
 - Historique des bouteilles bues, avec note et impressions.
 - Export et import des données au format JSON.
+- Synchronisation facultative entre plusieurs appareils, par un dépôt GitHub privé.
 
 ## Lancer en local
 
@@ -34,24 +35,40 @@ Dans le navigateur, sur <http://localhost:8000/tests/>, ou avec Node.js 20 ou pl
 |---|---|
 | `model.js` | Règles de la cave, sans interface ni stockage |
 | `app.js` | Interface et enregistrement local |
+| `sync.js` | Synchronisation avec GitHub |
 | `sw.js` | Fonctionnement hors ligne |
 | `version.js` | Numéro de version affiché, généré |
 | `scripts/version.py` | Préparation et contrôle des versions |
-| `tests/` | Tests de `model.js` |
+| `tests/` | Tests de `model.js` et de `sync.js` |
 
 ## Données et confidentialité
 
-Les données restent dans le navigateur (`localStorage`) et ne sont envoyées nulle part. Vider les données du
+Les données restent dans le navigateur (`localStorage`). Sans synchronisation, elles ne sont envoyées nulle part. Vider les données du
 navigateur les efface : exporter régulièrement la cave depuis « Réglages ».
+
+## Synchronisation
+
+1. Créer sur GitHub un dépôt **privé** réservé aux données, par exemple `cave-data`.
+2. Pour chaque appareil, créer un jeton dans *Settings > Developer settings > Fine-grained tokens* :
+   - *Repository access* : *Only select repositories*, avec ce seul dépôt ;
+   - *Permissions* : *Contents* en *Read and write*, et rien d'autre.
+3. Dans l'application, ouvrir « Réglages > Synchronisation », puis saisir le dépôt et le jeton.
+
+La cave est synchronisée à l'ouverture, après une modification et sur demande. Hors ligne, les modifications sont gardées
+sur l'appareil. Si la même fiche est modifiée des deux côtés, la version la plus récente est conservée. Si deux
+bouteilles sont rangées au même endroit, l'une d'elles devient « non rangée ».
+
+À savoir :
+
+- L'application refuse un dépôt public.
+- Le jeton est enregistré en clair dans le navigateur de l'appareil. En cas de perte, le révoquer sur GitHub.
+- Les sites publiés sous le même domaine `github.io` partagent ce stockage : n'y publier que du code de confiance.
+- L'historique du dépôt conserve toutes les versions de la cave, y compris les fiches supprimées.
 
 ## Mise en ligne
 
 1. Dans les paramètres du dépôt GitHub, choisir *Pages > Source > GitHub Actions*.
 2. Dans l'onglet *Actions*, lancer le workflow « Mise en ligne ».
-
-## À venir
-
-- Synchronisation entre deux téléphones via un dépôt GitHub privé distinct.
 
 ## Assistance IA
 

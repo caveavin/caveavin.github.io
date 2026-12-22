@@ -1,6 +1,6 @@
 // Réseau d'abord (les mises à jour arrivent seules), cache en secours hors ligne.
 const CACHE = 'cave-a-vin-v1';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'model.js', 'version.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png'];
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'model.js', 'sync.js', 'version.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))));
 

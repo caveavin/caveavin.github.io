@@ -1,6 +1,6 @@
 // Logique de la cave, sans accès au DOM ni au stockage.
 // Chaque objet porte « updatedAt » et les suppressions sont marquées (« deletedAt »)
-// afin de permettre plus tard la fusion entre deux téléphones.
+// afin de permettre la fusion entre deux téléphones.
 
 export const COLORS = { rouge: 'Rouge', blanc: 'Blanc', rose: 'Rosé', bulles: 'Bulles', autre: 'Autre' };
 export const LEVELS = 4;
@@ -9,6 +9,12 @@ const TEXT_FIELDS = ['name', 'producer', 'appellation', 'notes'];
 const NUMBER_FIELDS = ['vintage', 'price', 'drinkFrom', 'drinkTo'];
 
 const now = () => new Date().toISOString();
+// Date de modification toujours postérieure à la précédente, même si l'horloge d'un téléphone retarde.
+const after = (previous) => new Date(Date.parse(previous) + 1).toISOString();
+const stamp = (item) => {
+  const next = item.updatedAt ? after(item.updatedAt) : '';
+  item.updatedAt = now() > next ? now() : next;
+};
 const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`);
 
 export function createCellar(shelfCount = 3, capacity = 10) {
@@ -55,7 +61,7 @@ export function resizeLevel(state, shelfId, level, capacity) {
     && b.position.level === level && b.position.slot >= capacity);
   if (blocking) throw new Error("Déplacez d'abord les bouteilles des emplacements à supprimer.");
   shelf.levels[level] = capacity;
-  shelf.updatedAt = now();
+  stamp(shelf);
 }
 
 export function removeShelf(state, shelfId) {
@@ -63,7 +69,8 @@ export function removeShelf(state, shelfId) {
   if (stock(state).some((b) => b.position?.shelfId === shelfId)) {
     throw new Error("Cette étagère contient des bouteilles : déplacez-les d'abord.");
   }
-  shelf.deletedAt = shelf.updatedAt = now();
+  shelf.deletedAt = now();
+  stamp(shelf);
 }
 
 export function freeSlots(state, from = null) {
@@ -98,31 +105,37 @@ export function addBottles(state, fields, quantity = 1, from = null) {
 }
 
 export function updateBottle(state, id, fields) {
-  Object.assign(findBottle(state, id), clean(fields), { updatedAt: now() });
+  const bottle = findBottle(state, id);
+  Object.assign(bottle, clean(fields));
+  stamp(bottle);
 }
 
 export function moveBottle(state, id, position) {
-  const bottle = findBottle(state, id);
+  const bottle = findInStock(state, id);
   if (position) {
     const shelf = findShelf(state, position.shelfId);
     if (!(position.slot >= 0 && position.slot < shelf.levels[position.level])) throw new Error('Emplacement inexistant.');
     const other = bottleAt(state, position.shelfId, position.level, position.slot);
     // Emplacement occupé : les deux bouteilles échangent leurs places.
-    if (other && other.id !== id) Object.assign(other, { position: bottle.position, updatedAt: now() });
+    if (other && other.id !== id) {
+      other.position = bottle.position;
+      stamp(other);
+    }
   }
-  Object.assign(bottle, { position: position ? { ...position } : null, updatedAt: now() });
+  bottle.position = position ? { ...position } : null;
+  stamp(bottle);
 }
 
 export function drinkBottle(state, id, rating = null, comment = '') {
-  Object.assign(findBottle(state, id), {
-    position: null, consumedAt: now(), updatedAt: now(),
-    rating: rating || null, comment: String(comment).trim(),
-  });
+  const bottle = findInStock(state, id);
+  Object.assign(bottle, { position: null, consumedAt: now(), rating: rating || null, comment: String(comment).trim() });
+  stamp(bottle);
 }
 
 export function deleteBottle(state, id) {
   const bottle = findBottle(state, id);
-  bottle.deletedAt = bottle.updatedAt = now();
+  bottle.deletedAt = now();
+  stamp(bottle);
 }
 
 export const isDue = (bottle, year = new Date().getFullYear()) => Boolean(bottle.drinkTo) && bottle.drinkTo <= year + 1;
@@ -136,19 +149,83 @@ export function matches(bottle, query, color = '', dueOnly = false) {
   return fold(query).split(/\s+/).every((word) => haystack.includes(word));
 }
 
-// Vérifie un fichier importé et n'en conserve que les champs connus.
+// Texte identique pour deux états équivalents, quel que soit l'ordre des objets et des clés.
+export function canonical(value) {
+  if (Array.isArray(value)) {
+    const items = value.map(canonical);
+    return `[${(value[0]?.id ? items.sort() : items).join()}]`;
+  }
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).filter((k) => value[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`).join()}}`;
+  }
+  return JSON.stringify(value);
+}
+
+// Fusionne deux états : pour chaque objet, la modification la plus récente l'emporte.
+// Le résultat ne dépend pas de l'ordre des arguments, donc les deux téléphones convergent.
+export function merge(a, b) {
+  const state = structuredClone({ version: 1, shelves: latest(a.shelves, b.shelves), bottles: latest(a.bottles, b.bottles) });
+  repair(state);
+  state.shelves.sort((x, y) => x.name.localeCompare(y.name, 'fr') || compare(x.id, y.id));
+  return state;
+}
+
+const compare = (x, y) => (x < y ? -1 : Number(x > y));
+
+function latest(a, b) {
+  const byId = new Map();
+  for (const item of [...a, ...b]) {
+    const known = byId.get(item.id);
+    const order = known ? compare(item.updatedAt, known.updatedAt) || compare(canonical(item), canonical(known)) : 1;
+    if (order > 0) byId.set(item.id, item);
+  }
+  return [...byId.values()].sort((x, y) => compare(x.id, y.id));
+}
+
+// Corrige ce que deux modifications séparées peuvent rendre incohérent.
+function repair(state) {
+  const names = new Set();
+  for (const shelf of shelves(state)) {
+    if (names.has(shelf.name)) {
+      const used = new Set(shelves(state).map((s) => s.name));
+      let n = 0;
+      while (used.has(shelfName(n))) n++;
+      shelf.name = shelfName(n);
+      shelf.updatedAt = after(shelf.updatedAt);
+    }
+    names.add(shelf.name);
+  }
+  // Même emplacement choisi deux fois : la dernière bouteille rangée le garde, l'autre devient « non rangée ».
+  const taken = new Set();
+  const recentFirst = stock(state).filter((b) => b.position)
+    .sort((x, y) => compare(y.updatedAt, x.updatedAt) || compare(x.id, y.id));
+  for (const bottle of recentFirst) {
+    const { shelfId, level, slot } = bottle.position;
+    const shelf = shelves(state).find((s) => s.id === shelfId);
+    const key = `${shelfId}/${level}/${slot}`;
+    if (shelf && slot >= 0 && slot < shelf.levels[level] && !taken.has(key)) {
+      taken.add(key);
+    } else {
+      bottle.position = null;
+      bottle.updatedAt = after(bottle.updatedAt);
+    }
+  }
+}
+
+// Vérifie un fichier importé ou reçu avant de l'utiliser.
 export function parseBackup(text) {
   const fail = () => { throw new Error("Ce fichier n'est pas une sauvegarde de cave valide."); };
   let data;
   try { data = JSON.parse(text); } catch { fail(); }
   if (data?.version !== 1 || !Array.isArray(data.shelves) || !Array.isArray(data.bottles)) fail();
   const isId = (v) => typeof v === 'string' && v.length > 0;
+  const isDate = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v) && !Number.isNaN(Date.parse(v));
   for (const s of data.shelves) {
-    if (!isId(s?.id) || typeof s.name !== 'string' || !Array.isArray(s.levels)
+    if (!isId(s?.id) || !isDate(s.updatedAt) || typeof s.name !== 'string' || !Array.isArray(s.levels)
       || !s.levels.every((c) => Number.isInteger(c) && c >= 1 && c <= MAX_CAPACITY)) fail();
   }
   for (const b of data.bottles) {
-    if (!isId(b?.id) || typeof b.name !== 'string' || !(b.color in COLORS)) fail();
+    if (!isId(b?.id) || !isDate(b.updatedAt) || (b.consumedAt && !isDate(b.consumedAt)) || typeof b.name !== 'string' || !(b.color in COLORS)) fail();
     const p = b.position;
     if (p && !(isId(p.shelfId) && Number.isInteger(p.level) && Number.isInteger(p.slot))) fail();
     for (const key of NUMBER_FIELDS) if (b[key] != null && !Number.isFinite(b[key])) fail();
@@ -177,5 +254,11 @@ function findShelf(state, id) {
 function findBottle(state, id) {
   const bottle = state.bottles.find((b) => b.id === id && !b.deletedAt);
   if (!bottle) throw new Error('Bouteille introuvable.');
+  return bottle;
+}
+
+function findInStock(state, id) {
+  const bottle = findBottle(state, id);
+  if (bottle.consumedAt) throw new Error('Cette bouteille a déjà été bue.');
   return bottle;
 }

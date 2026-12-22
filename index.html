@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
   <meta name="theme-color" content="#5b1a2b">
   <title>Cave à vin</title>
   <link rel="manifest" href="manifest.webmanifest">
@@ -15,6 +15,7 @@
   <header>
     <h1>Cave à vin</h1>
     <span id="count"></span>
+    <button type="button" id="sync" hidden></button>
     <button type="button" id="add" class="primary">+ Ajouter</button>
   </header>
   <nav>

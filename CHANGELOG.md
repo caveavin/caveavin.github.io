@@ -5,6 +5,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## Non publié
 
+## 0.3.0 - 2026-12-22
+
+### Ajouté
+
+- Synchronisation entre appareils par un dépôt GitHub privé, avec fusion des modifications.
+
 ### Modifié
 
 - Une nouvelle cave commence avec une étagère de 4 niveaux de 8 emplacements.

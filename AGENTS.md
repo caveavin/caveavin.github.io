@@ -7,8 +7,11 @@ Ces règles s'ajoutent à [CONTRIBUTING.md](CONTRIBUTING.md), à lire avant tout
 - Écrire dans le dépôt un secret, un jeton, une adresse e-mail ou des données réelles de cave, même dans un test,
   un exemple, un message de commit ou une capture d'écran.
 - Utiliser `innerHTML`, `eval` ou un équivalent, ou assouplir la Content-Security-Policy de `index.html`.
+  Seule exception admise : `connect-src https://api.github.com`, pour la synchronisation.
 - Affaiblir, ignorer ou supprimer un test pour le faire passer.
 - Réécrire l'historique publié ou forcer un envoi.
+- Afficher, journaliser ou exporter le jeton de synchronisation, ou l'envoyer ailleurs qu'à `api.github.com`.
+- Permettre la synchronisation avec un dépôt public.
 
 ## Accord explicite d'une personne requis
 

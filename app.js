@@ -1,7 +1,9 @@
 import * as cave from './model.js';
+import { isRepo, synchronize } from './sync.js';
 import { VERSION } from './version.js';
 
 const KEY = 'cave-a-vin';
+const SYNC_KEY = 'cave-a-vin-synchro'; // dépôt et jeton, sur cet appareil uniquement
 const CAPACITY = 8; // emplacements par niveau d'une nouvelle étagère
 const $ = (selector) => document.querySelector(selector);
 
@@ -35,14 +37,59 @@ function change(action) {
   const before = JSON.stringify(state);
   try {
     action();
-    localStorage.setItem(KEY, JSON.stringify(state));
+    save();
   } catch (error) {
     state = JSON.parse(before);
     alert(error.message);
     return false;
   }
   render();
+  scheduleSync(3000);
   return true;
+}
+
+const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+
+const sync = { timer: 0, running: false, again: false, error: null, last: null };
+const syncConfig = () => JSON.parse(localStorage.getItem(SYNC_KEY) ?? 'null');
+
+function scheduleSync(delay = 0) {
+  if (!syncConfig()) return;
+  clearTimeout(sync.timer);
+  sync.timer = setTimeout(runSync, delay);
+}
+
+async function runSync() {
+  const config = syncConfig();
+  if (!config) return;
+  if (sync.running) { sync.again = true; return; }
+  sync.running = true;
+  renderSync();
+  try {
+    const result = await synchronize(state, config);
+    // La cave a pu être modifiée pendant l'échange : on fusionne au lieu de remplacer.
+    const next = cave.merge(state, result);
+    if (cave.canonical(next) !== cave.canonical(state)) {
+      state = next;
+      save();
+      render();
+    }
+    Object.assign(sync, { error: null, last: new Date() });
+  } catch (error) {
+    sync.error = error;
+  }
+  sync.running = false;
+  renderSync();
+  if (sync.again) { sync.again = false; scheduleSync(); }
+}
+
+function renderSync() {
+  const node = $('#sync');
+  node.hidden = !syncConfig();
+  const time = sync.last?.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  if (sync.running) node.textContent = 'Synchronisation…';
+  else if (sync.error) node.textContent = sync.error.offline ? 'Hors ligne' : '⚠ Synchro en échec';
+  else node.textContent = time ? `Synchronisé à ${time}` : 'Synchroniser';
 }
 
 const label = (b) => [b.name, b.vintage].filter(Boolean).join(' ');
@@ -53,6 +100,7 @@ function render() {
   const bottles = cave.stock(state);
   $('#count').textContent = `${bottles.length} bouteille${bottles.length > 1 ? 's' : ''}`;
   for (const tab of document.querySelectorAll('nav button')) tab.classList.toggle('active', tab.dataset.view === view);
+  if (moving && !bottles.some((b) => b.id === moving)) moving = null; // bue ou supprimée sur l'autre téléphone
   $('#filters').hidden = view === 'settings' || view === 'history';
   $('#moving').hidden = !moving;
   if (moving) {
@@ -148,13 +196,44 @@ function renderSettings() {
   return [
     ...shelfSettings,
     button('Ajouter une étagère', () => change(() => cave.addShelf(state, CAPACITY))),
+    el('h2', { textContent: 'Synchronisation' }),
+    el('p', { textContent: syncConfig() ? `Dépôt : ${syncConfig().repo}` : 'Partagez la cave entre plusieurs appareils au moyen d\'un dépôt GitHub privé.' }),
+    button(syncConfig() ? 'Changer le dépôt ou le jeton' : 'Configurer', openSyncForm),
+    syncConfig() && button('Arrêter la synchronisation', () => {
+      if (!confirm('Arrêter la synchronisation et effacer le jeton de cet appareil ? La cave reste enregistrée ici.')) return;
+      localStorage.removeItem(SYNC_KEY);
+      Object.assign(sync, { error: null, last: null });
+      renderSync();
+      render();
+    }, 'danger'),
     el('h2', { textContent: 'Sauvegarde' }),
-    el('p', { textContent: "Les données restent sur cet appareil. Exportez-les régulièrement : vider les données du navigateur les efface." }),
+    el('p', { textContent: "Une copie des données reste sur cet appareil. Exportez-la régulièrement : vider les données du navigateur les efface." }),
     button('Exporter la cave', exportBackup),
     button('Importer une sauvegarde', () => file.click()),
     file,
     el('p', { className: 'empty', id: 'version', textContent: `Version ${VERSION}` }),
-  ];
+  ].filter(Boolean);
+}
+
+function openSyncForm() {
+  const repo = el('input', { value: syncConfig()?.repo ?? '', placeholder: 'propriétaire/nom', required: true, autocapitalize: 'none', autocomplete: 'off', spellcheck: false });
+  const token = el('input', { type: 'password', required: true, autocomplete: 'off' });
+  showDialog(el('form', {
+    onsubmit: (e) => {
+      e.preventDefault();
+      const config = { repo: repo.value.trim(), token: token.value.trim() };
+      if (!isRepo(config.repo)) { alert('Indiquez le dépôt sous la forme propriétaire/nom.'); return; }
+      localStorage.setItem(SYNC_KEY, JSON.stringify(config));
+      closeDialog();
+      render();
+      runSync();
+    },
+  },
+  el('h2', { textContent: 'Synchronisation' }),
+  el('label', { textContent: 'Dépôt GitHub privé' }, repo),
+  el('label', { textContent: 'Jeton limité à ce dépôt' }, token),
+  el('p', { textContent: 'Le jeton reste sur cet appareil et n\'est envoyé qu\'à GitHub.' }),
+  el('div', { className: 'actions' }, el('button', { textContent: 'Enregistrer', className: 'primary' }), button('Annuler', closeDialog))));
 }
 
 function exportBackup() {
@@ -168,7 +247,11 @@ async function importBackup(event) {
   if (!file) return;
   try {
     const data = cave.parseBackup(await file.text());
-    if (confirm('Remplacer toute la cave actuelle par cette sauvegarde ?')) change(() => { state = data; });
+    if (syncConfig()) {
+      if (confirm('Fusionner cette sauvegarde avec la cave synchronisée ? Les modifications les plus récentes sont conservées.')) {
+        change(() => { state = cave.merge(state, data); });
+      }
+    } else if (confirm('Remplacer toute la cave actuelle par cette sauvegarde ?')) change(() => { state = data; });
   } catch (error) {
     alert(error.message);
   }
@@ -265,9 +348,17 @@ $('#search').oninput = (e) => { filters.query = e.target.value; render(); };
 $('#color').append(...Object.entries(cave.COLORS).map(([value, textContent]) => el('option', { value, textContent })));
 $('#color').onchange = (e) => { filters.color = e.target.value; render(); };
 $('#due').onchange = (e) => { filters.due = e.target.checked; render(); };
+$('#sync').onclick = () => {
+  if (sync.error) alert(sync.error.message);
+  runSync();
+};
+addEventListener('online', () => scheduleSync());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleSync(); });
 // Recharge les données si un autre onglet les a modifiées.
 addEventListener('storage', (e) => { if (e.key === KEY) { state = load(); render(); } });
 
 render();
+renderSync();
+scheduleSync();
 navigator.serviceWorker?.register('sw.js');
 navigator.storage?.persist?.();
