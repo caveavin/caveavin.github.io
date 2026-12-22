@@ -18,7 +18,7 @@ exists in a conversation is lost for the next person.
 
 ## Issues
 
-- Every feature, fix or improvement is linked to an issue, with a category from
+- Every feature, fix or improvement is linked to an issue, with a type and label from
   [CONTRIBUTING.md](.github/CONTRIBUTING.md#issues). If the maintainer asks for a change that has none, open it first.
 - An open issue is not a permission to start: the maintainer chooses what to work on. Never start an issue labeled `idea`,
   and never remove that label without their decision.

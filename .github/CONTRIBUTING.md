@@ -5,17 +5,19 @@ Bug reports and suggestions are welcome.
 ## Issues
 
 Every feature, fix or improvement starts from an issue, which explains the need. Search the existing ones first. Each issue
-has one category:
+has one GitHub type, and a label when the type is not precise enough:
 
-| Label | Use it for | Changelog section |
-|---|---|---|
-| `feature` | Something the app cannot do yet | Added |
-| `bug` | Something that does not work as expected | Fixed |
-| `enhancement` | Improvement of something that already exists | Changed |
-| `documentation` | Guides and technical documentation | Changed, if useful to readers |
-| `maintenance` | Tests, tooling, workflows, refactoring or hardening | Changed or Security |
+| Type | Label | Use it for | Changelog section |
+|---|---|---|---|
+| `Feature` | | Something the app cannot do yet | Added |
+| `Feature` | `enhancement` | Improvement of something that already exists | Changed |
+| `Bug` | | Something that does not work as expected | Fixed |
+| `Task` | `documentation` | Guides and technical documentation | Changed, if useful to readers |
+| `Task` | `maintenance` | Tests, tooling, workflows, refactoring or hardening | Changed or Security |
 
-`idea` is added to a category when nothing is decided yet. Work only starts once the maintainer has removed this label.
+The issue forms set both. On the command line: `gh issue create --type Task --label maintenance`.
+
+The `idea` label is added when nothing is decided yet. Work only starts once the maintainer has removed it.
 
 - One issue per need. A problem found along the way gets its own issue, unless it blocks the current one.
 - The list of open issues is the only list of planned work: do not keep another one in the documentation.
@@ -25,7 +27,7 @@ has one category:
 
 ## Submitting a change
 
-1. Choose or open the issue, then create a branch from `main`, named after the category and the subject, such as
+1. Choose or open the issue, then create a branch from `main`, named after the kind of change and the subject, such as
    `feature/label-photo` or `fix/search-accents`.
 2. Change the code, and add a unit test for any new rule. Add an end-to-end test for a new user journey.
 3. Check that the tests pass (see the [README](../README.md#tests)).
