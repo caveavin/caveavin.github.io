@@ -1,6 +1,7 @@
 name: Suggest a feature
 description: Something the app cannot do yet
-labels: [feature, idea]
+type: Feature
+labels: [idea]
 body:
   - type: markdown
     attributes:

@@ -13,7 +13,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ### Changed
 
-- Every change starts from an issue with a category. The project rules, scope and repository settings are documented.
+- Every change starts from an issue with a type. The project rules, scope and repository settings are documented.
 
 ### Security
 

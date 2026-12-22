@@ -1,5 +1,6 @@
 name: Maintenance
 description: Tests, tooling, workflows, refactoring or hardening
+type: Task
 labels: [maintenance]
 body:
   - type: markdown
