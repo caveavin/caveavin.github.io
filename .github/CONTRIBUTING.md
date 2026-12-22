@@ -8,7 +8,7 @@ Bug reports and suggestions are welcome. For a significant change, please open a
 2. Change the code, and add a unit test for any new rule. Add an end-to-end test for a new user journey.
 3. Check that the tests pass (see the [README](../README.md#tests)).
 4. Update `docs/` if needed, and the "Unreleased" section of the [changelog](../CHANGELOG.md).
-5. Open a pull request.
+5. Open a pull request. `main` only accepts changes that way, once the `test` and `e2e` checks pass.
 
 ## Principles
 
@@ -29,12 +29,11 @@ The project follows [SemVer](https://semver.org/): `MAJOR.MINOR.PATCH`.
 - **Minor**: a new feature compatible with existing data.
 - **Major**: a breaking change, for example to the backup format. Before 1.0.0, it goes in the minor number.
 
-To publish a release from an up-to-date `main`:
+To publish a release, first run `python3 scripts/version.py X.Y.Z` in a pull request. Once it is merged:
 
-    python3 scripts/version.py X.Y.Z
-    git commit -am "Release X.Y.Z"
+    git switch main && git pull
     git tag -a vX.Y.Z -m "Version X.Y.Z"
-    git push origin main vX.Y.Z
+    git push origin vX.Y.Z
 
 GitHub then checks the version numbers, runs the tests and creates the release with the notes from the changelog.
 Deploying the app remains a separate manual step.

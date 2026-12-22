@@ -10,6 +10,7 @@ These rules come on top of [CONTRIBUTING.md](.github/CONTRIBUTING.md), which mus
   The only accepted exception is `connect-src https://api.github.com`, for synchronization.
 - Weakening, skipping or removing a test to make it pass.
 - Rewriting published history or force-pushing.
+- Committing to `main` directly, or bypassing or loosening its protection. Every change goes through a pull request.
 - Displaying, logging or exporting the synchronization token, or sending it anywhere other than `api.github.com`.
 - Allowing synchronization with a public repository.
 
