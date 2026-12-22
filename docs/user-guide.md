@@ -33,7 +33,7 @@ Five tabs, at the bottom of the screen on a phone and on the left on a computer:
 | Tab | Content |
 |---|---|
 | "Cellar" | The map of the wine shelves, with the number of bottles and those to drink soon |
-| "Bottles" | The wines, with their number of bottles in the cellar and consumed and their average rating, and the search |
+| "Wines" | The wines, with their number of bottles in the cellar and consumed and their average rating, and the search |
 | "Wishes" | The wines you would like to buy |
 | "Consumed" | The bottles you drank, by month |
 | "Settings" | Cellar, wine shelves, synchronization, backups, language and "About" |
@@ -85,7 +85,7 @@ Update every device before creating a cellar: an older version of the app only s
 
 ## Wines
 
-Bottles with the same name, vintage, color, estate and appellation belong to the same wine. In "Bottles", tap a wine to see
+Bottles with the same name, vintage, color, estate and appellation belong to the same wine. In "Wines", tap a wine to see
 its bottles, in the cellar and consumed, and its average rating. From a bottle, use "See the wine".
 
 - **Common to all the bottles**: the name, vintage, color, estate, appellation, drinking window and "Notes about the wine".
@@ -100,9 +100,9 @@ its bottles, in the cellar and consumed, and its average rating. From a bottle, 
 In "Cellar", each bottle shows the last two digits of its vintage. An orange dot marks the bottles to drink by the end of
 next year at the latest.
 
-- **Filters**: "Drink soon" and the colors work in "Cellar", where the other bottles fade, and in "Bottles". Tap a filter
+- **Filters**: "Drink soon" and the colors work in "Cellar", where the other bottles fade, and in "Wines". Tap a filter
   again to remove it.
-- **Search**: in "Bottles", it covers the name, estate, appellation, vintage and notes, and ignores accents. Tap a wine,
+- **Search**: in "Wines", it covers the name, estate, appellation, vintage and notes, and ignores accents. Tap a wine,
   then "See in the cellar" to find its bottles.
 
 ## Wishlist
