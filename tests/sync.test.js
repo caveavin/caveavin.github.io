@@ -1,6 +1,6 @@
 // Synchronization against an in-memory fake GitHub: no network access.
-import * as cave from '../model.js';
-import { isRepo, synchronize } from '../sync.js';
+import * as cave from '../app/model.js';
+import { isRepo, synchronize } from '../app/sync.js';
 import { equal, rejects, report, test } from './harness.js';
 
 const config = { repo: 'exemple/cave-data', token: 'jeton-fictif' };

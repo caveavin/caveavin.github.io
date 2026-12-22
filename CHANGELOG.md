@@ -12,6 +12,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 ### Changed
 
 - Documentation, code comments, tests and tooling are now in English. The app interface stays in French.
+- App files moved to `app/`, contributing and security policies to `.github/`.
 
 ## 0.4.0 - 2026-12-22
 

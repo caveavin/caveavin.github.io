@@ -2,7 +2,6 @@ cave-*.json
 .env
 __pycache__/
 node_modules/
-_site/
 .DS_Store
 .idea/
 .vscode/

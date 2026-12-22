@@ -6,8 +6,8 @@ Bug reports and suggestions are welcome. For a significant change, please open a
 
 1. Create a branch from `main`.
 2. Change the code, and add a test if a rule in `model.js` or `sync.js` changes.
-3. Check that the tests pass (see the [README](README.md#tests)).
-4. Update `docs/` if needed, and the "Unreleased" section of the [changelog](CHANGELOG.md).
+3. Check that the tests pass (see the [README](../README.md#tests)).
+4. Update `docs/` if needed, and the "Unreleased" section of the [changelog](../CHANGELOG.md).
 5. Open a pull request.
 
 ## Principles
@@ -15,7 +15,7 @@ Bug reports and suggestions are welcome. For a significant change, please open a
 - No dependency and no build step without a solid reason.
 - Cellar rules go in `model.js`, synchronization in `sync.js` and the interface in `app.js`.
 - User input is displayed with `textContent`, never with `innerHTML`.
-- A new app file must also be added to the list in `sw.js` and to the `pages.yml` workflow.
+- Everything in `app/` is published. A new app file must also be added to the list in `app/sw.js`.
 - No real data, backup or token in the repository: use fictional bottles.
 - Documentation, code and comments are in English. The app interface is in French.
 
@@ -44,4 +44,4 @@ It is accepted under these conditions:
 - disclose it in the pull request;
 - review, understand and test the submitted code: its author remains responsible for it;
 - never give the assistant a token or real data;
-- make sure the assistant follows [AGENTS.md](AGENTS.md).
+- make sure the assistant follows [AGENTS.md](../AGENTS.md).

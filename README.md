@@ -23,8 +23,8 @@ It works offline, with no mandatory account, no dependency and no build step.
 | [User guide](docs/user-guide.md) | Installing the app, managing bottles, setting up synchronization |
 | [Troubleshooting](docs/troubleshooting.md) | Messages, expired token, lost phone, recovering data |
 | [Technical documentation](docs/technical.md) | Architecture, data format, merge rules, design choices |
-| [Security](SECURITY.md) | Security model, accepted risks, reporting a vulnerability |
-| [Contributing](CONTRIBUTING.md) | Submitting a change, publishing a release |
+| [Security](.github/SECURITY.md) | Security model, accepted risks, reporting a vulnerability |
+| [Contributing](.github/CONTRIBUTING.md) | Submitting a change, publishing a release |
 | [Changelog](CHANGELOG.md) | Changes in each version |
 
 ## Data and privacy
@@ -32,13 +32,23 @@ It works offline, with no mandatory account, no dependency and no build step.
 Data stays in the browser. Without synchronization, it is not sent anywhere. With synchronization, it only goes to the
 private GitHub repository you choose. Clearing the browser's data erases the local copy, so export your cellar regularly.
 
+## Project layout
+
+| Path | Content |
+|---|---|
+| `app/` | The app, deployed as is |
+| `tests/` | Tests, and one sample file per data format |
+| `docs/` | Documentation |
+| `scripts/` | Version management |
+| `.github/` | Workflows, templates, contributing and security policies |
+
 ## Running locally
 
 Python 3 is enough:
 
     python3 -m http.server 8000 --bind 127.0.0.1
 
-Then open <http://localhost:8000>.
+Then open <http://localhost:8000/app/>.
 
 ## Tests
 

@@ -1,12 +1,12 @@
 # Instructions for AI assistants
 
-These rules come on top of [CONTRIBUTING.md](CONTRIBUTING.md), which must be read before any change.
+These rules come on top of [CONTRIBUTING.md](.github/CONTRIBUTING.md), which must be read before any change.
 
 ## Forbidden
 
 - Writing a secret, a token, an email address or real cellar data to the repository, even in a test, an example, a
   commit message or a screenshot.
-- Using `innerHTML`, `eval` or an equivalent, or loosening the Content-Security-Policy in `index.html`.
+- Using `innerHTML`, `eval` or an equivalent, or loosening the Content-Security-Policy in `app/index.html`.
   The only accepted exception is `connect-src https://api.github.com`, for synchronization.
 - Weakening, skipping or removing a test to make it pass.
 - Rewriting published history or force-pushing.
@@ -27,7 +27,7 @@ These rules come on top of [CONTRIBUTING.md](CONTRIBUTING.md), which must be rea
 
 ## Changing the data format
 
-The format (`FORMAT` in `model.js`) is separate from the app version. Two phones may run two different versions: no
+The format (`FORMAT` in `app/model.js`) is separate from the app version. Two phones may run two different versions: no
 data may be lost in that case.
 
 - Prefer adding an optional field or section, which does not change `FORMAT`. The code must accept its absence.
