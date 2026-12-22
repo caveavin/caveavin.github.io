@@ -452,6 +452,58 @@ def several_cellars(firefox):
         equal([page.js("return $('dialog').open && Boolean($('dialog form'))"), cellars()], [False, ['Ma cave', 'Maison de campagne']])
 
 
+def wishlist(firefox):
+    page = Page(firefox)
+    wishes = "tab('wishes'); return [...document.querySelectorAll('.wish')].map(title)"
+    more = "const fill = (fields) => { for (const [k, v] of Object.entries(fields)) $(`dialog [name=${k}]`).value = v; };"
+
+    def wait_for(condition, what):
+        deadline = time.time() + 12
+        while not condition():
+            if time.time() > deadline:
+                raise AssertionError(f'timed out waiting for: {what}')
+            time.sleep(.1)
+
+    with two_devices() as (hub, first, second):
+        def shared():
+            return json.loads(base64.b64decode(hub.content)).get('wishes', [])
+
+        page.open(first)
+        page.js("add(0, { name: 'Vin maison', vintage: 2020 });" + SET_UP)
+        page.status('Synchronisé', 'the first upload')
+        page.js("tab('plan'); $('#cellar').click(); press('Nouvelle cave'); $('dialog input').value = 'Chalet'; press('Enregistrer')")
+
+        # Typed while another cellar is displayed: saved with the first one, and shared.
+        page.js(more + "tab('wishes'); $('#add').click(); fill({ name: 'Rêve', price: 30, where: 'Caviste', quantity: 3 }); press('Enregistrer')")
+        equal(page.js(wishes), ['Rêve'])
+        wait_for(lambda: [w['name'] for w in shared()] == ['Rêve'], 'the shared wishlist')
+
+        # From a bottle: its details are copied, not its price.
+        page.js("tab('plan'); $('#cellar').click(); press('Ma cave')")
+        page.js("tab('plan'); slot(0).click(); press('Ajouter aux envies'); press('Enregistrer')")
+        equal(page.js(wishes), ['Rêve', 'Vin maison 2020'])
+        page.js("document.querySelectorAll('.wish')[1].click(); press('Supprimer')")
+        page.confirm('Supprimer')
+        equal(page.js(wishes), ['Rêve'])
+
+        wait_for(lambda: any(w.get('deletedAt') for w in shared()), 'the removal to be sent')
+
+        # Bought on the other device, for the other cellar.
+        page.open(second)
+        page.js(SET_UP)
+        wait_for(lambda: page.js(wishes) == ['Rêve'], 'the wishlist on the other device')
+        wait_for(lambda: page.js("tab('wishes'); $('.wish').click(); press(\"Je l'ai acheté\"); return $('dialog select')?.options.length") == 2, 'the choice of the cellar')
+        equal(page.js("return [$('dialog [name=quantity]').value, $('dialog [name=price]').value]"), ['3', ''])
+        page.js("const s = $('dialog select'); s.value = [...s.options].find((o) => o.textContent === 'Chalet').value; press('Enregistrer')")
+        equal(page.js(wishes), [])
+        equal(page.names(), ['Vin maison 2020'])
+        page.js("tab('plan'); $('#cellar').click(); press('Chalet')")
+        page.count(3, 'the bottles bought')
+        wait_for(lambda: all(w.get('deletedAt') for w in shared()), 'the purchase to be sent')
+        page.open(first)
+        wait_for(lambda: page.js(wishes) == [], 'the wine bought to leave the list')
+
+
 def run(scenario):
     firefox = None
     try:
@@ -466,8 +518,8 @@ def run(scenario):
 
 
 if __name__ == '__main__':
-    with ThreadPoolExecutor() as pool:
-        outcomes = list(pool.map(run, (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars)))
+    with ThreadPoolExecutor(max_workers=5) as pool:  # more browsers starting together can time out
+        outcomes = list(pool.map(run, (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, wishlist)))
     for text, _ in outcomes:
         print(text)
     sys.exit(not all(ok for _, ok in outcomes))

@@ -44,10 +44,13 @@ export function tried(work) {
   }
 }
 
+// The wishlist is saved with the first cellar, whatever the one displayed.
+export const FIRST = 'main';
+
 /** @param {string | null} name the first cellar has no name until it is renamed */
 export const cellarLabel = (name) => name ?? t('cellar.main');
 
-/** @param {Bottle} bottle */
+/** @param {Bottle | Wish} bottle */
 export const label = (bottle) => [bottle.name, bottle.vintage].filter(Boolean).join(' ');
 /** @param {Position | null} position */
 export const place = (position) => address(store.state, position) ?? t('plan.unplacedOne');
@@ -60,7 +63,7 @@ export const formatMonth = (date) => new Date(date).toLocaleDateString(locale(),
 /** @param {Date} date */
 export const formatTime = (date) => date.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 /**
- * @param {Bottle} a
- * @param {Bottle} b
+ * @param {Bottle | Wish} a
+ * @param {Bottle | Wish} b
  */
 export const compareNames = (a, b) => a.name.localeCompare(b.name, language()) || (a.vintage ?? 0) - (b.vintage ?? 0);

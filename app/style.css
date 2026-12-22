@@ -112,6 +112,7 @@ h1 small { display: block; font-size: .9rem; font-weight: 400; color: var(--soft
 .cap { flex: none; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; font-size: .85rem; font-weight: 650; }
 .tag { flex: none; font-size: .85rem; font-weight: 650; color: var(--due); }
 .stars { flex: none; color: var(--mark); }
+.amount { flex: none; display: grid; justify-items: end; font-size: .9rem; color: var(--soft); }
 
 /* Buttons */
 .primary, .tonal, .quiet:not(#sync), .danger:not(.row) { min-height: 3rem; padding: 0 1.4rem; border-radius: 1.5rem; font-weight: 650; text-align: center; }
@@ -129,16 +130,17 @@ main > .wide { max-width: 36rem; }
 
 /* Navigation: at the bottom on a phone, on the side of a wide screen */
 nav {
-  position: fixed; z-index: 3; inset: auto 0 0; display: grid; grid-template-columns: repeat(4, 1fr);
-  padding: .5rem .25rem calc(.5rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--card);
+  position: fixed; z-index: 3; inset: auto 0 0; display: flex; justify-content: space-around;
+  padding: .5rem .1rem calc(.5rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--card);
 }
-nav button { display: grid; justify-items: center; align-content: start; gap: .15rem; font-size: .8rem; font-weight: 500; color: var(--soft); }
-nav svg { width: 3.75rem; height: 2rem; padding: .25rem 0; border-radius: 1rem; }
+nav button { flex: 1 1 auto; display: grid; justify-items: center; align-content: start; gap: .15rem; font-size: .75rem; font-weight: 500; color: var(--soft); }
+nav svg { width: 3.5rem; height: 2rem; padding: .25rem 0; border-radius: 1rem; }
 nav [aria-current] { font-weight: 700; color: var(--ink); }
 nav [aria-current] svg { background: var(--tint); color: var(--wine); }
 @media (min-width: 48rem) {
   body { padding-left: calc(7.5rem + env(safe-area-inset-left)); padding-bottom: 7rem; }
-  nav { inset: 0 auto 0 0; width: calc(6.5rem + env(safe-area-inset-left)); grid-template-columns: 1fr; align-content: start; gap: 1.1rem; padding: 5rem .25rem 1rem calc(.25rem + env(safe-area-inset-left)); border: 0; }
+  nav { inset: 0 auto 0 0; width: calc(6.5rem + env(safe-area-inset-left)); flex-direction: column; justify-content: start; gap: 1.1rem; padding: 5rem .25rem 1rem calc(.25rem + env(safe-area-inset-left)); border: 0; }
+  nav button { flex: none; font-size: .8rem; }
   #add { bottom: 1.5rem; }
 }
 

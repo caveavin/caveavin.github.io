@@ -45,6 +45,15 @@ export function createStore(storage) {
       notify('user');
     },
 
+    // The same for any cellar, displayed or not.
+    changeIn(id, action) {
+      if (id === current) { store.change(action); return; }
+      const state = store.stateOf(id);
+      action(state);
+      storage.setItem(keyOf(id), JSON.stringify(state));
+      notify('user');
+    },
+
     // Replaces the whole state. "origin" is "user" or "sync".
     replace(next, origin) {
       if (store.blocked) throw store.problem;
@@ -155,7 +164,7 @@ export function createStore(storage) {
       notify('reload');
     },
 
-    isSavedUnder: (key) => key === keyOf(current) || key === INDEX,
+    isSavedUnder: (key) => key === keyOf(current) || key === KEY || key === INDEX,
   };
 
   // Two cellars with the same name could not be told apart.

@@ -5,6 +5,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+### Added
+
+- Wishlist, in the new "Wishes" tab: wines to buy, with maximum price, where to buy them and number wanted. Once bought, a wine
+  joins the chosen cellar.
+  ([#39](https://github.com/caveavin/caveavin.github.io/issues/39))
+- Tapping a consumed bottle shows its record.
+  ([#39](https://github.com/caveavin/caveavin.github.io/issues/39))
+
 ## 0.8.1 - 2026-12-22
 
 ### Fixed

@@ -1,6 +1,6 @@
 // Bottom sheets: records, forms, choices and confirmations.
 import { group, icon, iconButton, row } from './components.js';
-import { attempt, cellarLabel, formatPrice, label, place, store, syncer, tried, ui } from './context.js';
+import { attempt, cellarLabel, FIRST, formatDate, formatPrice, label, place, store, syncer, tried, ui } from './context.js';
 import { button, closeDialog, compact, el, showDialog, toast } from './dom.js';
 import { t } from './i18n.js';
 import * as cave from './model.js';
@@ -66,21 +66,42 @@ export function openCellarName(current, save) {
   actions(t('common.save'))));
 }
 
+/** @param {[string, unknown][]} rows those without a value are left out */
+const terms = (rows) => el('dl', {}, ...rows.filter(([, value]) => value)
+  .map(([term, value]) => el('div', {}, el('dt', { textContent: term }), el('dd', { textContent: value }))));
+
+/** @param {Bottle} bottle */
+export function openDrunk(bottle) {
+  const stars = cave.stars(bottle);
+  showDialog(
+    heading(label(bottle), [bottle.producer, bottle.appellation].filter(Boolean).join(' · ')),
+    terms([
+      [t('drink.date'), formatDate(bottle.consumedAt ?? '')],
+      [t('drink.rating'), stars && t('drink.stars', stars)],
+      [t('drink.comment'), bottle.comment],
+      [t('bottle.price'), bottle.price != null && formatPrice(bottle.price)],
+      [t('bottle.notes'), bottle.notes],
+    ]),
+    button(t('wish.add'), () => openWishForm(null, bottle), 'primary wide'),
+  );
+}
+
 /** @param {Bottle} bottle */
 export function openBottle(bottle) {
-  const rows = [
+  const { position } = bottle;
+  const details = terms([
     [t('bottle.location'), place(bottle.position)],
     [t('bottle.color'), t(`color.${bottle.color}`)],
     [t('bottle.window'), (bottle.drinkFrom || bottle.drinkTo) && `${bottle.drinkFrom ?? '…'} – ${bottle.drinkTo ?? '…'}`],
     [t('bottle.price'), bottle.price != null && formatPrice(bottle.price)],
     [t('bottle.notes'), bottle.notes],
-  ].filter(([, value]) => value);
-  const { position } = bottle;
+  ]);
   showDialog(...compact([
     heading(label(bottle), [bottle.producer, bottle.appellation].filter(Boolean).join(' · ')),
-    el('dl', {}, ...rows.map(([term, value]) => el('div', {}, el('dt', { textContent: term }), el('dd', { textContent: value })))),
+    details,
     button(t('bottle.drink'), () => openDrink(bottle), 'primary wide'),
     position && ui.view !== 'plan' && button(t('plan.show'), () => { ui.highlight = bottle.id; closeDialog(); ui.go('plan'); }, 'tonal wide'),
+    button(t('wish.add'), () => openWishForm(null, bottle), 'tonal wide'),
     el('div', { className: 'tools' },
       iconButton('move', t('bottle.move'), () => { ui.moving = bottle.id; ui.highlight = null; closeDialog(); ui.go('plan'); }),
       position && iconButton('unplace', t('bottle.unplace'), () => { closeDialog(); attempt((state) => cave.moveBottle(state, bottle.id, null)); }),
@@ -113,58 +134,158 @@ function openDrink(bottle) {
   showDialog(form);
 }
 
+// The form for a wine, in the cellar or in the wishlist.
 /**
- * @param {Bottle | null} bottle
- * @param {Position | null} position
+ * @param {object} options
+ * @param {string} options.title
+ * @param {Record<string, any>} options.current values shown at first
+ * @param {(Node | null)[]} [options.before] fields placed before the name
+ * @param {boolean} [options.quantity] whether to ask for a number of bottles
+ * @param {string} [options.quantityText]
+ * @param {(input: ReturnType<typeof inputs>) => Node[]} [options.main] other fields always visible
+ * @param {(input: ReturnType<typeof inputs>) => Node[]} options.more fields under "more details", after the usual ones
+ * @param {string[]} options.details names of the fields under "more details", opened if one is filled in
+ * @param {(fields: Fields) => boolean} options.save returns true to close the form
  */
-export function openForm(bottle, position = null) {
-  /** @type {Record<string, any>} */
-  const current = bottle ?? {};
+function openWineForm({ title, current, before = [], quantity = true, quantityText = t('bottle.quantity'), main = () => [], more, details, save }) {
+  const input = inputs(current);
+  const hidden = el('details', { open: ['producer', 'appellation', 'notes', ...details].some((name) => current[name]) },
+    el('summary', {}, el('span', { textContent: t('form.more') }), icon('down')),
+    input('producer', t('bottle.producer')),
+    input('appellation', t('bottle.appellation')),
+    ...more(input),
+    el('label', { className: 'field', textContent: t('bottle.notes') }, el('textarea', { name: 'notes', rows: 3, value: current.notes ?? '' })));
+  const form = el('form', {
+    onsubmit: (e) => {
+      e.preventDefault();
+      if (save(Object.fromEntries(new FormData(form)))) closeDialog();
+    },
+  },
+  heading(title),
+  ...before,
+  input('name', t('bottle.name'), 'text', { required: true, autofocus: true }),
+  el('fieldset', { className: 'choices' },
+    el('legend', { textContent: t('bottle.color') }),
+    ...cave.COLORS.map((color) => el('label', { className: 'chip' },
+      el('input', { type: 'radio', name: 'color', value: color, checked: color === (current.color ?? 'rouge') }),
+      el('span', { className: `dot ${color}` }), t(`color.${color}`)))),
+  el('div', { className: 'pair' },
+    input('vintage', t('bottle.vintage'), 'number', YEAR),
+    quantity && input('quantity', quantityText, 'number', { min: 1, max: 100, value: current.quantity ?? 1, required: true, inputMode: 'numeric' })),
+  ...main(input),
+  hidden,
+  actions(t('common.save')));
+  // An invalid field must be visible for the browser to explain the problem.
+  form.addEventListener('invalid', (e) => { if (hidden.contains(/** @type {Node} */ (e.target))) hidden.open = true; }, true);
+  showDialog(form);
+}
+
+const YEAR = { min: 1800, max: 2200, inputMode: 'numeric' };
+const PRICE = { min: 0, step: '0.01', inputMode: 'decimal' };
+
+/** @param {Record<string, any>} current */
+function inputs(current) {
   /**
    * @param {string} name
    * @param {string} text
    * @param {string} type
    * @param {Record<string, any>} extra
    */
-  const input = (name, text, type = 'text', extra = {}) => el('label', { className: 'field', textContent: text },
+  return (name, text, type = 'text', extra = {}) => el('label', { className: 'field', textContent: text },
     el('input', { name, type, value: current[name] ?? '', autocomplete: 'off', ...extra }));
-  const year = { min: 1800, max: 2200, inputMode: 'numeric' };
+}
+
+/** @param {ReturnType<typeof inputs>} input */
+const bottleDetails = (input) => [
+  el('div', { className: 'pair' }, input('drinkFrom', t('bottle.drinkFrom'), 'number', YEAR), input('drinkTo', t('bottle.drinkTo'), 'number', YEAR)),
+  input('price', t('bottle.priceInput'), 'number', PRICE),
+];
+
+/**
+ * @param {Bottle | null} bottle
+ * @param {Position | null} position
+ */
+export function openForm(bottle, position = null) {
   const loose = !bottle && position ? cave.unplaced(store.state) : [];
-  const more = el('details', { open: ['producer', 'appellation', 'price', 'drinkFrom', 'drinkTo', 'notes'].some((name) => current[name]) },
-    el('summary', {}, el('span', { textContent: t('form.more') }), icon('down')),
-    input('producer', t('bottle.producer')),
-    input('appellation', t('bottle.appellation')),
-    el('div', { className: 'pair' }, input('drinkFrom', t('bottle.drinkFrom'), 'number', year), input('drinkTo', t('bottle.drinkTo'), 'number', year)),
-    input('price', t('bottle.priceInput'), 'number', { min: 0, step: '0.01', inputMode: 'decimal' }),
-    el('label', { className: 'field', textContent: t('bottle.notes') }, el('textarea', { name: 'notes', rows: 3, value: bottle?.notes ?? '' })));
-  const form = el('form', {
-    onsubmit: (e) => {
-      e.preventDefault();
-      const fields = Object.fromEntries(new FormData(form));
-      const ok = attempt((state) => (bottle
-        ? cave.updateBottle(state, bottle.id, fields)
-        : cave.addBottles(state, fields, Number(fields.quantity), position)));
-      if (ok) closeDialog();
+  openWineForm({
+    title: bottle ? t('common.edit') : position ? t('form.addAt', place(position)) : t('form.addUnplaced'),
+    current: bottle ?? {},
+    before: [loose.length ? el('label', { className: 'field', textContent: t('form.existing') }, el('select', {
+      onchange: (e) => { if (attempt((state) => cave.moveBottle(state, e.target.value, position))) closeDialog(); },
+    }, el('option', { value: '', textContent: t('form.choose') }), ...loose.map((b) => el('option', { value: b.id, textContent: label(b) })))) : null],
+    quantity: !bottle,
+    more: bottleDetails,
+    details: ['price', 'drinkFrom', 'drinkTo'],
+    save: (fields) => attempt((state) => (bottle
+      ? cave.updateBottle(state, bottle.id, fields)
+      : cave.addBottles(state, fields, Number(fields.quantity), position))),
+  });
+}
+
+/** @param {Wish} wish */
+export function openWish(wish) {
+  showDialog(
+    heading(label(wish), [wish.producer, wish.appellation].filter(Boolean).join(' · ')),
+    terms([
+      [t('bottle.color'), t(`color.${wish.color}`)],
+      [t('wish.quantity'), wish.quantity],
+      [t('wish.maxPrice'), wish.price != null && formatPrice(wish.price)],
+      [t('wish.where'), wish.where],
+      [t('bottle.notes'), wish.notes],
+    ]),
+    button(t('wish.buy'), () => openPurchase(wish), 'primary wide'),
+    el('div', { className: 'tools' },
+      iconButton('edit', t('common.edit'), () => openWishForm(wish)),
+      iconButton('remove', t('common.delete'), () => ask(t('wish.confirmDelete'), t('common.delete'),
+        () => tried(() => store.changeIn(FIRST, (state) => cave.deleteWish(state, wish.id))), 'danger'), 'danger')),
+  );
+}
+
+// Without a wish, a new one is created. "from" is a bottle to copy.
+/**
+ * @param {Wish | null} wish
+ * @param {Bottle | null} from
+ */
+export function openWishForm(wish, from = null) {
+  const { name, color, vintage, producer, appellation } = from ?? {};
+  openWineForm({
+    title: wish ? t('common.edit') : t('wish.new'),
+    current: wish ?? { name, color, vintage, producer, appellation },
+    quantityText: t('wish.quantity'),
+    main: (input) => [input('price', t('wish.maxPriceInput'), 'number', PRICE), input('where', t('wish.where'))],
+    more: () => [],
+    details: [],
+    save: (fields) => {
+      const saved = tried(() => store.changeIn(FIRST, (state) => { if (wish) cave.updateWish(state, wish.id, fields); else cave.addWish(state, fields); }));
+      if (saved && from) { closeDialog(); toast(t('wish.added')); }
+      return saved;
     },
-  },
-  heading(bottle ? t('common.edit') : position ? t('form.addAt', place(position)) : t('form.addUnplaced')),
-  loose.length ? el('label', { className: 'field', textContent: t('form.existing') }, el('select', {
-    onchange: (e) => { if (attempt((state) => cave.moveBottle(state, e.target.value, position))) closeDialog(); },
-  }, el('option', { value: '', textContent: t('form.choose') }), ...loose.map((b) => el('option', { value: b.id, textContent: label(b) })))) : null,
-  input('name', t('bottle.name'), 'text', { required: true, autofocus: true }),
-  el('fieldset', { className: 'choices' },
-    el('legend', { textContent: t('bottle.color') }),
-    ...cave.COLORS.map((color) => el('label', { className: 'chip' },
-      el('input', { type: 'radio', name: 'color', value: color, checked: color === (bottle?.color ?? 'rouge') }),
-      el('span', { className: `dot ${color}` }), t(`color.${color}`)))),
-  el('div', { className: 'pair' },
-    input('vintage', t('bottle.vintage'), 'number', year),
-    bottle ? null : input('quantity', t('bottle.quantity'), 'number', { min: 1, max: 100, value: 1, required: true, inputMode: 'numeric' })),
-  more,
-  actions(t('common.save')));
-  // An invalid field must be visible for the browser to explain the problem.
-  form.addEventListener('invalid', (e) => { if (more.contains(/** @type {Node} */ (e.target))) more.open = true; }, true);
-  showDialog(form);
+  });
+}
+
+// The wine joins the chosen cellar, then leaves the wishlist. The maximum price is not the price paid: it is not copied.
+/** @param {Wish} wish */
+function openPurchase(wish) {
+  const cellars = store.cellars();
+  const choice = el('select', { name: 'cellar' }, ...cellars.map(({ id, name }) => el('option', { value: id, textContent: cellarLabel(name) })));
+  choice.value = store.current;
+  openWineForm({
+    title: t('wish.buy'),
+    current: { ...wish, price: null },
+    before: [cellars.length > 1 ? el('label', { className: 'field', textContent: t('wish.cellar') }, choice) : null],
+    more: bottleDetails,
+    details: [],
+    save: (fields) => {
+      const target = cellars.length > 1 ? choice.value : store.current;
+      const bought = tried(() => {
+        cave.findWish(store.stateOf(FIRST), wish.id); // it may have been bought from another device
+        store.changeIn(target, (state) => cave.addBottles(state, fields, Number(fields.quantity)));
+        store.changeIn(FIRST, (state) => cave.deleteWish(state, wish.id));
+      });
+      if (bought) { closeDialog(); toast(t('wish.bought', cellarLabel(store.cellars().find((c) => c.id === target)?.name ?? null))); }
+      return bought;
+    },
+  });
 }
 
 export function openSyncForm() {

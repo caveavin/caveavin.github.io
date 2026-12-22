@@ -1,7 +1,7 @@
 // Starts the app: language, redrawing and events.
 import { icon } from './components.js';
 import { cellarLabel, errorText, formatTime, label, store, syncer, ui } from './context.js';
-import { ask, openCellars, openForm, openMessage } from './dialogs.js';
+import { ask, openCellars, openForm, openMessage, openWishForm } from './dialogs.js';
 import { $, $$, closeDialog, el, toast } from './dom.js';
 import { codeOf } from './errors.js';
 import { isLanguage, language, preferredLanguage, setLanguage, t } from './i18n.js';
@@ -13,6 +13,7 @@ const LANGUAGE_KEY = 'cave-a-vin-language'; // on this device only: each person 
 /** @type {Record<string, () => string>} */
 const TITLES = {
   list: () => t('tab.list'),
+  wishes: () => t('tab.wishes'),
   history: () => t('history.title'),
   settings: () => t('tab.settings'),
   shelves: () => t('settings.shelves'),
@@ -53,7 +54,7 @@ function render() {
     const { color } = node.dataset;
     node.setAttribute('aria-pressed', String(color ? ui.filters.color === color : ui.filters.due));
   }
-  $('#add').hidden = !withBottles || Boolean(moving);
+  $('#add').hidden = !(withBottles || ui.view === 'wishes') || Boolean(moving);
   $('#moving').hidden = !moving;
   if (moving) $('#moving-text').textContent = t('plan.moving', label(moving));
   $('main').replaceChildren(...views[ui.view]());
@@ -156,7 +157,7 @@ addEventListener('popstate', (e) => {
 });
 $('#search-field').prepend(icon('search'));
 $('#cellar').onclick = openCellars;
-$('#add').onclick = () => openForm(null);
+$('#add').onclick = () => (ui.view === 'wishes' ? openWishForm(null) : openForm(null));
 $('#due-count').onclick = toggleDue;
 $('#cancel-move').onclick = () => { ui.moving = null; render(); };
 $('#search').oninput = () => { ui.filters.query = $('#search').value; render(); };
