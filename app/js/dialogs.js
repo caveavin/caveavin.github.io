@@ -244,7 +244,7 @@ function photoChoice() {
  */
 const readBack = async (photo, whole = null) => {
   const lines = mend(await readPhoto(new Blob([photo])));
-  const useful = Object.values(readBackLabel(lines)).some((value) => (Array.isArray(value) ? value.length : value));
+  const useful = Object.values(readDetails(lines)).some((value) => (Array.isArray(value) ? value.length : value));
   return useful || !whole ? lines : mend(await readPhoto(whole));
 };
 

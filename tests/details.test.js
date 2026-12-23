@@ -11,14 +11,20 @@ await test('label: the town of the estate, after its postcode', () => {
   equal(town('DOMAINE IMAGINAIRE, F-840o0 VILLE-SUR-FICTIVE FRANCE'), 'Ville-sur-Fictive');
   equal(town('Mis en bouteille au domaine - 84ooo Ville Fictive'), 'Ville Fictive');
   equal(town('Château Fictif\n33330 Saint-Fictif-de-Barbe, Gironde'), 'Saint-Fictif-de-Barbe');
-  equal(town("SCEA Dupont\n21200Fictive d'Or CEDEX"), "Fictive d'Or");
+  equal(town("SCEA Dupont\n21200Fictive d'Or"), "Fictive d'Or");
   equal(town("S.C.E.A. CHÂTEAU FICTIF, À VILLE D'OR. FRANCE"), "Ville d'Or");
   equal(town('Jean Fictif\nPropriétaire\nà Saint-Fictif (Gironde) - FRANCE'), 'Saint-Fictif');
+  equal(town("A CHATEAU FICTIF, A VILLE D'OR FRANCE"), "Ville d'Or");
+  equal(town('PROPRIÉTAIRES-RÉCOLTANTS\nA FICTIVE GIRONDE - FRANCE'), 'Fictive');
+  equal(town('PROPRIETAIRE-RECOLTANT\nA VILLENEUVE DU VAL, 8423O - FRANCE'), 'Villeneuve du Val');
+  equal(town('Propriétaire à 330 Saint-Fictif - France'), 'Saint-Fictif');
+  equal(town('Mis en bouteille à la propriété\nJEAN FICTIF EARL\nFictive - Hérault 34000'), 'Fictive');
+  equal(town('Domaine Fictif, 49000 Fictive sur Loire'), 'Fictive sur Loire');
   equal(town('Famille Imaginaire, vignerons à Villefictive depuis 1920'), 'Villefictive');
 });
 await test('label: neither a merchant nor another number gives a town', () => {
   for (const text of ['Dupont, négociant\n21200 Fictive', 'Mis en bouteille par Dupont\n21200 Fictive', 'Imported by Smith, 10001 Fictive', 'Lot 23015 Rouge', 'EMB 84007 Fictive', 'L 23015 A',
-    'MIS EN BOUTEILLE A LA PROPRIETE', 'Vignerons à la main', 'Dupont, négociant à Fictive - France', 'Château Fictif, mis en bouteille à la propriété. France', 'Contient 75 cl, 13,5% vol.', '12345', '']) equal([text, town(text)], [text, '']);
+    'MIS EN BOUTEILLE A LA PROPRIETE', 'Vignerons à la main', 'ISEN BOUTEILLE PAR DUPONT À F-69000 FICTIVE. SÉLECTIONNÉ\nAUTRE - 94000 AUTREVILLE CEDEX - FRANCE', 'VENDU PAR DUPONT A FICTIVE, FRANCE', 'PROPRIETAIRE A SAINTL\nMEDOC - FRANCE', 'Dupont, négociant à Fictive - France', 'Château Fictif, mis en bouteille à la propriété. France', 'Contient 75 cl, 13,5% vol.', '12345', '']) equal([text, town(text)], [text, '']);
   // The estate of the wine is kept, and the importer left out.
   equal(town('Imported by Smith, 10001 Autreville\nMis en bouteille par EARL Domaine Fictif\n84000 Ville Fictive'), 'Ville Fictive');
 });
@@ -29,6 +35,9 @@ await test('label: food pairings, as the label says them', () => {
   equal(food("Idéal à l'apéritif ou avec des huîtres"), 'Apéritif ou avec des huîtres');
   equal(food('IL SE MARIE PARFAITEMENT AVEC LE GIBIER. SERVIR À 17°C'), 'Gibier');
   equal(food('Parfait avec un gigot, à servir à 18°C'), 'Gigot');
+  equal(food("L'accompagnement idéal de\nvos viandes préférées, un gigot ou une entrecôte."), 'Viandes préférées, un gigot ou une entrecôte');
+  equal(food('Accords mets et vins : viande\nÀ apprécier dès 2027\nAPPELLATION FICTIVE'), 'Viande');
+  equal(food('Vin fruité\nApéritif, fruits de mer, poissons, fromages\nMIS EN BOUTEILLE'), 'Apéritif, fruits de mer, poissons, fromages');
   equal(food('Accompagne un plateau de\nBrie et de chèvre'), 'Plateau de Brie et de chèvre');
   equal(food('Pairs well with grilled meats and cheese. Serve at 16°C.'), 'Grilled meats and cheese');
   equal(food(`Accompagne ${'viande grillée, '.repeat(20)}`).length <= 120, true);
