@@ -9,6 +9,9 @@ const keep = (text, vintage = 2020) => { const { drinkFrom, drinkTo } = readBack
 await test('back label: grape varieties with their share, before or after the name', () => {
   equal(grapes('Cépages : 60% Merlot, 30 % Cabernet Sauvignon, 10% Cabernet-Franc'), 'Merlot 60, Cabernet sauvignon 30, Cabernet franc 10');
   equal(grapes('MERLOT 60%\nCABERNET FRANC : 25 %\nPETIT VERDOT (15%)'), 'Merlot 60, Cabernet franc 25, Petit verdot 15');
+  // The last share is misread: the others stay with their own variety.
+  equal(grapes('CABERNET SAUVIGNON 60 %, MERLOT 37 %, PEIIT VERDOT3'), 'Cabernet sauvignon 60, Merlot 37, Petit verdot');
+  equal(grapes('Merlot 60 % - Syrah'), 'Merlot 60, Syrah');
   equal(grapes('Syrah\n70%\nViognier\n30%'), 'Syrah 70, Viognier 30');
   equal(grapes('100% Chardonnay. Alc. 13% vol.'), 'Chardonnay 100');
   equal(grapes('Syrah 13% vol.'), 'Syrah');
@@ -34,6 +37,7 @@ await test('back label: drinking window in years', () => {
   equal(keep('À déguster dès 2024 et jusqu’en 2030'), [2024, 2030]);
   equal(keep('Drink from 2024 to 2029', null), [2024, 2029]);
   equal(keep('À conserver jusqu’en 2035'), [null, 2035]);
+  equal(keep('Aapprécier dès 2027'), [2027, null]);
   equal(keep('Best after 2027'), [2027, null]);
   equal(keep('À boire entre 2032 et 2025'), [null, null]);
 });
