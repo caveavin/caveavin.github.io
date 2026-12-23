@@ -84,8 +84,9 @@ Update every device before creating a cellar: an older version of the app only s
 - **Store an unplaced bottle**: tap it, in "Cellar" or in its wine, then "Place in the cellar" and the destination.
   You can also tap an empty slot and pick the bottle from the list.
 - **Take a bottle out of its slot**: tap it, then "Free the slot". It stays in the cellar, under "Unplaced".
-- **Drink**: tap a bottle, then "I drank this bottle". Rating and impressions are optional. The bottle moves to
-  "Consumed bottles". This cannot be undone.
+- **Drink**: tap a bottle, then "I drank this bottle". Rating and impressions are optional. If you drank it another day,
+  change the date. The bottle moves to "Consumed bottles". This cannot be undone.
+- **Correct the date**: tap the bottle in "Consumed", then "Change the date".
 - **Delete**: "Delete" removes a record created by mistake, without counting it as consumed.
 
 ## Wines

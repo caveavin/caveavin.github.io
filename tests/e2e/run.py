@@ -149,6 +149,15 @@ def everyday_use(browser):
         page.js("slot(1).click(); press(\"J'ai bu cette bouteille\"); $('dialog .star:nth-of-type(5) input').click(); press('Valider'); tab('history')")
         equal(page.js("return [$('#count').textContent, $('main').innerText.includes('★★★★')]"), ['8 bouteilles', True])
 
+        # The day is today unless another one is chosen, and can be corrected.
+        day = "$('dialog [type=date]')"
+        equal(page.js("$('main .drunk').click(); press('Modifier la date'); const d = new Date(); return [" + day + ".value, " + day + ".max].map((v) => v === [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'))"), [True, True])
+        page.js(day + ".value = '2024-02-29'; press('Enregistrer')")
+        equal(page.js("return [$('dialog').open, $('main .section').textContent, $('main .drunk').textContent.includes('29 février')]"), [False, 'février 2024', True])
+        page.js("$('main .drunk').click(); press('Modifier la date'); " + day + ".value = '2999-01-01'; press('Enregistrer')")
+        equal(page.js("return [$('dialog').open, $('main .section').textContent]"), [True, 'février 2024'])
+        page.js("press('Annuler')")
+
         # The name search is in the list, the filters are in the list and on the map.
         page.js("tab('list'); typed('#search', 'imagin', 'input')")
         equal(page.js("return [document.querySelectorAll('main .row').length, $('main .section').textContent]"), [1, '3 en cave'])
