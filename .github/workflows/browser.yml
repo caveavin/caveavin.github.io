@@ -1,7 +1,6 @@
 name: Browser
 
-# The end-to-end tests in one browser, for the badges of the README. Called by one workflow per browser. The checks that
-# main requires are in ci.yml: keep the steps the same.
+# The end-to-end tests in one browser. Called by chrome.yml, firefox.yml and safari.yml.
 on:
   workflow_call:
     inputs:
@@ -14,7 +13,7 @@ permissions:
   contents: read
 
 jobs:
-  run:
+  e2e:
     # Safari: not macos-latest, which had no machine available, nor macos-26-intel, where Safari does not start:
     # https://github.com/actions/runner-images/issues/15262
     runs-on: ${{ inputs.browser == 'safari' && 'macos-15-intel' || 'ubuntu-latest' }}
