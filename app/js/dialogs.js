@@ -4,6 +4,7 @@ import { album, attempt, cellarLabel, compareNames, errorText, FIRST, formatDate
 import { $, button, closeDialog, compact, el, showDialog, toast } from './dom.js';
 import { t } from './i18n.js';
 import { GRAPES } from './grapes.js';
+import { readBackLabel } from './backlabel.js';
 import { mend, readLabel } from './label.js';
 import * as cave from './model.js';
 import { flatten, picture, readPhoto, reduce } from './photo.js';
@@ -168,11 +169,30 @@ function openPhoto(wineId, side, back) {
     choice.node.hidden = confirm.hidden = false;
   });
   const current = file ? el('div', { className: 'photos whole' }, showPhoto(file)) : null;
+  const status = el('p', { className: 'help' });
+  status.setAttribute('role', 'status');
+  const read = button(t('back.read'), async () => {
+    read.disabled = true;
+    status.textContent = t('label.reading');
+    try {
+      const bytes = await album.get(file ?? '');
+      const found = bytes && missing(wine, readBackLabel(await readBack(bytes), wine));
+      if (!read.isConnected) return;
+      if (found && Object.keys(found).length) openWineEdit(wine, found);
+      else status.textContent = bytes ? t('back.nothing') : t('photo.missing');
+    } catch (error) {
+      status.textContent = errorText(error);
+    } finally {
+      read.disabled = false;
+    }
+  }, 'tonal wide');
   showDialog(...compact([
     heading(t(`photo.${side}`), label(wine)),
     current,
     choice.node,
     confirm,
+    side === 'back' && file && read,
+    side === 'back' && file && status,
     buttons,
     el('div', { className: 'actions' },
       file && button(t('common.delete'), () => ask(t('photo.confirmDelete'), t('common.delete'), () => {
@@ -215,25 +235,45 @@ function photoChoice() {
 }
 
 // In the add form, the photo of the back label: only a button until it is asked for.
-function backPhoto() {
+// The text of a back label is small: once the label is alone in the picture, it is read better.
+/**
+ * @param {BlobPart} photo
+ * @param {File | null} [whole] read too if nothing is found: on a dark label, only a small sticker may have been cut out
+ */
+const readBack = async (photo, whole = null) => {
+  const lines = mend(await readPhoto(new Blob([photo])));
+  const useful = Object.values(readBackLabel(lines)).some((value) => (Array.isArray(value) ? value.length : value));
+  return useful || !whole ? lines : mend(await readPhoto(whole));
+};
+
+/** @param {(lines: LabelLine[]) => string} use what to do with its text, or with none. Returns what to say about it */
+function backPhoto(use) {
   const choice = photoChoice();
   const open = (/** @type {boolean} */ opened) => {
     add.hidden = opened;
     part.hidden = !opened;
     choice.node.hidden = true;
+    /** @type {HTMLElement} */ (buttons.querySelector('[role=status]')).textContent = ''; // it was about a photo that is no longer there
+    use([]);
   };
   const add = button(t('photo.addBack'), () => open(true), 'tonal wide');
   const buttons = photoButtons(async (file, say) => {
     // Saving now would leave this photo out.
     const save = /** @type {HTMLButtonElement | null | undefined} */ (buttons.closest('form')?.querySelector('.actions .primary'));
     if (save) save.disabled = true;
+    /** @type {Awaited<ReturnType<typeof choice.offer>>} */
+    let flat;
+    use([]); // what the previous photo said
+    say(t('label.reading'));
     try {
-      await choice.offer(file, () => say(t('label.reading')));
-      say('');
+      flat = await choice.offer(file);
       choice.node.hidden = part.hidden;
     } finally {
       if (save) save.disabled = false;
     }
+    // The photo is ready, and kept even if it cannot be read.
+    const lines = await readBack(flat?.photo ?? file, flat && file);
+    if (part.isConnected) say(part.hidden ? '' : use(lines));
   });
   const part = el('fieldset', { hidden: true }, el('legend', { textContent: t('photo.back') }), buttons, choice.node,
     button(t('photo.withoutBack'), () => open(false), 'quiet wide'));
@@ -255,11 +295,25 @@ async function savePhoto(cellar, wineId, side, bytes) {
   store.changeIn(cellar, (state) => cave.setPhoto(state, wineId, side, file));
 }
 
-/** @param {Wine} wine */
-function openWineEdit(wine) {
+// What a back label adds to a wine: nothing that is already known is replaced.
+/**
+ * @param {{ grapes?: unknown, drinkFrom: number | null, drinkTo: number | null }} wine
+ * @param {ReturnType<typeof readBackLabel>} found
+ */
+const missing = (wine, { grapes, drinkFrom, drinkTo }) => ({
+  ...(grapes.length && !cave.grapesOf(wine).length && { grapes }),
+  ...((drinkFrom || drinkTo) && !wine.drinkFrom && !wine.drinkTo && { drinkFrom, drinkTo }),
+});
+
+/**
+ * @param {Wine} wine
+ * @param {ReturnType<typeof missing>} found read on its back label, to be checked
+ */
+function openWineEdit(wine, found = {}) {
   openWineForm({
     title: t('wine.edit'),
-    current: wine,
+    current: { ...wine, ...found },
+    before: [Object.keys(found).length ? el('p', { className: 'help', textContent: t('back.filled') }) : null],
     quantity: false,
     notesText: t('wine.notes'),
     more: (input, grapes) => [grapes, windowFields(input)],
@@ -423,7 +477,31 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
   const choice = photoChoice();
   const kept = el('input', { type: 'checkbox', onchange: () => { choice.node.hidden = !kept.checked; } });
   const keeping = el('label', { className: 'check', hidden: true }, kept, el('span', { textContent: t('photo.keep') }));
-  const back = backPhoto();
+  // What the back label says fills in what is empty. Another photo, or another vintage, takes it back first.
+  /** @type {{ lines: LabelLine[], grapes: string, drinkFrom: string, drinkTo: string }} */
+  const behind = { lines: [], grapes: '', drinkFrom: '', drinkTo: '' };
+  const complete = (lines = behind.lines) => {
+    behind.lines = lines;
+    if (JSON.stringify(grapes.read()) === behind.grapes) grapes.show({});
+    if (field('drinkFrom').value === behind.drinkFrom && field('drinkTo').value === behind.drinkTo) set({ drinkFrom: '', drinkTo: '' });
+    Object.assign(behind, { grapes: '', drinkFrom: '', drinkTo: '' });
+    if (!lines.length) return '';
+    const [vintage, drinkFrom, drinkTo] = ['vintage', 'drinkFrom', 'drinkTo'].map((name) => Number(field(name).value) || null);
+    const found = readBackLabel(lines, { vintage, color: field('color').value });
+    const values = missing({ grapes: grapes.read(), drinkFrom, drinkTo }, found);
+    if (values.grapes) {
+      grapes.show(values);
+      behind.grapes = JSON.stringify(grapes.read());
+      hidden.open = true;
+    }
+    if (values.drinkFrom || values.drinkTo) {
+      set({ drinkFrom: values.drinkFrom ?? '', drinkTo: values.drinkTo ?? '' });
+      Object.assign(behind, { drinkFrom: field('drinkFrom').value, drinkTo: field('drinkTo').value });
+    }
+    if (found.undated) return t('back.undated');
+    return Object.keys(values).length ? t('back.filled') : t('back.nothing');
+  };
+  const back = backPhoto(complete);
   const suggestions = el('fieldset', { className: 'suggestions', hidden: true });
   const top = heading(title);
   if (known.length) {
@@ -464,6 +542,7 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
     filled.clear();
     for (const [name, value] of Object.entries(found)) filled.set(name, { previous: field(name).value, value: String(value) });
     set(found);
+    if (keep) complete();
     propose(lines);
     say(filled.size ? t('label.filled') : t('label.nothing'));
   }),
@@ -529,6 +608,8 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
       }, 400);
     });
   }
+  // A duration is counted from the vintage.
+  form.addEventListener('change', ({ target }) => { if (/** @type {HTMLInputElement} */ (target).name === 'vintage' && behind.lines.length) complete(); });
   // An invalid field must be visible for the browser to explain the problem.
   form.addEventListener('invalid', (e) => { if (hidden.contains(/** @type {Node} */ (e.target))) hidden.open = true; }, true);
   showDialog(form);
