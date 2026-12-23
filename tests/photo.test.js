@@ -57,6 +57,18 @@ await test('words at the same height are read from left to right, far ones stay 
   draw(100, 180, 70);
   equal(findLines(map, width, height).map(({ x }) => Math.round(x / 10)), [6, 23, 14]);
 });
+await test('the labels of the next bottles, cut by the edge of the photo, are left out', () => {
+  const [width, height] = [300, 120];
+  const lines = (...drawn) => {
+    const map = new Float32Array(width * height);
+    for (const [from, to, top] of drawn) for (let x = from; x < to; x++) for (let y = 0; y < 10; y++) map[(top + y) * width + x] = 0.9;
+    return findLines(map, width, height).map(({ x }) => Math.round(x / 10));
+  };
+  equal(lines([0, 40, 20], [90, 210, 22], [260, 300, 50]), [15]);
+  equal(lines([15, 60, 20], [235, 280, 60]), [4, 26]); // beside the edge, but whole
+  equal(lines([0, 200, 20], [80, 300, 60]), [10, 19]); // the photographed label, too large for the photo
+  equal(lines([0, 40, 20]), [2]); // better than nothing
+});
 await test('repeated letters are merged unless separated', () => {
   const steps = [1, 1, 0, 1, 2, 2, 0].map((best) => [0, 1, 2].map((i) => (i === best ? 0.8 : 0.1)));
   const { text, confidence } = decode(steps.flat(), steps.length, ['', 'a', 'b']);

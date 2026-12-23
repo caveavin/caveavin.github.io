@@ -75,6 +75,7 @@ await test('text of a photo: the hidden start of "Château" is restored, and joi
   const texts = (...label) => mend(label.map(([text, size = 20]) => ({ text, size }))).map(({ text }) => text);
   equal(texts(['HATEAU FICTIF'], ['Chteau Fictif'], ['TEAU FICTIF'], ['Plateau Fictif']), ['CHÂTEAU FICTIF', 'Château Fictif', 'CHÂTEAU FICTIF', 'Plateau Fictif']);
   equal(texts(['CHÂTEAU DE', 20], ['FICTION', 40], ['2015']), ['CHÂTEAU DE FICTION', '2015']);
+  equal(texts(['SAINT-ÉMILIONGRAND CRU'], ['Fictif Grand Cr'], ['GRAND C'], ['GRAND CHAI'], ['GRAND']), ['SAINT-ÉMILION GRAND CRU', 'Fictif Grand Cru', 'GRAND CRU', 'GRAND CHAI', 'GRAND']);
   // Neither the vintage, nor the usual words, nor small letters.
   equal(texts(['CHÂTEAU'], ['2015']), ['CHÂTEAU', '2015']);
   equal(texts(['CHÂTEAU'], ['GRAND CRU CLASSÉ']), ['CHÂTEAU', 'GRAND CRU CLASSÉ']);
@@ -83,4 +84,8 @@ await test('text of a photo: the hidden start of "Château" is restored, and joi
 await test('small letters are neither the vintage nor the name of the wine', () => {
   const label = [['MÉDAILLE 2025', 10], ['CHÂTEAU FICTIF', 60], ['2019', 30], ['Famille Imaginaire', 20], ['Héritiers Fictifs', 50]].map(([text, size]) => ({ text, size }));
   equal(readLabel(label), { name: 'Château Fictif', producer: 'Château Fictif', vintage: 2019 });
+});
+await test('small letters misread among capitals do not keep the name in capitals', () => {
+  equal(readLabel([{ text: 'L\'IDÉE DE CHoUETTe', size: 60 }]), { name: 'L\'Idée de Chouette' });
+  equal(readLabel([{ text: 'McFictif', size: 60 }]), { name: 'McFictif' });
 });

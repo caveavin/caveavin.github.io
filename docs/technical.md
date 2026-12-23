@@ -148,6 +148,12 @@ change made in format 2 then wins over a device that migrates later.
 `photo.js` turns the photo into pixels, checks the SHA-256 fingerprint of each third-party file, then hands everything to
 `ocr/frame.html`. The lines of text that come back are checked, then mended and sorted by `label.js`.
 
+Bottles are often side by side, and a phone that takes wide photos also shows the labels of the next ones. A line cut by the left or
+right edge of the photo, and near this edge, is left out before it is read.
+
+Each line is stretched by half before it is read: the letters of narrow capitals were too close to each other for the model, which
+skipped some of them or the whole line.
+
 Text printed around a bottle makes an arc on the photo: `ocr/reader.js` bends each line it finds to follow this arc, and puts
 together the words that continue it. On real labels, a larger photo or a finer search for the lines gave nothing more in the
 form, and took longer.

@@ -12,6 +12,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
   its history. Exports do not contain the photos.
   ([#12](https://github.com/caveavin/caveavin.github.io/issues/12))
 
+### Changed
+
+- The photo of a label is read better, above all with an iPhone: the labels of the bottles beside it are ignored, and narrow
+  capitals are no longer skipped. ([#61](https://github.com/caveavin/caveavin.github.io/issues/61))
+
 ## 0.13.1 - 2026-12-23
 
 ### Changed

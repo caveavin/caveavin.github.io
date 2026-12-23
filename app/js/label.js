@@ -66,7 +66,8 @@ const SMALL = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'lès', 'et', 'en',
 // Labels are often printed in capitals, which are tiring to read in a list.
 /** @param {string} text */
 function tidy(text) {
-  if (text !== text.toUpperCase()) return text;
+  // Among capitals, a few small letters are misread ones: "CHeVALIER".
+  if ((text.match(/\p{Lu}/gu) ?? []).length <= (text.match(/\p{Ll}/gu) ?? []).length) return text;
   return text.toLowerCase()
     .replace(/\p{L}+/gu, (word, at) => ((at > 0 && SMALL.has(word)) || /^[ld]$/.test(word) ? word : word[0].toUpperCase() + word.slice(1)))
     .replace(/^[ld](?=['’])/, (letter) => letter.toUpperCase())
@@ -156,7 +157,9 @@ export function mend(label) {
   /** @type {LabelLine[]} */
   const lines = [];
   for (const { text, size } of label) {
-    const whole = text.normalize('NFC').replace(/\s+/g, ' ').trim().replace(CUT, (word) => (word === word.toUpperCase() ? 'CHÂTEAU' : 'Château'));
+    const whole = text.normalize('NFC').replace(/\s+/g, ' ').trim().replace(CUT, (word) => (word === word.toUpperCase() ? 'CHÂTEAU' : 'Château'))
+      // "Saint-Émilion Grand Cru" often goes around the bottle: its end is hidden, or its words are stuck together.
+      .replace(/(\p{L})?(grand) ?(?:cru|c[rh]?$)/iu, (_, before, grand) => `${before ? `${before} ` : ''}${grand} ${grand === 'GRAND' ? 'CRU' : 'Cru'}`);
     const last = lines.at(-1);
     if (last && TITLE.test(plain(last.text)) && /\p{L}{3}/u.test(whole) && !NOISE.test(plain(whole)) && size > last.size * 0.8) {
       lines[lines.length - 1] = { text: `${last.text} ${whole}`, size: Math.max(size, last.size) };
