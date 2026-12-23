@@ -13,6 +13,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
   ([#96](https://github.com/caveavin/caveavin.github.io/issues/96))
 - A bottle recorded as drunk or given by mistake can be put back in the cellar.
   ([#97](https://github.com/caveavin/caveavin.github.io/issues/97))
+- The photo of the back label is read too: it fills in the grape varieties and the drinking window. That of a wine already in the
+  cellar can be read as well.
+  ([#99](https://github.com/caveavin/caveavin.github.io/issues/99))
 
 ### Changed
 

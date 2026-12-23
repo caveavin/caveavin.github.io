@@ -15,7 +15,7 @@ import tempfile
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 from browsers import BROWSERS
@@ -775,6 +775,44 @@ def two_photos(browser):
         shared(0, 'the photo of the deleted wine to be erased')
 
 
+def back_label(browser):
+    """The back label fills in the grape varieties and the drinking window."""
+    page = Page(browser)
+    with closing(static(ROOT / 'app')) as site:
+        page.open(f'http://localhost:{site.port}/')
+        page.js(PHOTO + "slot(0).click(); photo([['TAVEL', 90], ['2021', 60]])")
+        browser.wait(f"{STATUS}.startsWith('Champs remplis')", 'the front label to be read', 60)
+
+        # A duration is counted from the vintage, and nothing typed is replaced.
+        back = PHOTO.replace("'dialog input[type=file]')[1]", "'dialog input[type=file]')[3]")
+        text = "photo([['Cépages : Merlot 60%', 50], ['Cabernet Franc 40%', 50], ['Potentiel de garde : 5 à 10 ans', 50]])"
+        said = "document.querySelectorAll('dialog [role=status]')[1].textContent"
+        state = "const f = $('dialog form').elements; return [[...document.querySelectorAll('dialog .grapes > div')].map((l) => l.dataset.name + ' ' + l.querySelector('input').value), f.drinkFrom.value, f.drinkTo.value]"
+        page.js(back + "press(\"Ajouter l'étiquette arrière\"); " + text)
+        browser.wait(f"{said}.startsWith('Rempli')", 'the back label to be read', 60)
+        equal(page.js(state), [['Merlot 60', 'Cabernet franc 40'], '', '2031'])
+        page.js("const v = $('dialog [name=vintage]'); v.value = '2019'; v.dispatchEvent(new Event('change', { bubbles: true }))")
+        equal(page.js(state)[2], '2029')
+        page.js("press(\"Sans l'étiquette arrière\")")
+        equal(page.js(state), [[], '', ''])
+        page.js(back + "press(\"Ajouter l'étiquette arrière\"); $('dialog [name=drinkTo]').value = '2040'; " + text)
+        browser.wait(f"{said}.startsWith('Rempli')", 'the back label to be read again', 60)
+        equal(page.js(state), [['Merlot 60', 'Cabernet franc 40'], '', '2040'])
+
+        # The back label of a wine that is already saved can be read too. The form is shown before anything is saved.
+        page.js("$('dialog [name=drinkTo]').value = ''; while ($('dialog .grapes button')) $('dialog .grapes button').click(); press('Enregistrer')")
+        browser.wait("JSON.parse(localStorage.getItem('cave-a-vin')).photos?.length === 2", 'both photos to be kept')  # after the form closes
+        page.js("tab('list'); $('main .row').click()")
+        browser.wait("document.querySelectorAll('dialog .photo canvas').length === 2", 'both photos to be shown')
+        page.js("press('Étiquette arrière'); press('Lire les cépages et la garde')")
+        browser.wait("document.querySelector('dialog form')", 'the saved label to be read', 60)
+        equal(page.js(state), [['Merlot 60', 'Cabernet franc 40'], '', '2029'])
+        page.js("press('Enregistrer'); $('main .row').click()")
+        equal(page.js("return ['Merlot 60 %', '2029'].map((x) => $('dialog dl').textContent.includes(x))"), [True, True])
+        page.js("press('Étiquette arrière'); press('Lire les cépages et la garde')")
+        browser.wait("document.querySelector('dialog [role=status]')?.textContent.startsWith('Rien à ajouter')", 'nothing new to be found', 60)
+
+
 def label_photo(browser):
     folder = Path(tempfile.mkdtemp(prefix='cave-e2e-photo-'))
     shutil.copytree(ROOT / 'app', folder / 'app')
@@ -945,7 +983,7 @@ def main(names):
             browser = BROWSERS[name]
             with ThreadPoolExecutor(max_workers=browser.parallel) as pool:
                 outcomes += pool.map(lambda scenario, browser=browser: run(browser, scenario), SCENARIOS)
-            outcomes.append(run(browser, label_photo))  # reading a photo takes the whole processor: the others would time out
+            outcomes += [run(browser, scenario) for scenario in (label_photo, back_label)]  # reading a photo takes the whole processor: the others would time out
     tempfile.tempdir = None
     for text, _ in outcomes:
         print(text)

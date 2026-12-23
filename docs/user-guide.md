@@ -80,6 +80,10 @@ Update every device before creating a cellar: an older version of the app only s
   "Add the back label" then takes a second photo, which is kept but does not fill in the form. The first time, about 32 MB are downloaded: prefer Wi-Fi. Afterwards, photos
   are also read without a connection: read a first one before going down to the cellar, and
   another one if the app asks for it after an update.
+- **Photo of the back label**: after the front one, "Add the back label" also reads the grape varieties and how long to keep the
+  wine, in French or English. They fill in "More details" only where it is empty: always check them. A duration, such as "keep 5 to
+  10 years", is counted from the vintage, and its longest value is used. For a wine already in the cellar, open its back label, then tap "Read the grapes
+  and how long to keep it": the form is shown before anything is saved.
 - **Suggested wines**: after a photo, or while you type the name or the estate, the app offers up to three French wines from
   a reference list. Tap one to fill in the name, estate, appellation and color, or ignore them. The list, about 0.5 MB, is
   downloaded the first time. Nothing you type is sent.
