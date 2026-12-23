@@ -69,7 +69,8 @@ Update every device before creating a cellar: an older version of the app only s
 
 - **Add**: tap an empty slot in "Cellar". With a quantity above 1, the bottles fill the next free slots. The
   "Add" button adds bottles without a slot: they appear under "Unplaced".
-- **Buy a wine again**: in the add form, choose it under "Use a wine already known", even if it is finished. Its details are
+- **Buy a wine again**: in the add form, search for it under "Use a wine already known", by name, estate,
+  appellation or vintage, even if it is finished. Its details are
   filled in: complete the quantity and price. For another vintage, change it in the form.
 - **Photo of the label**: in the add form, tap "Take a photo of the label" or "Choose a photo". The name, estate,
   appellation, vintage and color are filled in when they are recognized: always check them. The official French
@@ -80,10 +81,12 @@ Update every device before creating a cellar: an older version of the app only s
   "Add the back label" then takes a second photo, which is kept but does not fill in the form. The first time, about 32 MB are downloaded: prefer Wi-Fi. Afterwards, photos
   are also read without a connection: read a first one before going down to the cellar, and
   another one if the app asks for it after an update.
-- **Photo of the back label**: after the front one, "Add the back label" also reads the grape varieties and how long to keep the
-  wine, in French or English. They fill in "More details" only where it is empty: always check them. A duration, such as "keep 5 to
-  10 years", is counted from the vintage: for a 2020, drink from 2025 and before 2030. For a wine already in the cellar, open its back label, then tap "Read the grapes
-  and how long to keep it": the form is shown before anything is saved.
+- **Other details on the labels**: the grape varieties, how long to keep the wine, the food pairings and the town of the estate
+  are read too, in French or English, on the front label and on the back one: tap "Add the back label" after the first photo. They
+  fill in "More details" only where it is empty: always check them. A duration, such as "keep 5 to 10 years", is counted from the
+  vintage: for a 2020, drink from 2025 and before 2030. The town of a merchant or a bottler is left out.
+- **For a wine already in the cellar**: open one of its labels, then tap "Complete the wine from this label". The form is shown
+  before anything is saved.
 - **Suggested wines**: after a photo, or while you type the name or the estate, the app offers up to three French wines from
   a reference list. Tap one to fill in the name, estate, appellation and color, or ignore them. The list, about 0.5 MB, is
   downloaded the first time. Nothing you type is sent.
@@ -109,8 +112,8 @@ Update every device before creating a cellar: an older version of the app only s
 Bottles with the same name, vintage, color, estate and appellation belong to the same wine. In "Wines", tap a wine to see
 its bottles, in the cellar or gone, and its average rating. From a bottle, use "See the wine".
 
-- **Common to all the bottles**: the name, vintage, color, estate, appellation, grape varieties, drinking window and "Notes
-  about the wine".
+- **Common to all the bottles**: the name, vintage, color, estate, appellation, grape varieties, drinking window, food
+  pairings, town and "Notes about the wine".
   Tap "Edit" in the wine to change them everywhere.
 - **Specific to each bottle**: the slot, price, notes, rating, impressions and occasion.
 - **Bring two wines together**: if the same wine was typed in two ways, edit one of them to match the other.
@@ -140,7 +143,7 @@ next year at the latest.
   tap "Add a grape variety", type its first letters and choose it, then its percentage if you know it. A variety missing from
   the list can be added as typed. The main one comes
   first, and those without a percentage last, in alphabetical order.
-- **Search**: in "Wines", it covers the name, estate, appellation, vintage, grape varieties and notes, and ignores accents. Tap a wine,
+- **Search**: in "Wines", it covers the name, estate, appellation, vintage, grape varieties, food pairings, town and notes, and ignores accents. Tap a wine,
   then "See in the cellar" to find its bottles.
 
 ## Wishlist

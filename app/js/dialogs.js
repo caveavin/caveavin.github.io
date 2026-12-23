@@ -4,7 +4,7 @@ import { album, attempt, cellarLabel, compareNames, errorText, FIRST, formatDate
 import { $, button, closeDialog, compact, el, showDialog, toast } from './dom.js';
 import { t } from './i18n.js';
 import { GRAPES } from './grapes.js';
-import { readBackLabel } from './backlabel.js';
+import { readDetails } from './details.js';
 import { mend, readLabel } from './label.js';
 import * as cave from './model.js';
 import { flatten, picture, readPhoto, reduce } from './photo.js';
@@ -96,6 +96,8 @@ export function openWine(id) {
       [t('bottle.color'), t(`color.${wine.color}`)],
       [t('bottle.window'), drinkingWindow(wine)],
       [t('bottle.grapes'), formatGrapes(wine)],
+      [t('bottle.pairings'), wine.pairings],
+      [t('bottle.town'), wine.town],
       [t('wine.average'), average && t('wine.averageValue', formatRating(average.value), average.count)],
       [t('wine.notes'), wine.notes],
     ]),
@@ -163,6 +165,7 @@ function openPhoto(wineId, side, back) {
   const buttons = photoButtons(async (chosen, say) => {
     confirm.hidden = true;
     const flat = await choice.offer(chosen, () => say(t('label.reading')));
+    read.hidden = status.hidden = true; // they are about the previous photo
     say('');
     if (!flat) return void await save(); // nothing to choose, and the wine shows it
     current?.remove();
@@ -171,15 +174,17 @@ function openPhoto(wineId, side, back) {
   const current = file ? el('div', { className: 'photos whole' }, showPhoto(file)) : null;
   const status = el('p', { className: 'help' });
   status.setAttribute('role', 'status');
-  const read = button(t('back.read'), async () => {
+  const read = button(t('label.complete'), async () => {
     read.disabled = true;
     status.textContent = t('label.reading');
     try {
       const bytes = await album.get(file ?? '');
-      const found = bytes && missing(wine, readBackLabel(await readBack(bytes), wine));
-      if (!read.isConnected) return;
-      if (found && Object.keys(found).length) openWineEdit(wine, found);
-      else status.textContent = bytes ? t('back.nothing') : t('photo.missing');
+      const found = bytes && readDetails(await readBack(bytes), wine);
+      // A closed sheet keeps its content, and the cellar may have changed.
+      if (!read.isConnected || read.hidden || !$('dialog').open || store.current !== cellar) return;
+      const values = found && missing(wine, found);
+      if (values && Object.keys(values).length) openWineEdit(wine, values);
+      else status.textContent = !found ? t('photo.missing') : found.undated ? t('label.undated') : t('label.nothingNew');
     } catch (error) {
       status.textContent = errorText(error);
     } finally {
@@ -191,8 +196,8 @@ function openPhoto(wineId, side, back) {
     current,
     choice.node,
     confirm,
-    side === 'back' && file && read,
-    side === 'back' && file && status,
+    file && read,
+    file && status,
     buttons,
     el('div', { className: 'actions' },
       file && button(t('common.delete'), () => ask(t('photo.confirmDelete'), t('common.delete'), () => {
@@ -242,14 +247,16 @@ function photoChoice() {
  */
 const readBack = async (photo, whole = null) => {
   const lines = mend(await readPhoto(new Blob([photo])));
-  const useful = Object.values(readBackLabel(lines)).some((value) => (Array.isArray(value) ? value.length : value));
+  const useful = Object.values(readDetails(lines)).some((value) => (Array.isArray(value) ? value.length : value));
   return useful || !whole ? lines : mend(await readPhoto(whole));
 };
 
 /** @param {(lines: LabelLine[]) => string} use what to do with its text, or with none. Returns what to say about it */
 function backPhoto(use) {
   const choice = photoChoice();
+  let turn = 0; // to forget a photo that was removed while it was being read
   const open = (/** @type {boolean} */ opened) => {
+    turn++;
     add.hidden = opened;
     part.hidden = !opened;
     choice.node.hidden = true;
@@ -263,17 +270,18 @@ function backPhoto(use) {
     if (save) save.disabled = true;
     /** @type {Awaited<ReturnType<typeof choice.offer>>} */
     let flat;
+    const mine = turn;
     use([]); // what the previous photo said
     say(t('label.reading'));
     try {
       flat = await choice.offer(file);
-      choice.node.hidden = part.hidden;
+      choice.node.hidden = turn !== mine;
     } finally {
       if (save) save.disabled = false;
     }
     // The photo is ready, and kept even if it cannot be read.
     const lines = await readBack(flat?.photo ?? file, flat && file);
-    if (part.isConnected) say(part.hidden ? '' : use(lines));
+    if (part.isConnected) say(turn === mine ? use(lines) : '');
   });
   const part = el('fieldset', { hidden: true }, el('legend', { textContent: t('photo.back') }), buttons, choice.node,
     button(t('photo.withoutBack'), () => open(false), 'quiet wide'));
@@ -295,29 +303,31 @@ async function savePhoto(cellar, wineId, side, bytes) {
   store.changeIn(cellar, (state) => cave.setPhoto(state, wineId, side, file));
 }
 
-// What a back label adds to a wine: nothing that is already known is replaced.
+// What a label adds to a wine: nothing that is already known is replaced.
 /**
- * @param {{ grapes?: unknown, drinkFrom: number | null, drinkTo: number | null }} wine
- * @param {ReturnType<typeof readBackLabel>} found
+ * @param {{ grapes?: unknown, drinkFrom: number | null, drinkTo: number | null, town?: string | null, pairings?: string | null }} wine
+ * @param {ReturnType<typeof readDetails>} found
  */
-const missing = (wine, { grapes, drinkFrom, drinkTo }) => ({
+const missing = (wine, { grapes, drinkFrom, drinkTo, town, pairings }) => ({
   ...(grapes.length && !cave.grapesOf(wine).length && { grapes }),
   ...((drinkFrom || drinkTo) && !wine.drinkFrom && !wine.drinkTo && { drinkFrom, drinkTo }),
+  ...(town && !wine.town && { town }),
+  ...(pairings && !wine.pairings && { pairings }),
 });
 
 /**
  * @param {Wine} wine
- * @param {ReturnType<typeof missing>} found read on its back label, to be checked
+ * @param {ReturnType<typeof missing>} found read on one of its labels, to be checked
  */
 function openWineEdit(wine, found = {}) {
   openWineForm({
     title: t('wine.edit'),
     current: { ...wine, ...found },
-    before: [Object.keys(found).length ? el('p', { className: 'help', textContent: t('back.filled') }) : null],
+    before: [Object.keys(found).length ? el('p', { className: 'help', textContent: t('label.completed') }) : null],
     quantity: false,
     notesText: t('wine.notes'),
-    more: (input, grapes) => [grapes, windowFields(input)],
-    details: ['grapes', 'drinkFrom', 'drinkTo'],
+    more: wineFields,
+    details: ['grapes', ...COMPLETED],
     save: (fields) => attempt((state) => cave.updateWine(state, wine.id, fields)),
   });
 }
@@ -358,6 +368,8 @@ export function openBottle(bottle) {
     [t('bottle.color'), t(`color.${bottle.color}`)],
     [t('bottle.window'), drinkingWindow(bottle)],
     [t('bottle.grapes'), formatGrapes(bottle)],
+    [t('bottle.pairings'), bottle.pairings],
+    [t('bottle.town'), bottle.town],
     [t('bottle.price'), bottle.price != null && formatPrice(bottle.price)],
     [t('bottle.notes'), bottle.notes],
     [t('wine.notes'), bottle.wineNotes],
@@ -477,31 +489,51 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
   const choice = photoChoice();
   const kept = el('input', { type: 'checkbox', onchange: () => { choice.node.hidden = !kept.checked; } });
   const keeping = el('label', { className: 'check', hidden: true }, kept, el('span', { textContent: t('photo.keep') }));
-  // What the back label says fills in what is empty. Another photo, or another vintage, takes it back first.
-  /** @type {{ lines: LabelLine[], grapes: string, drinkFrom: string, drinkTo: string }} */
-  const behind = { lines: [], grapes: '', drinkFrom: '', drinkTo: '' };
-  const complete = (lines = behind.lines) => {
-    behind.lines = lines;
-    if (JSON.stringify(grapes.read()) === behind.grapes) grapes.show({});
-    if (field('drinkFrom').value === behind.drinkFrom && field('drinkTo').value === behind.drinkTo) set({ drinkFrom: '', drinkTo: '' });
-    Object.assign(behind, { grapes: '', drinkFrom: '', drinkTo: '' });
-    if (!lines.length) return '';
-    const [vintage, drinkFrom, drinkTo] = ['vintage', 'drinkFrom', 'drinkTo'].map((name) => Number(field(name).value) || null);
-    const found = readBackLabel(lines, { vintage, color: field('color').value });
-    const values = missing({ grapes: grapes.read(), drinkFrom, drinkTo }, found);
-    if (values.grapes) {
-      grapes.show(values);
-      behind.grapes = JSON.stringify(grapes.read());
-      hidden.open = true;
+  // What the labels say fills in what is empty. Another photo, or another vintage, takes it back first.
+  const read = { front: /** @type {LabelLine[]} */ ([]), back: /** @type {LabelLine[]} */ ([]) };
+  /** @type {Record<string, string>} what was filled in, to know whether it was changed by hand since */
+  let completed = {};
+  /** @type {Set<string>} what was corrected or erased by hand: only another photo fills it in again */
+  const corrected = new Set();
+  const same = (/** @type {string} */ name) => (name === 'grapes' ? JSON.stringify(grapes.read()) : field(name).value) === completed[name];
+  const untouched = () => Object.keys(completed).filter((name) => (name.startsWith('drink') ? same('drinkFrom') && same('drinkTo') : same(name)));
+  const complete = (/** @type {Partial<typeof read>} */ lines = {}) => {
+    Object.assign(read, lines);
+    if (lines.front?.length || lines.back?.length) corrected.clear();
+    else for (const name of Object.keys(completed)) if (!untouched().includes(name)) corrected.add(name);
+    for (const name of untouched()) if (name === 'grapes') grapes.show({}); else field(name).value = '';
+    completed = {};
+    let undated = false;
+    // The back label first: it says more. The front one fills in what is left.
+    for (const side of [read.back, read.front]) {
+      const [drinkFrom, drinkTo] = ['drinkFrom', 'drinkTo'].map((name) => Number(field(name).value) || null);
+      const found = readDetails(side, { vintage: Number(field('vintage').value) || null, color: field('color').value });
+      const { grapes: varieties, ...values } = Object.fromEntries(Object.entries(missing({ grapes: grapes.read(), drinkFrom, drinkTo, town: field('town').value, pairings: field('pairings').value }, found)).filter(([name]) => !corrected.has(name)));
+      undated ||= found.undated;
+      if (varieties) {
+        grapes.show({ grapes: varieties });
+        completed.grapes = JSON.stringify(grapes.read());
+        hidden.open = true;
+      }
+      set(Object.fromEntries(Object.entries(values).map(([name, value]) => [name, value ?? ''])));
+      for (const name of Object.keys(values)) completed[name] = field(name).value;
     }
-    if (values.drinkFrom || values.drinkTo) {
-      set({ drinkFrom: values.drinkFrom ?? '', drinkTo: values.drinkTo ?? '' });
-      Object.assign(behind, { drinkFrom: field('drinkFrom').value, drinkTo: field('drinkTo').value });
-    }
-    if (found.undated) return t('back.undated');
-    return Object.keys(values).length ? t('back.filled') : t('back.nothing');
+    return { filled: Object.keys(completed).length > 0, undated };
   };
-  const back = backPhoto(complete);
+  const back = backPhoto((lines) => {
+    const result = complete({ back: lines });
+    return result.undated ? t('label.undated') : result.filled ? t('label.completed') : t('label.nothingNew');
+  });
+  const again = searchList(t('filter.search'), (typed) => {
+    const wanted = cave.fold(typed);
+    return known.filter((wine) => cave.isNamed(wine, typed))
+      .sort((a, b) => Number(cave.fold(b.name).startsWith(wanted)) - Number(cave.fold(a.name).startsWith(wanted)))
+      .map((wine) => ({ text: [label(wine), origin(wine)].filter(Boolean).join(' · '), choose: () => {
+        fill(wine);
+        again.close(label(wine));
+        top.focus({ preventScroll: true }); // the keyboard of the phone goes away
+      } }));
+  });
   const suggestions = el('fieldset', { className: 'suggestions', hidden: true });
   const top = heading(title);
   if (known.length) {
@@ -518,13 +550,14 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
       if (!keeping.hidden && kept.checked) fields.photo = choice.read();
       const other = back.read();
       if (other) fields.backPhoto = other;
+      fields.read = untouched();
       if (save(grapes.node.isConnected && !grapes.node.disabled ? { ...fields, grapes: grapes.read() } : fields)) closeDialog();
     },
   },
   top,
   ...before,
-  known.length > 0 && el('label', { className: 'field', textContent: t('form.known') }, el('select', { onchange: (e) => fill(known[Number(e.target.value)]) },
-    el('option', { value: '', textContent: t('form.choose') }), ...known.map((wine, i) => el('option', { value: i, textContent: [label(wine), origin(wine)].filter(Boolean).join(' · ') })))),
+  known.length > 0 && el('label', { className: 'field', textContent: t('form.known') }, again.search),
+  known.length > 0 && again.choices,
   scan && photoButtons(async (file, say) => {
     say(t('label.reading'));
     keeping.hidden = true;
@@ -542,9 +575,9 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
     filled.clear();
     for (const [name, value] of Object.entries(found)) filled.set(name, { previous: field(name).value, value: String(value) });
     set(found);
-    if (keep) complete();
+    const completion = keep && complete({ front: lines });
     propose(lines);
-    say(filled.size ? t('label.filled') : t('label.nothing'));
+    say(filled.size || (completion && completion.filled) ? t('label.filled') : t('label.nothing'));
   }),
   scan && keep && keeping,
   scan && keep && choice.node,
@@ -569,11 +602,15 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
     set(Object.fromEntries(WINE_FIELDS.map((name) => [name, wine[name] ?? ''])));
     grapes.show(wine);
     if (cave.grapesOf(wine).length) hidden.open = true;
+    // What the labels say completes what is known of this wine.
+    completed = {};
+    corrected.clear();
+    if (read.front.length || read.back.length) complete();
   };
   /** @param {Partial<Record<keyof WineDetails, any>>} values */
   const set = (values) => {
     for (const [name, value] of Object.entries(values)) field(name).value = value;
-    if (values.producer || values.appellation || values.drinkFrom || values.drinkTo) hidden.open = true;
+    if (values.producer || values.appellation || COMPLETED.some((name) => values[name])) hidden.open = true;
   };
   // Wines of the reference list, close to what was read or typed. Only a tap fills in the form.
   let latest = 0;
@@ -589,6 +626,7 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
         // Another photo takes them back too.
         for (const [name, value] of Object.entries(values)) filled.set(name, { previous: filled.get(name)?.previous ?? field(name).value, value });
         set(values);
+        if (read.front.length || read.back.length) complete();
         suggestions.hidden = true;
       },
     }, el('span', { className: `dot ${wine.color || 'autre'}` }), el('span', { className: 'text' }, el('span', { className: 'name', textContent: wine.name }),
@@ -608,8 +646,8 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
       }, 400);
     });
   }
-  // A duration is counted from the vintage.
-  form.addEventListener('change', ({ target }) => { if (/** @type {HTMLInputElement} */ (target).name === 'vintage' && behind.lines.length) complete(); });
+  // A duration is counted from the vintage, and "Grenache" is black or white.
+  form.addEventListener('change', ({ target }) => { if (/** @type {HTMLInputElement} */ (target).name.match(/^(vintage|color)$/) && (read.front.length || read.back.length)) complete(); });
   // An invalid field must be visible for the browser to explain the problem.
   form.addEventListener('invalid', (e) => { if (hidden.contains(/** @type {Node} */ (e.target))) hidden.open = true; }, true);
   showDialog(form);
@@ -653,7 +691,9 @@ function photoButtons(work) {
 }
 
 /** @type {(keyof WineDetails)[]} */
-const WINE_FIELDS = ['name', 'color', 'vintage', 'producer', 'appellation', 'drinkFrom', 'drinkTo'];
+const COMPLETED = ['drinkFrom', 'drinkTo', 'town', 'pairings']; // from a label, besides the grape varieties
+/** @type {(keyof WineDetails)[]} */
+const WINE_FIELDS = ['name', 'color', 'vintage', 'producer', 'appellation', ...COMPLETED];
 const YEAR = { min: 1800, max: 2200, inputMode: 'numeric' };
 const PRICE = { min: 0, step: '0.01', inputMode: 'decimal' };
 
@@ -671,13 +711,43 @@ function inputs(current) {
 
 /** @param {ReturnType<typeof inputs>} input */
 const windowFields = (input) => el('div', { className: 'pair' }, input('drinkFrom', t('bottle.drinkFrom'), 'number', YEAR), input('drinkTo', t('bottle.drinkTo'), 'number', YEAR));
+// A field above a list, which only shows what matches the text.
+/**
+ * @param {string} placeholder
+ * @param {(typed: string) => { text: string, choose: () => void }[]} find what to offer, the best first. All of it for an empty text
+ */
+function searchList(placeholder, find) {
+  let shown = ''; // the last choice, if it stays in the field: it is not a search
+  const search = el('input', { type: 'text', autocomplete: 'off', placeholder });
+  const choices = el('div', { className: 'options', hidden: true });
+  const offer = () => {
+    choices.replaceChildren(...find(search.value === shown ? '' : search.value.trim().replace(/\s+/g, ' ')).map((option) => button(option.text, option.choose)));
+    choices.hidden = !choices.children.length;
+    choices.scrollTop = 0;
+  };
+  search.onfocus = () => { search.select(); offer(); };
+  search.oninput = offer;
+  // "Enter" chooses the first one instead of saving the wine.
+  search.onkeydown = (/** @type {KeyboardEvent} */ e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (search.value.trim() && search.value !== shown) /** @type {HTMLElement | null} */ (choices.firstElementChild)?.click();
+  };
+  // A tap on a choice must not take the focus first: the list would close before the tap counts.
+  choices.onmousedown = (/** @type {MouseEvent} */ e) => e.preventDefault();
+  search.onblur = () => { choices.hidden = true; };
+  const close = (value = '') => {
+    search.value = shown = value;
+    choices.hidden = true;
+  };
+  return { search, choices, close };
+}
+
 // The varieties of a wine, chosen one by one from a list, each with its percentage if it is known.
 /** @param {{ grapes?: unknown }} wine */
 function grapePicker(wine) {
   const rows = el('div', { className: 'grapes' });
   let drawing = false;
-  const search = el('input', { type: 'text', autocomplete: 'off', placeholder: t('grapes.add'), ariaLabel: t('grapes.add') });
-  const choices = el('div', { className: 'options', hidden: true });
   /** @returns {Grape[]} */
   const read = () => [...rows.children].map((line) => {
     const percent = /** @type {HTMLInputElement} */ (line.querySelector('input')).valueAsNumber;
@@ -699,39 +769,25 @@ function grapePicker(wine) {
   /** @param {string} name */
   const add = (name) => {
     show({ grapes: [...read(), { name, percent: null }] });
-    search.value = '';
-    choices.hidden = true;
+    list.close();
     // Next, its percentage.
     /** @type {HTMLElement | null | undefined} */ ([...rows.children].find((line) => /** @type {HTMLElement} */ (line).dataset.name === name)?.querySelector('input'))?.focus();
   };
   // What matches the text: first the names that start with it. An unknown name can be added as it is.
-  const offer = () => {
+  const list = searchList(t('grapes.add'), (typed) => {
     const chosen = new Set(read().map(({ name }) => cave.fold(name)));
     // Those of the cellar that are not in the usual list are offered too.
     const names = new Map([...cave.grapesInStock(store.state).map(({ name }) => name), ...GRAPES].map((name) => [cave.fold(name), name]));
-    const typed = search.value.trim().replace(/\s+/g, ' ');
     const wanted = cave.fold(typed);
     const found = [...names].filter(([key]) => key.includes(wanted) && !chosen.has(key))
       .sort(([x], [y]) => Number(y.startsWith(wanted)) - Number(x.startsWith(wanted)) || cave.compare(x, y)).map(([, name]) => name);
     const unknown = /\p{L}/u.test(typed) && !names.has(wanted) && !chosen.has(wanted);
-    choices.replaceChildren(...found.map((name) => button(name, () => add(name))), ...(unknown ? [button(t('grapes.other', typed), () => add(typed))] : []));
-    choices.hidden = !choices.children.length;
-    choices.scrollTop = 0;
-  };
-  search.onfocus = offer;
-  search.oninput = offer;
-  // "Enter" chooses the first one instead of saving the wine.
-  search.onkeydown = (/** @type {KeyboardEvent} */ e) => {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    if (search.value.trim()) /** @type {HTMLElement | null} */ (choices.firstElementChild)?.click();
-  };
-  // A tap on a name must not take the focus first: the list would close before the tap counts.
-  choices.onmousedown = (/** @type {MouseEvent} */ e) => e.preventDefault();
-  search.onblur = () => { choices.hidden = true; };
+    return [...found.map((name) => ({ text: name, choose: () => add(name) })), ...(unknown ? [{ text: t('grapes.other', typed), choose: () => add(typed) }] : [])];
+  });
   // Sorted again once every percentage is typed: a row must not move under the finger.
   rows.addEventListener('focusout', ({ relatedTarget }) => { if (!drawing && !rows.contains(/** @type {Node | null} */ (relatedTarget)) && rows.isConnected) show({ grapes: read() }); });
-  const node = el('fieldset', { name: 'grapes' }, el('legend', { textContent: t('bottle.grapes') }), rows, el('div', { className: 'field' }, search), choices);
+  const node = el('fieldset', { name: 'grapes' }, el('legend', { textContent: t('bottle.grapes') }), rows, el('div', { className: 'field' }, list.search), list.choices);
+  list.search.ariaLabel = t('grapes.add');
   show(wine);
   return { node, read, show };
 }
@@ -739,9 +795,13 @@ function grapePicker(wine) {
  * @param {ReturnType<typeof inputs>} input
  * @param {Node} grapes
  */
+const wineFields = (input, grapes) => [grapes, windowFields(input), input('pairings', t('bottle.pairings')), input('town', t('bottle.town'))];
+/**
+ * @param {ReturnType<typeof inputs>} input
+ * @param {Node} grapes
+ */
 const bottleDetails = (input, grapes) => [
-  grapes,
-  windowFields(input),
+  ...wineFields(input, grapes),
   input('price', t('bottle.priceInput'), 'number', PRICE),
 ];
 
@@ -763,7 +823,7 @@ export function openForm(bottle, position = null) {
     keep: !bottle,
     quantity: !bottle,
     more: bottleDetails,
-    details: ['grapes', 'price', 'drinkFrom', 'drinkTo'],
+    details: ['grapes', 'price', ...COMPLETED],
     after: others.length ? el('label', { className: 'check' },
       el('input', { type: 'checkbox', name: 'all', checked: true, onchange: onlyThisBottle }),
       el('span', { textContent: t('form.identical', others.length, others.filter((b) => b.consumedAt).length) })) : null,
@@ -771,7 +831,7 @@ export function openForm(bottle, position = null) {
       let wineId = '';
       const saved = attempt((state) => {
         if (bottle) cave.updateBottle(state, bottle.id, fields, Boolean(fields.all));
-        else [{ wineId }] = cave.addBottles(state, fields, Number(fields.quantity), position);
+        else [{ wineId }] = cave.addBottles(state, fields, Number(fields.quantity), position, /** @type {string[]} */ (fields.read));
       });
       if (saved) keepPhotos(wineId, { front: fields.photo, back: fields.backPhoto });
       return saved;
@@ -797,10 +857,10 @@ async function keepPhotos(wineId, photos) {
   if (already.length) toast(t('photo.already', already.join(', ')));
 }
 
-// The grape varieties and the drinking window belong to the wine: they cannot be changed for one bottle.
+// These details belong to the wine: they cannot be changed for one bottle.
 /** @param {any} event */
 function onlyThisBottle({ target }) {
-  for (const name of ['grapes', 'drinkFrom', 'drinkTo']) target.form.elements[name].disabled = !target.checked;
+  for (const name of ['grapes', ...COMPLETED]) target.form.elements[name].disabled = !target.checked;
 }
 
 /** @param {Wish} wish */

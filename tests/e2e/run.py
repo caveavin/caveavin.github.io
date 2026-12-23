@@ -193,7 +193,7 @@ def everyday_use(browser):
         # Grape varieties are chosen from a list, sorted by percentage, shown in the record of the wine, and filter the bottles.
         equal(page.js("return $('#grapes').checkVisibility()"), False)
         grapes = """const search = $('dialog fieldset[name=grapes] .field input');
-          const offered = (text) => { search.value = text; search.dispatchEvent(new Event('input')); return [...document.querySelectorAll('.options button')].map((n) => n.textContent); };
+          const offered = (text) => { search.value = text; search.dispatchEvent(new Event('input')); return [...document.querySelectorAll('[name=grapes] .options button')].map((n) => n.textContent); };
           const choose = (text) => { offered(text); search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); };
           const rows = () => [...document.querySelectorAll('.grapes > div')].map((n) => [n.dataset.name, n.querySelector('input').value]);
           const percent = (n, value) => { document.querySelectorAll('.grapes input')[n].value = value; };
@@ -201,15 +201,15 @@ def everyday_use(browser):
         equal(page.js("slot(12).click(); press('Modifier'); $('dialog details').open = true;" + grapes + """
           const lists = [offered('MOURV'), offered('blanc').slice(0, 2), offered('semi'), offered('Cépage rare')];
           choose('semil'); choose('chenin'); choose('Cépage rare'); percent(0, 12.5); percent(2, 70); const before = rows(); leave();
-          return [lists, before, rows(), offered('chenin'), $('.options').hidden, search.value = '']"""),
+          return [lists, before, rows(), offered('chenin'), $('[name=grapes] .options').hidden, search.value = '']"""),
               [[['Mourvèdre', 'Ajouter « MOURV »'], ['Folle blanche', 'Grenache blanc'], ['Sémillon', 'Ajouter « semi »'], ['Ajouter « Cépage rare »']],
                [['Cépage rare', '12.5'], ['Chenin', ''], ['Sémillon', '70']], [['Sémillon', '70'], ['Cépage rare', '12.5'], ['Chenin', '']], [], True, ''])
         # With a real mouse, the list opens on the field and a tap on a name counts.
         page.js("document.getAnimations().forEach((a) => a.finish())")  # the opening of the dialog moves the field
         browser.click('dialog fieldset[name=grapes] .field input')
-        browser.wait("document.querySelectorAll('.options button').length > 80", 'the whole list')
-        browser.click('.options button:nth-child(2)')
-        equal(page.js("return [$('.options').hidden, document.querySelectorAll('.grapes > div').length, document.activeElement.closest('.grapes > div')?.dataset.name]"), [True, 4, 'Aligoté'])
+        browser.wait("document.querySelectorAll('[name=grapes] .options button').length > 80", 'the whole list')
+        browser.click('[name=grapes] .options button:nth-child(2)')
+        equal(page.js("return [$('[name=grapes] .options').hidden, document.querySelectorAll('.grapes > div').length, document.activeElement.closest('.grapes > div')?.dataset.name]"), [True, 4, 'Aligoté'])
         page.js("$('[data-name=Aligoté] button').click()")
         page.js("$('.grapes > div:nth-child(2) button').click(); press('Enregistrer'); slot(13).click()")
         equal(page.js("return [...document.querySelectorAll('dialog dd')].some((n) => n.textContent === 'Sémillon 70 %\\nChenin')"), True)
@@ -275,7 +275,7 @@ def everyday_use(browser):
 
         # With known wines, the form opens on its title: neither the list nor the keyboard opens by itself.
         page.js("slot(0).click()")
-        equal(page.js("return [$('dialog select') !== null, document.activeElement.tagName]"), [True, 'HGROUP'])
+        equal(page.js("return [$('dialog .options').hidden, document.activeElement.tagName]"), [True, 'HGROUP'])
         # A keyboard that covers the page, as on an iPhone, leaves the buttons and the field being typed in visible.
         equal(page.js("""const visible = Math.round(innerHeight / 2); $('dialog').getAnimations().forEach((a) => a.finish());
           Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => visible });
@@ -581,7 +581,18 @@ def wines(browser):
         equal(page.names(), ['Vin corrigé 2015'] * 2)
 
         # Bought again: a known wine fills in the form, even a finished one, and gets the new bottles.
-        page.js("tab('plan'); slot(5).click(); const s = $('dialog select'); s.value = [...s.options].find((o) => o.textContent.startsWith('Vin corrigé')).value; s.dispatchEvent(new Event('change'))")
+        page.js("tab('plan'); slot(5).click(); document.getAnimations().forEach((a) => a.finish())")
+        known = "[...document.querySelectorAll('dialog .options')[0].querySelectorAll('button')].map((b) => b.textContent)"
+        browser.click('dialog .field input')
+        equal(page.js(f"return [{known}, document.activeElement.placeholder]"), [['Vin bu 2015', 'Vin corrigé 2015'], 'Rechercher un vin'])
+        page.js("typed('dialog .field input', '2015 CORRIGE', 'input')")
+        equal(page.js(f"return {known}"), ['Vin corrigé 2015'])
+        browser.click('dialog .options button')
+        # The choice stays in the field, and the whole list comes back with it.
+        equal(page.js("return [$('dialog .field input').value, $('dialog .options').hidden, document.activeElement.tagName]"), ['Vin corrigé 2015', True, 'HGROUP'])
+        browser.click('dialog .field input')
+        equal(page.js(f"return {known}.length"), 2)
+        page.js("$('dialog .field input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true })); $('dialog .field input').blur()")
         equal(page.js("const f = $('dialog form').elements; return [f.name.value, f.vintage.value, f.color.value, f.price.value, f.quantity.value]"), ['Vin corrigé', '2015', 'rouge', '', '1'])
         page.js("$('dialog [name=price]').value = '20'; press('Enregistrer'); tab('list')")
         equal(page.js("return [document.querySelectorAll('main .row').length, $('main .row .amount').textContent]"), [2, '3 en cave1 consommée★ 4'])
@@ -752,11 +763,12 @@ def two_photos(browser):
 
         # The photo of a bottle: its label is shown flat before it is saved, unless the whole photo is preferred.
         page.js("press('Étiquette arrière')")
-        page.js("""const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 1200 }), c = canvas.getContext('2d');
+        bottle = """const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 1200 }), c = canvas.getContext('2d');
           c.fillStyle = '#222'; c.fillRect(0, 0, 900, 1200); c.fillStyle = '#eee'; c.beginPath();
           c.ellipse(450, 400, 270, 60, 0, Math.PI, 0); c.ellipse(450, 900, 270, 60, 0, 0, Math.PI, true); c.fill();
           canvas.toBlob((blob) => { const input = document.querySelectorAll('dialog input[type=file]')[1], data = new DataTransfer();
-            data.items.add(new File([blob], 'bottle.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change')); });""")
+            data.items.add(new File([blob], 'bottle.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change')); });"""
+        page.js(bottle)
         corner = "const c = $('dialog [aria-pressed=true] canvas'); return [c.getContext('2d').getImageData(4, 4, 1, 1).data[0] > 180, c.width === 900]"
         browser.wait(f"{shown} === 2 && document.querySelector('dialog .choice')?.checkVisibility()", 'the flat label to be shown')
         equal(page.js(corner), [True, False])
@@ -768,6 +780,14 @@ def two_photos(browser):
         page.js("press('Enregistrer')")
         browser.wait(f"{shown} === 2", 'the flat label to be saved')
         shared(2, 'the flat label to be sent')
+        # The button that reads the saved photo goes away with it: another one is about to replace it.
+        completing = "return [...document.querySelectorAll('dialog button')].some((b) => title(b) === 'Compléter la fiche avec cette étiquette' && b.checkVisibility())"
+        page.js("press('Étiquette arrière')")
+        equal(page.js(completing), True)
+        page.js(bottle)
+        browser.wait("document.querySelector('dialog .choice')?.checkVisibility()", 'the other photo to be shown')
+        equal(page.js(completing), False)
+        page.js("press('Retour')")
 
         # The wine leaves with its last bottle, and so does its photo.
         page.js("$('dialog .row.bottle').click(); press('Supprimer')")
@@ -780,60 +800,89 @@ def back_label(browser):
     page = Page(browser)
     with closing(static(ROOT / 'app')) as site:
         page.open(f'http://localhost:{site.port}/')
-        page.js(PHOTO + "slot(0).click(); photo([['TAVEL', 90], ['2021', 60]])")
+        page.js("add(20, { name: 'Sans détail', vintage: '2021' })")
+        page.js(PHOTO + "slot(0).click(); photo([['TAVEL', 90], ['2021', 60], ['Domaine 84000 Fictive', 60]])")
         browser.wait(f"{STATUS}.startsWith('Champs remplis')", 'the front label to be read', 60)
 
+        identity = page.js("const f = $('dialog form').elements; return ['name', 'producer', 'appellation', 'vintage', 'color'].map((n) => f[n].value)")
         # A duration is counted from the vintage, and nothing typed is replaced.
         back = PHOTO.replace("'dialog input[type=file]')[1]", "'dialog input[type=file]')[3]")
         text = "photo([['Cépages : Merlot 60%', 50], ['Cabernet Franc 40%', 50], ['Potentiel de garde : 5 à 10 ans', 50]])"
-        window = "photo([['CHATEAU AUTRE', 80], ['CHABLIS 2015', 60], ['Cépages : Merlot 60%', 50], ['Cabernet Franc 40%', 50], ['À boire de 2025 à 2032', 50]])"
+        window = "photo([['CHATEAU AUTRE CHABLIS 2015', 50], ['Cépages : Merlot 60%', 50], ['Cabernet Franc 40%', 50], ['À boire de 2025 à 2032', 50], ['Accompagne un rôti', 50]])"
         main = "const f = $('dialog form').elements; return ['name', 'producer', 'appellation', 'vintage', 'color'].map((n) => f[n].value)"
         said = "document.querySelectorAll('dialog [role=status]')[1].textContent"
         state = "const f = $('dialog form').elements; return [[...document.querySelectorAll('dialog .grapes > div')].map((l) => l.dataset.name + ' ' + l.querySelector('input').value), f.drinkFrom.value, f.drinkTo.value]"
         page.js(back + "press(\"Ajouter l'étiquette arrière\"); " + text)
-        browser.wait(f"{said}.startsWith('Rempli')", 'the back label to be read', 60)
+        browser.wait(f"{said}.includes('est complété')", 'the back label to be read', 60)
         equal(page.js(state), [['Merlot 60', 'Cabernet franc 40'], '2026', '2031'])
         page.js("const v = $('dialog [name=vintage]'); v.value = '2019'; v.dispatchEvent(new Event('change', { bubbles: true }))")
         equal(page.js(state)[1:], ['2024', '2029'])
+        # What was erased by hand does not come back with another vintage.
+        page.js("$('dialog [name=drinkFrom]').value = $('dialog [name=drinkTo]').value = ''; const v = $('dialog [name=vintage]'); v.value = '2020'; v.dispatchEvent(new Event('change', { bubbles: true })); v.value = '2019'; v.dispatchEvent(new Event('change', { bubbles: true }))")
+        equal(page.js(state), [['Merlot 60', 'Cabernet franc 40'], '', ''])
         page.js("press(\"Sans l'étiquette arrière\")")
         equal(page.js(state), [[], '', ''])
         page.js(back + "press(\"Ajouter l'étiquette arrière\"); $('dialog [name=drinkTo]').value = '2040'; " + window)
-        browser.wait(f"{said}.startsWith('Rempli')", 'the back label to be read again', 60)
+        browser.wait(f"{said}.includes('est complété')", 'the back label to be read again', 60)
         equal(page.js(state), [['Merlot 60', 'Cabernet franc 40'], '', '2040'])
+        # The town was on the front label, and the food pairing is on the back one.
+        extra = "const f = $('dialog form').elements; return [f.town.value, f.pairings.value]"
+        equal(page.js(extra), ['Fictive', 'Rôti'])
         # What identifies the wine is never touched, whatever the back label says.
-        equal(page.js(main), ['Tavel', '', 'Tavel', '2019', 'rose'])
+        equal(page.js(main), [*identity[:3], '2019', *identity[4:]])
         # Both years are filled in once the field is empty again.
         page.js("$('dialog [name=drinkTo]').value = ''; $('dialog [name=vintage]').dispatchEvent(new Event('change', { bubbles: true }))")
         equal(page.js(state), [['Merlot 60', 'Cabernet franc 40'], '2025', '2032'])
 
         # The back label of a wine that is already saved can be read too. The form is shown before anything is saved.
-        page.js("$('dialog [name=drinkFrom]').value = $('dialog [name=drinkTo]').value = ''; while ($('dialog .grapes button')) $('dialog .grapes button').click(); press('Enregistrer')")
+        page.js("$('dialog [name=drinkFrom]').value = $('dialog [name=drinkTo]').value = $('dialog [name=pairings]').value = ''; while ($('dialog .grapes button')) $('dialog .grapes button').click(); press('Enregistrer')")
         browser.wait("JSON.parse(localStorage.getItem('cave-a-vin')).photos?.length === 2", 'both photos to be kept')  # after the form closes
-        page.js("tab('list'); $('main .row').click()")
+        page.js("tab('list'); [...document.querySelectorAll('main .row')].find((r) => r.textContent.includes('Tavel')).click()")
         browser.wait("document.querySelectorAll('dialog .photo canvas').length === 2", 'both photos to be shown')
-        page.js("press('Étiquette arrière'); press('Lire les cépages et la garde')")
+        page.js("press('Étiquette arrière'); press('Compléter la fiche avec cette étiquette')")
         browser.wait("document.querySelector('dialog form')", 'the saved label to be read', 60)
         equal(page.js(state), [['Merlot 60', 'Cabernet franc 40'], '2025', '2032'])
-        equal(page.js(main), ['Tavel', '', 'Tavel', '2019', 'rose'])
-        page.js("press('Enregistrer'); $('main .row').click()")
-        equal(page.js("return ['Merlot 60 %', '2025 – 2032'].map((x) => $('dialog dl').textContent.includes(x))"), [True, True])
-        page.js("press('Étiquette arrière'); press('Lire les cépages et la garde')")
-        browser.wait("document.querySelector('dialog [role=status]')?.textContent.startsWith('Rien à ajouter')", 'nothing new to be found', 60)
+        equal(page.js(main), [*identity[:3], '2019', *identity[4:]])
+        page.js("press('Enregistrer'); [...document.querySelectorAll('main .row')].find((r) => r.textContent.includes('Tavel')).click()")
+        equal(page.js("return ['Merlot 60 %', '2025 – 2032', 'Fictive', 'Rôti'].map((x) => $('dialog dl').textContent.includes(x))"), [True] * 4)
+        page.js("press('Étiquette arrière'); press('Compléter la fiche avec cette étiquette')")
+        browser.wait("document.querySelector('dialog [role=status]')?.textContent.startsWith('Rien de nouveau')", 'nothing new to be found', 60)
 
-        # On a dark label, a light sticker without anything useful is cut out: the whole photo is then read.
+        # A photo removed while it is being read is forgotten.
         page.js("$('dialog').close(); tab('plan'); slot(1).click()")
         page.js(PHOTO + "photo([['TAVEL', 90], ['2021', 60]])")
         browser.wait(f"{STATUS}.startsWith('Champs remplis')", 'the front label to be read', 60)
+        page.js(back + "press(\"Ajouter l'étiquette arrière\"); " + text)
+        browser.wait("document.querySelector('dialog .back iframe, body > iframe')", 'the reading to start')
+        page.js("press(\"Sans l'étiquette arrière\"); press(\"Ajouter l'étiquette arrière\")")
+        browser.wait("![...document.querySelectorAll('dialog .back input')].length || !document.querySelector('dialog .back .pair button').disabled", 'the reading to end', 60)
+        equal(page.js(state)[0], [])
+        equal(page.js("return $('dialog .back .choice').hidden"), True)
+        page.js("press(\"Sans l'étiquette arrière\")")
+
+        # On a dark label, a light sticker without anything useful is cut out: the whole photo is then read.
         page.js("""press("Ajouter l'étiquette arrière"); const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 1200 }), c = canvas.getContext('2d');
           c.fillStyle = '#222'; c.fillRect(0, 0, 900, 1200); c.fillStyle = '#eee'; c.beginPath();
           c.ellipse(450, 600, 270, 60, 0, Math.PI, 0); c.ellipse(450, 1000, 270, 60, 0, 0, Math.PI, true); c.fill();
-          c.textAlign = 'center'; c.font = '60px serif'; c.fillText('Merlot 60%', 450, 200); c.fillText('Cabernet Franc 40%', 450, 350);
+          c.textAlign = 'center'; c.font = '60px serif'; c.fillText('Grenache 60%', 450, 200); c.fillText('Cabernet Franc 40%', 450, 350);
           canvas.toBlob((blob) => { const input = document.querySelectorAll('dialog input[type=file]')[3], data = new DataTransfer();
             data.items.add(new File([blob], 'dark.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change')); });""")
         browser.wait("document.querySelectorAll('dialog .grapes > div').length", 'the whole photo to be read', 60)
-        equal(page.js(state)[0], ['Merlot 60', 'Cabernet franc 40'])
+        equal(page.js(state)[0], ['Grenache noir 60', 'Cabernet franc 40'])
         equal(page.js("return document.querySelectorAll('dialog .back .choice button').length"), 2)
+        # The color tells which Grenache it is. A known wine keeps what it has, and the label completes it.
+        page.js("$('dialog [name=color][value=blanc]').click()")
+        equal(page.js(state)[0], ['Grenache blanc 60', 'Cabernet franc 40'])
+        page.js("typed('dialog .field input', 'sans detail', 'input'); $('dialog .options button').click()")
+        equal(page.js("const f = $('dialog form').elements; return [f.name.value, f.color.value]"), ['Sans détail', 'rouge'])
+        equal(page.js(state)[0], ['Grenache noir 60', 'Cabernet franc 40'])
 
+        # The form does not open by itself once the photo of a wine was closed.
+        page.js("$('dialog').close(); tab('list'); [...document.querySelectorAll('main .row')].find((r) => r.textContent.includes('Tavel')).click(); press('Étiquette arrière'); press('Compléter la fiche avec cette étiquette')")
+        browser.wait("document.querySelector('body > iframe')", 'the reading to start')
+        page.js("$('dialog').close()")
+        browser.wait("!document.querySelector('body > iframe')", 'the reading to end', 60)
+        equal(page.js("return $('dialog').open"), False)
 
 
 def label_photo(browser):

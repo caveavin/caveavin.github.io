@@ -63,8 +63,8 @@ const storedAt = (state, shelfId, level, slot) => stored(state).find(
 function describe(state, bottles) {
   const byId = new Map(state.wines.map((wine) => [wine.id, wine]));
   return bottles.map((bottle) => {
-    const { name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes, notes } = /** @type {Wine} */ (byId.get(bottle.wineId));
-    return { ...bottle, name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes, wineNotes: notes };
+    const { name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes, town, pairings, notes } = /** @type {Wine} */ (byId.get(bottle.wineId));
+    return { ...bottle, name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes, town, pairings, wineNotes: notes };
   });
 }
 
@@ -189,11 +189,12 @@ export function freeSlots(state, from = null) {
  * @param {Fields} fields
  * @param {number} quantity
  * @param {Position | null} from
+ * @param {string[]} read fields read on a label and left as they were: they never replace what is known of the wine
  */
-export function addBottles(state, fields, quantity = 1, from = null) {
+export function addBottles(state, fields, quantity = 1, from = null, read = []) {
   const data = clean(fields);
   checkQuantity(quantity);
-  const wineId = wineFor(state, data).id;
+  const wineId = wineFor(state, data, read).id;
   const slots = from ? freeSlots(state, from) : [];
   /** @type {Bottle[]} */
   const added = [];
@@ -213,7 +214,7 @@ const wineKey = (wine) => WINE_KEY.map((field) => fold(wine[field] ?? '').trim()
 const wineId = (wine) => `wine/${wineKey(wine)}`;
 
 /** @param {BottleDetails} data */
-const wineDetails = ({ name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes }) => ({ name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes });
+const wineDetails = ({ name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes, town, pairings }) => ({ name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes, town, pairings });
 
 /**
  * @param {Cellar} state
@@ -236,23 +237,40 @@ function assign(item, data) {
   return changes;
 }
 
-// The known wine with these details, or a new one. A drinking window or grape varieties complete or replace the known ones.
+// What does not identify a wine: the new values, and the known ones where there is none.
+/**
+ * @param {Wine} known
+ * @param {WineDetails} data
+ */
+const completed = (known, data) => {
+  const [drinkFrom, drinkTo] = [data.drinkFrom ?? known.drinkFrom, data.drinkTo ?? known.drinkTo];
+  // A new year that contradicts the other one replaces both.
+  const years = drinkFrom && drinkTo && drinkFrom > drinkTo ? { drinkFrom: data.drinkFrom, drinkTo: data.drinkTo } : { drinkFrom, drinkTo };
+  return { ...years, grapes: data.grapes ?? known.grapes, town: data.town ?? known.town, pairings: data.pairings ?? known.pairings };
+};
+
+// The known wine with these details, or a new one. The other details complete or replace the known ones.
 /**
  * @param {Cellar} state
  * @param {BottleDetails} data
+ * @param {string[]} read as for "addBottles"
  */
-function wineFor(state, data) {
+function wineFor(state, data, read = []) {
   const key = wineKey(data);
   const same = state.wines.filter((w) => wineKey(w) === key);
   const known = same.find((w) => bottlesOf(state, w.id).length) ?? same[0];
   if (known) {
-    assign(known, { drinkFrom: data.drinkFrom ?? known.drinkFrom, drinkTo: data.drinkTo ?? known.drinkTo, grapes: data.grapes ?? known.grapes });
+    /** @type {Record<string, any>} */
+    const values = { ...data };
+    const dated = known.drinkFrom || known.drinkTo; // both years go together
+    for (const field of read) if (field.startsWith('drink') ? dated : known[/** @type {keyof Wine} */ (field)]) values[field] = null;
+    assign(known, completed(known, /** @type {BottleDetails} */ (values)));
     return known;
   }
   // The id may belong to a wine that was renamed since.
   const id = state.wines.some((w) => w.id === wineId(data)) ? newId() : wineId(data);
-  const { grapes, ...details } = wineDetails(data);
-  const wine = { id, ...details, ...(grapes && { grapes }), notes: '', updatedAt: now() };
+  const { grapes, town, pairings, ...details } = wineDetails(data);
+  const wine = { id, ...details, ...(grapes && { grapes }), ...(town && { town }), ...(pairings && { pairings }), notes: '', updatedAt: now() };
   state.wines.push(wine);
   return wine;
 }
@@ -272,9 +290,7 @@ export function updateWine(state, id, fields) {
   if (!twin) { assign(wine, data); return; }
   assign(twin, {
     ...data,
-    drinkFrom: data.drinkFrom ?? twin.drinkFrom,
-    drinkTo: data.drinkTo ?? twin.drinkTo,
-    grapes: data.grapes ?? twin.grapes,
+    ...completed(twin, data),
     notes: [...new Set([twin.notes, data.notes])].filter(Boolean).join('\n'),
   });
   for (const bottle of bottlesOf(state, id)) assign(bottle, { wineId: twin.id });
@@ -446,9 +462,22 @@ export function matches(bottle, query, color = '', dueOnly = false, grape = '') 
   if (dueOnly && !isDue(bottle)) return false;
   const grapes = grapesOf(bottle);
   if (grape && !grapes.some(({ name }) => fold(name) === grape)) return false;
-  const haystack = fold([bottle.name, bottle.producer, bottle.appellation, bottle.vintage, bottle.notes, bottle.wineNotes, ...grapes.map(({ name }) => name)].join(' '));
-  return fold(query).split(/\s+/).every((word) => haystack.includes(word));
+  const haystack = fold([bottle.name, bottle.producer, bottle.appellation, bottle.vintage, bottle.notes, bottle.wineNotes, bottle.town, bottle.pairings, ...grapes.map(({ name }) => name)].join(' '));
+  return hasWords(haystack, query);
 }
+
+/**
+ * @param {string} haystack
+ * @param {string} query
+ */
+const hasWords = (haystack, query) => fold(query).split(/\s+/).every((word) => haystack.includes(word));
+
+// Whether the words are in what identifies a wine.
+/**
+ * @param {Pick<Wine, 'name' | 'producer' | 'appellation' | 'vintage'>} wine
+ * @param {string} query
+ */
+export const isNamed = ({ name, producer, appellation, vintage }, query) => hasWords(fold([name, producer, appellation, vintage].join(' ')), query);
 
 // Grape varieties. A file can contain any value: what is not valid is ignored, but left as is in the data.
 /**
@@ -863,6 +892,7 @@ function clean(fields) {
   }
   data.color = COLORS.includes(String(fields.color)) ? fields.color : 'autre';
   data.grapes = cleanGrapes(fields.grapes);
+  for (const key of ['town', 'pairings']) data[key] = String(fields[key] ?? '').trim() || null;
   if (!data.name) throw new AppError('nameRequired');
   return data;
 }

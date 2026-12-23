@@ -25,6 +25,14 @@ await test('back label: grape varieties in a sentence, in two languages, cut or 
   equal(grapes('Sauvignon gris et Sauvignon'), 'Sauvignon blanc, Sauvignon gris');
   equal(grapes('Merlot 80%, Syrah 70%'), 'Merlot, Syrah');
 });
+await test('back label: the alcohol content is not a share, and a first name is not a variety', () => {
+  equal(grapes('Alc. 13% Merlot'), 'Merlot');
+  equal(grapes('Syrah 14 % by volume'), 'Syrah');
+  equal(grapes('Alcool 14% Syrah 100%'), 'Syrah 100');
+  equal(grapes('Merlot 60% Syrah 40% alc. 13% vol'), 'Merlot 60, Syrah 40');
+  for (const text of ['Cuvée Marianne', 'Cuvée Barbara', 'Domaine des Meuniers']) equal([text, grapes(text)], [text, '']);
+  equal(grapes('Cépages : Marsane, Roussane'), 'Marsanne, Roussanne');
+});
 await test('back label: usual words and places are not grape varieties', () => {
   equal(grapes('Côtes de Duras, un style baroque. Son Altesse et le trousseau de César.'), '');
   equal(grapes('Mis en bouteille au château. Contient des sulfites. Servir à 16°C.'), '');
@@ -51,12 +59,16 @@ await test('back label: a duration is counted from the vintage', () => {
   equal(keep('5 à 10 ans de garde'), [2025, 2030]);
   equal(keep('Se garde jusqu’à 10 ans'), [null, 2030]);
   equal(keep('Can be cellared for 8-10 years.'), [2028, 2030]);
+  equal(keep('Potentiel de garde : 5 ans à 10 ans'), [2025, 2030]);
+  equal(keep('Garder 3 ans minimum'), [2023, null]);
+  equal(keep('À garder 2 ans avant de boire'), [2022, null]);
+  equal(keep('Keep at least 4 years'), [2024, null]);
   equal(keep('Attendre 3 ans avant de le servir'), [2023, null]);
   const { drinkTo, undated } = readBackLabel(lines('Garde : 5 ans'));
   equal([drinkTo, undated], [null, true]);
 });
 await test('back label: other ages and years are left alone', () => {
-  for (const text of ['Un vin de garde issu de vignes de 40 ans', 'Vieillissement 12 mois en fûts', 'Vieillissement de 3 ans en foudre', 'À consommer avec modération. Interdit aux moins de 18 ans.',
+  for (const text of ['Made from our best vineyards, planted before 1950', 'Vieillissement en cave, mis en bouteille avant 2022', 'Vignes d’un âge moyen de 40 ans', 'À boire avant 2015', 'Un vin de garde issu de vignes de 40 ans', 'Vieillissement 12 mois en fûts', 'Vieillissement de 3 ans en foudre', 'À consommer avec modération. Interdit aux moins de 18 ans.',
     'À boire entre 16 et 18°C', 'La famille garde ce domaine depuis 1920', 'Récolte 2020. Médaille d’or 2022.', 'Vin de garde. Domaine créé il y a 50 ans.', '']) {
     const { drinkFrom, drinkTo, undated } = readBackLabel(lines(text), { vintage: 2020 });
     equal([text, drinkFrom, drinkTo, undated], [text, null, null, false]);

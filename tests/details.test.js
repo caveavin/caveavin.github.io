@@ -1,0 +1,54 @@
+// The town and the food pairings of a label. Every estate and town is fictional.
+import { readDetails, readPairings, readTown } from '../app/js/details.js';
+import { equal, test } from './harness.js';
+
+const lines = (text) => text.split('\n').map((line) => ({ text: line, size: 20 }));
+const town = (text) => readTown(lines(text));
+const food = (text) => readPairings(lines(text));
+
+await test('label: the town of the estate, after its postcode', () => {
+  equal(town('Mis en bouteille au domaine\nEARL Fictive - 84000 Ville Fictive - France'), 'Ville Fictive');
+  equal(town('DOMAINE IMAGINAIRE, F-840o0 VILLE-SUR-FICTIVE FRANCE'), 'Ville-sur-Fictive');
+  equal(town('Mis en bouteille au domaine - 84ooo Ville Fictive'), 'Ville Fictive');
+  equal(town('Château Fictif\n33330 Saint-Fictif-de-Barbe, Gironde'), 'Saint-Fictif-de-Barbe');
+  equal(town("SCEA Dupont\n21200Fictive d'Or"), "Fictive d'Or");
+  equal(town("S.C.E.A. CHÂTEAU FICTIF, À VILLE D'OR. FRANCE"), "Ville d'Or");
+  equal(town('Jean Fictif\nPropriétaire\nà Saint-Fictif (Gironde) - FRANCE'), 'Saint-Fictif');
+  equal(town("A CHATEAU FICTIF, A VILLE D'OR FRANCE"), "Ville d'Or");
+  equal(town('PROPRIÉTAIRES-RÉCOLTANTS\nA FICTIVE GIRONDE - FRANCE'), 'Fictive');
+  equal(town('PROPRIETAIRE-RECOLTANT\nA VILLENEUVE DU VAL, 8423O - FRANCE'), 'Villeneuve du Val');
+  equal(town('Propriétaire à 330 Saint-Fictif - France'), 'Saint-Fictif');
+  equal(town('Mis en bouteille à la propriété\nJEAN FICTIF EARL\nFictive - Hérault 34000'), 'Fictive');
+  equal(town('Domaine Fictif, 49000 Fictive sur Loire'), 'Fictive sur Loire');
+  equal(town('Château Fictif\nPropriétaire à Fictive - 21200'), 'Fictive');
+  equal(town('Production limitée\n15000 BOUTEILLES\nDomaine Fictif, 84000 Ville Fictive'), 'Ville Fictive');
+  equal(town('Famille Imaginaire, vignerons à Villefictive depuis 1920'), 'Villefictive');
+});
+await test('label: neither a merchant nor another number gives a town', () => {
+  for (const text of ['Dupont, négociant\n21200 Fictive', 'Mis en bouteille par Dupont\n21200 Fictive', 'Imported by Smith, 10001 Fictive', 'Lot 23015 Rouge', 'EMB 84007 Fictive', 'L 23015 A',
+    'MIS EN BOUTEILLE A LA PROPRIETE', 'Vignerons à la main', 'L22015 ROUGE', 'ISEN BOUTEILLE PAR DUPONT À F-69000 FICTIVE. SÉLECTIONNÉ\nAUTRE - 94000 AUTREVILLE CEDEX - FRANCE', 'VENDU PAR DUPONT A FICTIVE, FRANCE', 'PROPRIETAIRE A SAINTL\nMEDOC - FRANCE', 'Dupont, négociant à Fictive - France', 'Château Fictif, mis en bouteille à la propriété. France', 'Contient 75 cl, 13,5% vol.', '12345', '']) equal([text, town(text)], [text, '']);
+  // The estate of the wine is kept, and the importer left out.
+  equal(town('Imported by Smith, 10001 Autreville\nMis en bouteille par EARL Domaine Fictif\n84000 Ville Fictive'), 'Ville Fictive');
+});
+await test('label: food pairings, as the label says them', () => {
+  equal(food('Ce vin accompagne les viandes grillées et les fromages affinés. À boire frais.'), 'Viandes grillées et les fromages affinés');
+  equal(food('À servir entre 16 et 18°C, sur une viande grillée ou un fro-\nmage affiné.'), 'Viande grillée ou un fromage affiné');
+  equal(food('Accords mets et vins : volailles, poissons en sauce, chèvre'), 'Volailles, poissons en sauce, chèvre');
+  equal(food("Idéal à l'apéritif ou avec des huîtres"), 'Apéritif ou avec des huîtres');
+  equal(food('IL SE MARIE PARFAITEMENT AVEC LE GIBIER. SERVIR À 17°C'), 'Gibier');
+  equal(food('Parfait avec un gigot, à servir à 18°C'), 'Gigot');
+  equal(food("L'accompagnement idéal de\nvos viandes préférées, un gigot ou une entrecôte."), 'Viandes préférées, un gigot ou une entrecôte');
+  equal(food('Accords mets et vins : viande\nÀ apprécier dès 2027\nAPPELLATION FICTIVE'), 'Viande');
+  equal(food('Vin fruité\nApéritif, fruits de mer, poissons, fromages\nMIS EN BOUTEILLE'), 'Apéritif, fruits de mer, poissons, fromages');
+  equal(food('Parfait équilibre avec des notes de chocolat. Servir avec un gigot.'), 'Gigot');
+  equal(food('Accompagne un plateau de\nBrie et de chèvre'), 'Plateau de Brie et de chèvre');
+  equal(food('Pairs well with grilled meats and cheese. Serve at 16°C.'), 'Grilled meats and cheese');
+  equal(food(`Accompagne ${'viande grillée, '.repeat(20)}`).length <= 120, true);
+});
+await test('label: a sentence without food is not a pairing', () => {
+  for (const text of ['Il accompagne vos moments de convivialité.', 'À servir entre 16 et 18°C', 'Arômes de fruits noirs et de chocolat.', 'Parfait équilibre avec des notes de chocolat', 'Great wine with chocolate aromas', 'Fruits rouges, chocolat, champignons', 'Ce vin se marie avec le temps.', '']) equal([text, food(text)], [text, '']);
+});
+await test('label: everything at once', () => {
+  equal(readDetails(lines('Cépage : Merlot 100%\nGarde : 5 ans\nServir avec un rôti\nDomaine Fictif, 84000 Ville Fictive'), { vintage: 2020 }),
+    { grapes: [{ name: 'Merlot', percent: 100 }], drinkFrom: null, drinkTo: 2025, undated: false, town: 'Ville Fictive', pairings: 'Rôti' });
+});

@@ -65,7 +65,7 @@ const COLOR_WORDS = [
 const SMALL = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'lès', 'et', 'en', 'à', 'au', 'aux', 'sur', 'di', 'del', 'della']);
 // Labels are often printed in capitals, which are tiring to read in a list.
 /** @param {string} text */
-function tidy(text) {
+export function tidy(text) {
   // Among capitals, a few small letters are misread ones: "CHeVALIER".
   if ((text.match(/\p{Lu}/gu) ?? []).length <= (text.match(/\p{Ll}/gu) ?? []).length) return text;
   return text.toLowerCase()

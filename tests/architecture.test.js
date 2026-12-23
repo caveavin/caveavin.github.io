@@ -9,7 +9,7 @@ await test('the logic knows nothing about the interface or the language', () => 
   const allowed = {
     errors: [], version: [], dom: [], i18n: [],
     model: ['errors'],
-    appellations: [], flatten: [], grapes: [], label: ['appellations', 'model'], backlabel: ['grapes', 'label', 'model'], wines: ['label', 'model'],
+    appellations: [], flatten: [], grapes: [], label: ['appellations', 'model'], backlabel: ['grapes', 'label', 'model'], details: ['backlabel', 'label', 'model'], wines: ['label', 'model'],
     sync: ['errors', 'model'],
     album: ['errors'],
     store: ['errors', 'model'],
@@ -25,7 +25,7 @@ await test('no circular import', () => {
   visit('js/main.js', []);
 });
 await test('the browser page and storage are only used where expected', async () => {
-  for (const module of ['album', 'errors', 'model', 'appellations', 'flatten', 'grapes', 'label', 'backlabel', 'wines', 'sync', 'store', 'syncer', 'i18n']) {
+  for (const module of ['album', 'errors', 'model', 'appellations', 'flatten', 'grapes', 'label', 'backlabel', 'details', 'wines', 'sync', 'store', 'syncer', 'i18n']) {
     const source = (await read(`../app/js/${module}.js`)).replace(/\/\/.*$/gm, '');
     equal([module, /\b(document|window|localStorage)\.|\b(alert|confirm)\(/.test(source)], [module, false]);
   }

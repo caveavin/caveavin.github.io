@@ -92,6 +92,34 @@ await test('grape varieties: the main one first, kept with the wine', () => {
   equal([c.wines[0].grapes, cave.grapesInStock(c)], [null, []]);
   equal(cave.parseBackup(JSON.stringify(c)).wines.length, 2);
 });
+await test('town and food pairings: optional, shared by the bottles of a wine, and searched', () => {
+  const c = cave.createCellar(1, 8);
+  const [plain] = cave.addBottles(c, { ...wine, town: ' ', pairings: '' });
+  equal(['town' in c.wines[0], 'pairings' in c.wines[0]], [false, false]);
+  const { updatedAt } = c.wines[0];
+  cave.updateBottle(c, plain.id, { price: 3 });
+  equal(c.wines[0].updatedAt, updatedAt);
+  // They do not make another wine, and complete the known one without erasing anything.
+  cave.addBottles(c, { ...wine, town: ' Ville Fictive ' });
+  cave.addBottles(c, { ...wine, pairings: 'Fromages affinés' });
+  equal([c.wines.length, c.wines[0].town, c.wines[0].pairings], [1, 'Ville Fictive', 'Fromages affinés']);
+  equal(cave.stock(c).map((b) => [b.town, 'town' in c.bottles[0]]), Array(3).fill(['Ville Fictive', false]));
+  equal(['fromage', 'ville fictive', 'poisson'].map((query) => cave.stock(c).filter((b) => cave.matches(b, query)).length), [3, 3, 0]);
+  equal(cave.parseBackup(JSON.stringify(cave.backup(c))).wines[0].town, 'Ville Fictive');
+  cave.updateWine(c, c.wines[0].id, { ...wine, town: '', pairings: 'Gibier' });
+  equal([c.wines[0].town, c.wines[0].pairings], [null, 'Gibier']);
+});
+await test('what is read on a label never replaces what is known of a wine', () => {
+  const c = cave.createCellar(1, 8);
+  const known = { ...wine, grapes: [{ name: 'Syrah', percent: 100 }], drinkFrom: 2028, drinkTo: 2035 };
+  cave.addBottles(c, known);
+  cave.addBottles(c, { ...wine, grapes: [{ name: 'Gamay' }], drinkTo: 2025, town: 'Fictive' }, 1, null, ['grapes', 'drinkFrom', 'drinkTo', 'town']);
+  const [{ grapes, drinkFrom, drinkTo, town }] = c.wines;
+  equal([grapes[0].name, drinkFrom, drinkTo, town], ['Syrah', 2028, 2035, 'Fictive']);
+  // Typed by hand, it does. A window is never reversed.
+  cave.addBottles(c, { ...wine, grapes: [{ name: 'Gamay' }], drinkTo: 2025 });
+  equal([c.wines.length, c.wines[0].grapes[0].name, c.wines[0].drinkFrom, c.wines[0].drinkTo], [1, 'Gamay', null, 2025]);
+});
 await test('grape varieties: filter and search, whatever the capitals and accents', () => {
   const c = cave.createCellar(1, 8);
   const [a] = cave.addBottles(c, { ...wine, grapes: [{ name: 'Mourvèdre', percent: 10 }, { name: 'Syrah' }] });
@@ -336,6 +364,11 @@ await test('limits: quantity, capacity and slots', () => {
   throws(() => cave.resizeLevel(c, shelfId, 0, 7), 'levelInUse');
   equal(cave.address(c, c.bottles[0].position), 'A-1-08');
   equal(cave.address(c, { ...first(c), shelfId: 'x' }), null);
+});
+await test('a wine is found by the words of its name, estate, appellation or vintage', () => {
+  const known = { name: 'Côte Fictive', producer: 'Domaine Imaginaire', appellation: 'Sancerre', vintage: 2019 };
+  equal(['', 'cote', 'IMAGINAIRE 2019', 'sancerre fict', 'cote 2020', 'merlot'].map((query) => cave.isNamed(known, query)), [true, true, true, true, false, false]);
+  equal(cave.isNamed({ ...known, vintage: null }, 'null'), false);
 });
 await test('drink soon: until the end of next year', () => {
   equal([2029, 2030, 2031, 2032, null].map((drinkTo) => cave.isDue({ drinkTo }, 2030)), [true, true, true, false, false]);
