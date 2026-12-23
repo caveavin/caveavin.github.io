@@ -241,7 +241,7 @@ token is enough to create a branch.
 | Workflow | Trigger | Role |
 |---|---|---|
 | `ci.yml` | Push to `main`, pull request | Checks versions, code (ESLint and types) and unit tests |
-| `chrome.yml`, `firefox.yml`, `safari.yml` | Push to `main`, pull request | Run the end-to-end tests in one browser, on Linux or macOS (Safari), with the steps of `browser.yml`. GitHub gives one badge per workflow, and the README shows these three |
+| `chrome.yml`, `firefox.yml`, `safari.yml` | Push to `main`, pull request | Run the end-to-end tests in one browser, on Linux or macOS (Safari), with the steps of `.github/actions/e2e`. GitHub gives one badge per workflow, and the README shows these three |
 | `release.yml` | `v*` tag | Checks versions, code and unit tests, then creates the GitHub release |
 | `pages.yml` | Manual | Runs the tests, then deploys to GitHub Pages |
 
@@ -271,7 +271,7 @@ These settings are not visible in the files. Changing them requires the maintain
 
 | Setting | Value |
 |---|---|
-| Ruleset on `main` | Pull request required, no approval needed, conversations resolved. `test`, `lint`, `chrome / e2e`, `firefox / e2e` and `safari / e2e` must pass on an up-to-date branch. No deletion, no force-push, no bypass |
+| Ruleset on `main` | Pull request required, no approval needed, conversations resolved. `test`, `lint`, `chrome`, `firefox` and `safari` must pass on an up-to-date branch. No deletion, no force-push, no bypass |
 | Ruleset on `v*` tags | No deletion, no move, no bypass |
 | Security | Secret scanning with push protection, Dependabot alerts and fixes, CodeQL, private vulnerability reporting |
 | Workflows | Read-only by default. Each job asks for the extra rights it needs |
