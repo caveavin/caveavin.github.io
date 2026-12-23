@@ -169,15 +169,24 @@ def everyday_use(browser):
         equal(page.js("return [$('#due-count strong').textContent, document.querySelectorAll('.found').length]"), ['5', 0])
         page.js("$('#due-count').click(); $('[data-color=blanc]').click()")
 
-        # Grape varieties are typed with the wine, shown in its record, and filter the bottles.
+        # Grape varieties are chosen from a list, sorted by percentage, shown in the record of the wine, and filter the bottles.
         equal(page.js("return $('#grapes').checkVisibility()"), False)
-        page.js("slot(12).click(); press('Modifier'); $('dialog [name=grapes]').value = 'Chenin 70 %, sauvignon'; press('Enregistrer'); slot(13).click()")
-        equal(page.js("return $('dialog dl').textContent.includes('Chenin 70 %, sauvignon')"), True)
+        grapes = """const [choice, other] = document.querySelectorAll('dialog fieldset[name=grapes] .field > *');
+          const choose = (name) => { choice.value = name; choice.dispatchEvent(new Event('change')); };
+          const rows = () => [...document.querySelectorAll('.grapes > div')].map((n) => [n.dataset.name, n.querySelector('input').value]);
+          const percent = (n, value) => { document.querySelectorAll('.grapes input')[n].value = value; };
+          const leave = () => $('.grapes').dispatchEvent(new FocusEvent('focusout'));"""
+        equal(page.js("slot(12).click(); press('Modifier');" + grapes + """choose('Sémillon'); choose('Chenin'); choose('?');
+          other.value = 'cépage rare'; other.dispatchEvent(new Event('change')); percent(2, 70); percent(0, 12.5); const before = rows(); leave();
+          return [before, rows(), other.hidden, [...choice.options].some((o) => o.value === 'Chenin')]"""),
+              [[['cépage rare', '12.5'], ['Chenin', ''], ['Sémillon', '70']], [['Sémillon', '70'], ['cépage rare', '12.5'], ['Chenin', '']], True, False])
+        page.js("$('.grapes > div:nth-child(2) button').click(); press('Enregistrer'); slot(13).click()")
+        equal(page.js("return [...document.querySelectorAll('dialog dd')].some((n) => n.textContent === 'Sémillon 70 %\\nChenin')"), True)
         page.js("$('dialog').close(); typed('#grapes', 'chenin', 'change')")
         equal(page.js("return [[...$('#grapes').options].map((o) => o.textContent), document.querySelectorAll('.found').length, document.querySelectorAll('.dimmed').length]"),
-              [['Cépage', 'Chenin', 'sauvignon'], 3, 5])
+              [['Cépage', 'Chenin', 'Sémillon'], 3, 5])
         equal(page.js("tab('list'); return document.querySelectorAll('main .row').length"), 1)
-        page.js("tab('plan'); typed('#grapes', '', 'change'); slot(12).click(); press('Modifier'); $('dialog [name=grapes]').value = 'Chenin 101 %'; press('Enregistrer')")
+        page.js("tab('plan'); typed('#grapes', '', 'change'); slot(12).click(); press('Modifier');" + grapes + "percent(1, 31); press('Enregistrer')")
         equal(page.js("return [$('dialog').open, $('#toast').textContent.includes('100 %'), document.querySelectorAll('.found').length]"), [True, True, 0])
         page.js("press('Annuler')")
 

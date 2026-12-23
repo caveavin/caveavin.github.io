@@ -181,6 +181,11 @@ dd { margin: 0; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere
 input[type="number"] { appearance: textfield; }
 ::-webkit-inner-spin-button { display: none; }
 .field textarea { resize: vertical; }
+.grapes > div { display: flex; align-items: center; gap: .5rem; min-height: 3rem; padding-left: .25rem; }
+.grapes span { flex: 1; overflow-wrap: anywhere; }
+.grapes input { width: 4.5rem; min-height: 2.6rem; padding: 0 .75rem; border: 0; border-radius: .75rem; background: var(--bg); color: var(--ink); text-align: right; }
+.grapes button { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; color: var(--soft); }
+fieldset:disabled { opacity: .5; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; align-items: end; }
 .pair > :only-child { grid-column: 1 / -1; }
 fieldset { min-width: 0; margin: 0 0 .75rem; padding: 0; border: 0; }

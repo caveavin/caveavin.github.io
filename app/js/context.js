@@ -54,9 +54,9 @@ export const cellarLabel = (name) => name ?? t('cellar.main');
 export const label = (bottle) => [bottle.name, bottle.vintage].filter(Boolean).join(' ');
 /** @param {Position | null} position */
 export const place = (position) => address(store.state, position) ?? t('plan.unplacedOne');
-// Such as "Merlot 60 %, Cabernet franc", which the form reads back.
+// The main variety first, one per line.
 /** @param {{ grapes?: unknown }} wine */
-export const formatGrapes = (wine) => grapesOf(wine).map(({ name, percent }) => (percent === null ? name : `${name} ${percent.toLocaleString(locale())} %`)).join(', ');
+export const formatGrapes = (wine) => grapesOf(wine).map(({ name, percent }) => (percent === null ? name : `${name} ${percent.toLocaleString(locale())} %`)).join('\n');
 /** @param {number} price */
 export const formatPrice = (price) => price.toLocaleString(locale(), { style: 'currency', currency: 'EUR' });
 /** @param {number} rating */

@@ -406,7 +406,9 @@ export function matches(bottle, query, color = '', dueOnly = false, grape = '') 
  */
 export const grapesOf = ({ grapes }) => (Array.isArray(grapes) ? grapes : [])
   .filter((grape) => typeof grape?.name === 'string' && grape.name.trim())
-  .map(({ name, percent }) => ({ name, percent: Number.isFinite(percent) && percent > 0 && percent <= 100 ? percent : null }));
+  .map(({ name, percent }) => ({ name, percent: Number.isFinite(percent) && percent > 0 && percent <= 100 ? percent : null }))
+  // The main one first. Those without a percentage come last, in alphabetical order.
+  .sort((a, b) => (b.percent ?? 0) - (a.percent ?? 0) || compare(fold(a.name), fold(b.name)));
 
 // The varieties of the bottles in the cellar, once each. "key" is the same whatever the capitals and accents.
 /** @param {Cellar} state */
@@ -415,22 +417,13 @@ export function grapesInStock(state) {
   return [...new Map(names.map((name) => [fold(name), name]))].map(([key, name]) => ({ key, name })).sort((a, b) => compare(a.key, b.key));
 }
 
-// Reads "Merlot 60 %, Cabernet franc" or "60% Merlot; ...". A comma inside a number is a decimal one. Null if there is none.
+// Each variety once, for 100 % at most. Null if there is none.
 /** @param {unknown} value */
 function cleanGrapes(value) {
-  if (Array.isArray(value)) return value.length ? grapesOf({ grapes: value }) : null; // already saved
-  const grapes = String(value ?? '').split(/[;\n]|,(?!\d)|(?<!\d),/).map((part) => {
-    const text = part.trim().replace(/\s+/g, ' ');
-    const [, first, middle, last] = text.match(/^(?:(\d+(?:[.,]\d+)?) ?%? )?(.*?)(?: (\d+(?:[.,]\d+)?) ?%?)?$/) ?? [];
-    if (first && last) return { name: '', percent: null, text };
-    const number = first ?? last;
-    return { name: (middle ?? '').trim(), percent: number === undefined ? null : Number(number.replace(',', '.')), text };
-  }).filter(({ text }) => text).map(({ name, percent }) => ({ name, percent }));
-  const total = grapes.reduce((sum, { percent }) => sum + (percent ?? 0), 0);
+  const grapes = grapesOf({ grapes: value }).map(({ name, percent }) => ({ name: name.trim().replace(/\s+/g, ' '), percent }));
   // The margin is for the rounding of decimals.
-  const valid = grapes.every(({ name, percent }) => /\p{L}/u.test(name) && !name.includes('%') && percent !== 0) && total <= 100.001
-    && new Set(grapes.map(({ name }) => fold(name))).size === grapes.length;
-  if (!valid) throw new AppError('grapes');
+  if (grapes.reduce((sum, { percent }) => sum + (percent ?? 0), 0) > 100.001) throw new AppError('grapesTotal');
+  if (new Set(grapes.map(({ name }) => fold(name))).size < grapes.length) throw new AppError('grapesTwice');
   return grapes.length ? grapes : null;
 }
 
@@ -474,7 +467,7 @@ export function merge(a, b) {
  * @param {string} x
  * @param {string} y
  */
-const compare = (x, y) => (x < y ? -1 : Number(x > y));
+export const compare = (x, y) => (x < y ? -1 : Number(x > y));
 
 /**
  * @template {Shelf | Wine | Bottle | CellarInfo | Wish} T
