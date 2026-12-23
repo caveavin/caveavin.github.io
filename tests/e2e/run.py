@@ -730,6 +730,26 @@ def two_photos(browser):
         browser.wait(f"{shown} === 1", 'the photo to be shown without a connection')
         hub.start()
 
+        # The photo of a bottle: its label is shown flat before it is saved, unless the whole photo is preferred.
+        page.js("press('Étiquette arrière')")
+        page.js("""const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 1200 }), c = canvas.getContext('2d');
+          c.fillStyle = '#222'; c.fillRect(0, 0, 900, 1200); c.fillStyle = '#eee'; c.beginPath();
+          c.ellipse(450, 400, 270, 60, 0, Math.PI, 0); c.ellipse(450, 900, 270, 60, 0, 0, Math.PI, true); c.fill();
+          canvas.toBlob((blob) => { const input = document.querySelectorAll('dialog input[type=file]')[1], data = new DataTransfer();
+            data.items.add(new File([blob], 'bottle.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change')); });""")
+        corner = "const c = $('dialog .photo canvas'); return [c.getContext('2d').getImageData(4, 4, 1, 1).data[0] > 180, c.width === 900]"
+        browser.wait(f"{shown} === 1 && document.querySelector('dialog .check')?.checkVisibility()", 'the flat label to be shown')
+        equal(page.js(corner), [True, False])
+        page.js("$('dialog .check input').click()")
+        browser.wait("document.querySelector('dialog .photo canvas').width === 900", 'the whole photo to be shown')
+        equal(page.js(corner), [False, True])
+        page.js("$('dialog .check input').click()")
+        browser.wait("document.querySelector('dialog .photo canvas').width !== 900", 'the flat label to be shown again')
+        equal(len(hub.photos), 1)  # nothing is sent before it is saved
+        page.js("press('Enregistrer')")
+        browser.wait(f"{shown} === 2", 'the flat label to be saved')
+        shared(2, 'the flat label to be sent')
+
         # The wine leaves with its last bottle, and so does its photo.
         page.js("$('dialog .row.bottle').click(); press('Supprimer')")
         page.confirm('Supprimer')
@@ -829,7 +849,7 @@ def label_photo(browser):
         browser.wait("document.querySelector('#toast')?.textContent.includes('déjà une photo')", 'the first photo to be kept')
         page.js(PHOTO + "slot(2).click(); photo([['TAVEL', 90]])")
         browser.wait("document.querySelector('dialog [name=name]').value === 'Tavel'", 'the last photo to be read', 60)
-        page.js("$('dialog .check:not([hidden]) input').click(); press('Enregistrer')")
+        page.js("[...document.querySelectorAll('dialog .check input')].find((box) => box.checked).click(); press('Enregistrer')")
         equal(page.js("return JSON.parse(localStorage.getItem('cave-a-vin')).photos.length"), 1)
 
         # A large file kept before an update of the app: a connection is needed, nothing was tampered with.

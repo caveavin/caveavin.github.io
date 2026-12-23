@@ -107,6 +107,9 @@ its bottles, in the cellar and consumed, and its average rating. From a bottle, 
 - **Bring two wines together**: if the same wine was typed in two ways, edit one of them to match the other.
 - **Photos of the labels**: tap "Front label" or "Back label" in the wine to add a photo, see it larger, replace it or delete
   it. The app keeps a smaller copy, without the place and date recorded by the phone.
+- **Label shown flat**: when the app finds the label in the photo, it crops it and flattens it. Tick "Keep the whole photo" if you
+  prefer the bottle: only one of the two is saved. This works with a light label on a dark bottle, seen as a whole, with some
+  dark glass around it. Otherwise the whole photo is kept. What goes behind the bottle stays missing.
 - **Photos on the other devices**: with synchronization, each device downloads all the photos, about 0.1 to 0.2 MB each, after
   the cellar itself. They then show without a connection. A deleted photo goes away everywhere, but stays in the history of the
   private repository. Devices with an earlier version of the app do not show photos, and lose nothing.

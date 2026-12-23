@@ -2,6 +2,7 @@
 // network, storage or access to the page, and only receives the pixels of the photo. See docs/technical.md.
 import { fingerprint } from './album.js';
 import { AppError } from './errors.js';
+import { findLabel, unroll } from './flatten.js';
 
 const FOLDER = new URL('../ocr/', import.meta.url);
 // Name and SHA-256 fingerprint of each file. A file that differs is never run.
@@ -85,18 +86,35 @@ export function withoutDescriptions(file) {
 }
 
 // The photo to keep: smaller, and drawn again for the same reason.
-/**
- * @param {Blob} file
- * @returns {Promise<ArrayBuffer>}
- */
-export async function reduce(file) {
-  const { canvas } = await draw(file, KEPT_SIDE);
+/** @param {HTMLCanvasElement} canvas */
+async function compress(canvas) {
   for (const quality of [0.8, 0.6, 0.4]) {
     /** @type {Blob | null} */
     const blob = await new Promise((resolve) => { canvas.toBlob(resolve, 'image/jpeg', quality); });
     if (blob && blob.size <= KEPT_SIZE) return withoutDescriptions(await blob.arrayBuffer());
   }
   throw new AppError('photo');
+}
+
+/** @param {Blob} file */
+export const reduce = async (file) => compress((await draw(file, KEPT_SIDE)).canvas);
+
+// The label alone, unrolled, or null if it was not found.
+/**
+ * @param {Blob} file
+ * @returns {Promise<ArrayBuffer | null>}
+ */
+export async function flatten(file) {
+  const image = await pixels(file);
+  const label = findLabel(image);
+  if (!label) return null;
+  const { data, width, height } = unroll(image, label);
+  const canvas = Object.assign(document.createElement('canvas'), { width, height });
+  const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+  const copy = context.createImageData(width, height);
+  copy.data.set(data);
+  context.putImageData(copy, 0, 0);
+  return compress(canvas);
 }
 
 // A kept photo, ready to show. The security policy allows no image coming from the memory of the page, but allows a canvas.

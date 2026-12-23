@@ -6,7 +6,7 @@ import { t } from './i18n.js';
 import { GRAPES } from './grapes.js';
 import { mend, readLabel } from './label.js';
 import * as cave from './model.js';
-import { picture, readPhoto, reduce } from './photo.js';
+import { flatten, picture, readPhoto, reduce } from './photo.js';
 import { readWines, suggest } from './wines.js';
 import { isRepo } from './sync.js';
 
@@ -149,13 +149,28 @@ function openPhoto(wineId, side, back) {
   if (!wine) return; // removed on another device
   const file = cave.photoOf(store.state, wineId, side);
   const cellar = store.current;
+  const choice = photoChoice();
+  const save = async () => {
+    try {
+      await savePhoto(cellar, wineId, side, choice.read());
+      if (buttons.isConnected && $('dialog').open) back();
+    } catch (error) { toast(errorText(error)); }
+  };
+  const confirm = button(t('common.save'), save, 'primary wide');
+  confirm.hidden = true;
   const buttons = photoButtons(async (chosen) => {
-    await savePhoto(cellar, wineId, side, await reduce(chosen));
-    if (buttons.isConnected && $('dialog').open) back();
+    confirm.hidden = true;
+    const flat = await choice.offer(chosen);
+    if (!flat) return void await save(); // nothing to choose
+    current?.remove();
+    confirm.hidden = false;
   });
+  const current = file ? el('div', { className: 'photos whole' }, showPhoto(file)) : null;
   showDialog(...compact([
     heading(t(`photo.${side}`), label(wine)),
-    file && el('div', { className: 'photos whole' }, showPhoto(file)),
+    current,
+    choice.node,
+    confirm,
     buttons,
     el('div', { className: 'actions' },
       file && button(t('common.delete'), () => ask(t('photo.confirmDelete'), t('common.delete'), () => {
@@ -163,6 +178,36 @@ function openPhoto(wineId, side, back) {
       }, 'danger'), 'quiet'),
       button(t('common.back'), back, 'primary')),
   ]));
+}
+
+// The photo just taken, before it is saved: the label alone if it was found, or the whole photo.
+function photoChoice() {
+  /** @type {ArrayBuffer | null} */
+  let whole = null;
+  /** @type {ArrayBuffer | null} */
+  let flat = null;
+  const box = el('input', { type: 'checkbox', onchange: () => show() });
+  const image = el('div', { className: 'photo' });
+  const node = el('div', { className: 'photos whole', hidden: true }, image, el('label', { className: 'check' }, box, el('span', { textContent: t('photo.whole') })));
+  const read = () => /** @type {ArrayBuffer} */ ((!box.checked && flat) || whole);
+  const show = async () => {
+    const bytes = read();
+    const canvas = await picture(bytes);
+    if (bytes === read()) image.replaceChildren(canvas);
+  };
+  return {
+    node,
+    read,
+    // Returns whether there is a choice.
+    offer: async (/** @type {File} */ file) => {
+      node.hidden = true;
+      [whole, flat] = [await reduce(file), await flatten(file).catch(() => null)];
+      box.checked = false;
+      if (flat) await show();
+      node.hidden = !flat;
+      return Boolean(flat);
+    },
+  };
 }
 
 // The photo is kept first: the cellar never names a photo that could not be kept.
@@ -316,8 +361,7 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
     input('appellation', t('bottle.appellation')),
     ...more(input, grapes.node),
     el('label', { className: 'field', textContent: notesText }, el('textarea', { name: 'notes', rows: 3, value: current.notes ?? '' })));
-  /** @type {ArrayBuffer | null} */
-  let photo = null;
+  const choice = photoChoice();
   const kept = el('input', { type: 'checkbox' });
   const keeping = el('label', { className: 'check', hidden: true }, kept, el('span', { textContent: t('photo.keep') }));
   const suggestions = el('fieldset', { className: 'suggestions', hidden: true });
@@ -333,7 +377,7 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
       e.preventDefault();
       /** @type {Fields} */
       const fields = Object.fromEntries(new FormData(form));
-      if (photo && kept.checked) fields.photo = photo;
+      if (!keeping.hidden && kept.checked) fields.photo = choice.read();
       if (save(grapes.node.isConnected && !grapes.node.disabled ? { ...fields, grapes: grapes.read() } : fields)) closeDialog();
     },
   },
@@ -343,10 +387,9 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
     el('option', { value: '', textContent: t('form.choose') }), ...known.map((wine, i) => el('option', { value: i, textContent: [label(wine), origin(wine)].filter(Boolean).join(' · ') })))),
   scan && photoButtons(async (file, say) => {
     say(t('label.reading'));
-    photo = null;
     keeping.hidden = true;
     if (keep) {
-      photo = await reduce(file);
+      await choice.offer(file);
       kept.checked = true;
       keeping.hidden = false;
     }
@@ -361,6 +404,7 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
     propose(lines);
     say(filled.size ? t('label.filled') : t('label.nothing'));
   }),
+  scan && keep && choice.node,
   scan && keep && keeping,
   input('name', t('bottle.name'), 'text', { required: true, autofocus: !known.length }),
   suggestions,

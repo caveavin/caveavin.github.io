@@ -33,7 +33,7 @@ Modules are layered, and each one only uses the layers below it.
 | Shared by the screens | `context.js` | Creates the store and the syncer, state of the interface, common texts |
 | Interface tools | `components.js`, `dom.js`, `i18n.js`, `photo.js` | Icons and list rows, building elements, displayed text in each language, reading a photo |
 | Services | `store.js`, `album.js`, `syncer.js` | Saving the cellars and the photos on the device; when to synchronize |
-| Logic | `model.js`, `label.js`, `wines.js`, `sync.js` | Cellar rules, validation, migration and merging; sorting the lines read on a label; suggesting wines from a list; exchanges with the GitHub API |
+| Logic | `model.js`, `label.js`, `flatten.js`, `wines.js`, `sync.js` | Cellar rules, validation, migration and merging; sorting the lines read on a label; unrolling a label; suggesting wines from a list; exchanges with the GitHub API |
 | Base | `errors.js`, `version.js`, `appellations.js`, `grapes.js` | Expected errors, generated version number, generated list of the French appellations, common grape varieties |
 
 Rules, checked by `tests/architecture.test.js`:
@@ -216,6 +216,21 @@ typed or photographed, then kept by the service worker.
 - LWIN has no grape varieties or drinking windows, and few supermarket wines.
 - To update it, download the database by hand from [Liv-ex](https://www.liv-ex.com/lwin-database-download/), run
   `python3 scripts/wines.py LWINdatabase.xlsx`, then change the date in the README, in "About" and here.
+
+## Flattening a label
+
+`flatten.js` works on the pixels only, with no model:
+
+1. On a copy of 400 pixels, separate the light from the dark, and take the light area that covers the most of the middle.
+2. Fit a straight line on each side, and an arc of ellipse at the top and at the bottom. 40 % of the points can be off: a medal or a
+   reflection often hides a part of an edge. Edges are placed between two pixels, as the shape of the arc tells how far around the
+   bottle the label goes.
+3. Unroll this part of a cylinder.
+
+The label is refused, and the whole photo kept, if the contrast is low, if a side is cut by the photo or merges with a light
+background, if the edges are not lines and arcs, or if the shape is unlikely. A wrong label would be worse than none.
+
+The sides are less sharp: the photo shows them at an angle. Only one image is saved, the one shown.
 
 ## Languages
 
