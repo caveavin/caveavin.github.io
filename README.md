@@ -82,7 +82,7 @@ browsers:
 Without a name, they run in the installed browsers and end with the list of those that were not tested. With names, such as
 `run.py chrome firefox`, a missing browser is a failure. Chrome also needs its `chromedriver`, of the same version. Safari
 only exists on macOS, where "Allow remote automation" must be enabled and French must be the first language. Every pull
-request is tested in all three.
+request is tested in Chrome and Firefox, and `main` in all three.
 
 ## AI assistance
 
