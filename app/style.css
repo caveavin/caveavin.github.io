@@ -178,6 +178,12 @@ hgroup:focus { outline: none; }
 .photos.whole { display: block; }
 .whole .photo { height: auto; min-height: 11rem; }
 .whole canvas { max-height: 48dvh; }
+.choice button { padding: .4rem; border: 3px solid transparent; border-radius: 1.25rem; }
+.choice [aria-pressed="false"] canvas { opacity: .45; }
+.choice [aria-pressed="true"] { border-color: var(--wine); color: var(--ink); }
+.choice [aria-pressed="true"] small::before { content: "✓ "; }
+.back { margin-bottom: 1.1rem; }
+.photos + .wide { margin-bottom: .75rem; }
 dl { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; margin: 0 0 1.1rem; }
 dt { font-size: .85rem; color: var(--soft); }
 dd { margin: 0; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -6,7 +6,7 @@ import { t } from './i18n.js';
 import { GRAPES } from './grapes.js';
 import { mend, readLabel } from './label.js';
 import * as cave from './model.js';
-import { picture, readPhoto, reduce } from './photo.js';
+import { flatten, picture, readPhoto, reduce } from './photo.js';
 import { readWines, suggest } from './wines.js';
 import { isRepo } from './sync.js';
 
@@ -149,13 +149,29 @@ function openPhoto(wineId, side, back) {
   if (!wine) return; // removed on another device
   const file = cave.photoOf(store.state, wineId, side);
   const cellar = store.current;
-  const buttons = photoButtons(async (chosen) => {
-    await savePhoto(cellar, wineId, side, await reduce(chosen));
-    if (buttons.isConnected && $('dialog').open) back();
+  const choice = photoChoice();
+  const save = async () => {
+    try {
+      await savePhoto(cellar, wineId, side, choice.read());
+      if (buttons.isConnected && $('dialog').open) back();
+    } catch (error) { toast(errorText(error)); }
+  };
+  const confirm = button(t('common.save'), save, 'primary wide');
+  confirm.hidden = true;
+  const buttons = photoButtons(async (chosen, say) => {
+    confirm.hidden = true;
+    const flat = await choice.offer(chosen, () => say(t('label.reading')));
+    say('');
+    if (!flat) return void await save(); // nothing to choose, and the wine shows it
+    current?.remove();
+    choice.node.hidden = confirm.hidden = false;
   });
+  const current = file ? el('div', { className: 'photos whole' }, showPhoto(file)) : null;
   showDialog(...compact([
     heading(t(`photo.${side}`), label(wine)),
-    file && el('div', { className: 'photos whole' }, showPhoto(file)),
+    current,
+    choice.node,
+    confirm,
     buttons,
     el('div', { className: 'actions' },
       file && button(t('common.delete'), () => ask(t('photo.confirmDelete'), t('common.delete'), () => {
@@ -163,6 +179,67 @@ function openPhoto(wineId, side, back) {
       }, 'danger'), 'quiet'),
       button(t('common.back'), back, 'primary')),
   ]));
+}
+
+// The photo just taken, before it is saved: the label alone if it was found, and the whole photo. The one to be kept is marked.
+function photoChoice() {
+  /** @type {ArrayBuffer} */
+  let chosen;
+  const node = el('div', { className: 'photos choice', hidden: true });
+  /**
+   * @param {ArrayBuffer} bytes
+   * @param {string} text
+   */
+  const option = async (bytes, text) => {
+    const choose = () => {
+      chosen = bytes;
+      for (const other of node.children) other.setAttribute('aria-pressed', String(other === tile));
+    };
+    const tile = el('button', { type: 'button', onclick: choose }, el('span', { className: 'photo' }, await picture(bytes)), el('small', { textContent: text }));
+    return tile;
+  };
+  return {
+    node,
+    read: () => chosen,
+    // Returns the label if it was found: then, there is a choice. The node is left for the caller to show.
+    offer: async (/** @type {File} */ file, reading = () => {}) => {
+      node.hidden = true;
+      const whole = await reduce(file);
+      const found = await flatten(file, reading).catch(() => null);
+      node.replaceChildren(...await Promise.all(found ? [option(found.photo, t('photo.flat')), option(whole, t('photo.whole'))] : [option(whole, t('photo.onlyWhole'))]));
+      /** @type {HTMLElement} */ (node.firstElementChild).click();
+      return found;
+    },
+  };
+}
+
+// In the add form, the photo of the back label: only a button until it is asked for.
+function backPhoto() {
+  const choice = photoChoice();
+  const open = (/** @type {boolean} */ opened) => {
+    add.hidden = opened;
+    part.hidden = !opened;
+    choice.node.hidden = true;
+  };
+  const add = button(t('photo.addBack'), () => open(true), 'tonal wide');
+  const buttons = photoButtons(async (file, say) => {
+    // Saving now would leave this photo out.
+    const save = /** @type {HTMLButtonElement | null | undefined} */ (buttons.closest('form')?.querySelector('.actions .primary'));
+    if (save) save.disabled = true;
+    try {
+      await choice.offer(file, () => say(t('label.reading')));
+      say('');
+      choice.node.hidden = part.hidden;
+    } finally {
+      if (save) save.disabled = false;
+    }
+  });
+  const part = el('fieldset', { hidden: true }, el('legend', { textContent: t('photo.back') }), buttons, choice.node,
+    button(t('photo.withoutBack'), () => open(false), 'quiet wide'));
+  return {
+    node: el('div', { className: 'back', hidden: true }, add, part),
+    read: () => (choice.node.hidden ? null : choice.read()),
+  };
 }
 
 // The photo is kept first: the cellar never names a photo that could not be kept.
@@ -293,7 +370,7 @@ function openDrinkDate(bottle) {
  * @param {(Node | null)[]} [options.before] fields placed before the name
  * @param {Wine[]} [options.known] wines that can be chosen to fill in the form
  * @param {boolean} [options.scan] whether a photo of the label can fill in the form
- * @param {boolean} [options.keep] whether this photo can be kept with the wine. It is then in "fields.photo"
+ * @param {boolean} [options.keep] whether this photo can be kept with the wine. It is then in "fields.photo", and that of the back label, if any, in "fields.backPhoto"
  * @param {boolean} [options.quantity] whether to ask for a number of bottles
  * @param {string} [options.quantityText]
  * @param {string} [options.notesText]
@@ -316,10 +393,10 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
     input('appellation', t('bottle.appellation')),
     ...more(input, grapes.node),
     el('label', { className: 'field', textContent: notesText }, el('textarea', { name: 'notes', rows: 3, value: current.notes ?? '' })));
-  /** @type {ArrayBuffer | null} */
-  let photo = null;
-  const kept = el('input', { type: 'checkbox' });
+  const choice = photoChoice();
+  const kept = el('input', { type: 'checkbox', onchange: () => { choice.node.hidden = !kept.checked; } });
   const keeping = el('label', { className: 'check', hidden: true }, kept, el('span', { textContent: t('photo.keep') }));
+  const back = backPhoto();
   const suggestions = el('fieldset', { className: 'suggestions', hidden: true });
   const top = heading(title);
   if (known.length) {
@@ -333,7 +410,9 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
       e.preventDefault();
       /** @type {Fields} */
       const fields = Object.fromEntries(new FormData(form));
-      if (photo && kept.checked) fields.photo = photo;
+      if (!keeping.hidden && kept.checked) fields.photo = choice.read();
+      const other = back.read();
+      if (other) fields.backPhoto = other;
       if (save(grapes.node.isConnected && !grapes.node.disabled ? { ...fields, grapes: grapes.read() } : fields)) closeDialog();
     },
   },
@@ -343,14 +422,14 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
     el('option', { value: '', textContent: t('form.choose') }), ...known.map((wine, i) => el('option', { value: i, textContent: [label(wine), origin(wine)].filter(Boolean).join(' · ') })))),
   scan && photoButtons(async (file, say) => {
     say(t('label.reading'));
-    photo = null;
     keeping.hidden = true;
+    let flat = null;
     if (keep) {
-      photo = await reduce(file);
+      flat = await choice.offer(file);
       kept.checked = true;
-      keeping.hidden = false;
+      choice.node.hidden = keeping.hidden = back.node.hidden = false;
     }
-    const lines = mend(await readPhoto(file));
+    const lines = mend(flat?.lines ?? await readPhoto(file));
     if (!form.isConnected) return;
     const found = readLabel(lines);
     // Another photo takes back what the previous one filled in, unless it was corrected by hand.
@@ -362,6 +441,8 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
     say(filled.size ? t('label.filled') : t('label.nothing'));
   }),
   scan && keep && keeping,
+  scan && keep && choice.node,
+  scan && keep && back.node,
   input('name', t('bottle.name'), 'text', { required: true, autofocus: !known.length }),
   suggestions,
   el('fieldset', { className: 'choices' },
@@ -584,22 +665,28 @@ export function openForm(bottle, position = null) {
         if (bottle) cave.updateBottle(state, bottle.id, fields, Boolean(fields.all));
         else [{ wineId }] = cave.addBottles(state, fields, Number(fields.quantity), position);
       });
-      if (saved && fields.photo instanceof ArrayBuffer) keepFront(wineId, fields.photo);
+      if (saved) keepPhotos(wineId, { front: fields.photo, back: fields.backPhoto });
       return saved;
     },
   });
 }
 
-// The photo read to fill in the form becomes the front photo of the wine, unless it already has one.
+// The photos taken in the form become those of the wine, unless it already has them.
 /**
  * @param {string} wineId
- * @param {ArrayBuffer} bytes
+ * @param {Record<string, unknown>} photos by side
  */
-async function keepFront(wineId, bytes) {
+async function keepPhotos(wineId, photos) {
   const cellar = store.current;
   await null; // the form closes first: a message shown in it would go away with it
-  if (cave.photoOf(store.stateOf(cellar), wineId, 'front')) toast(t('photo.already'));
-  else await savePhoto(cellar, wineId, 'front', bytes).catch((error) => toast(errorText(error)));
+  const already = [];
+  for (const side of cave.SIDES) {
+    const bytes = photos[side];
+    if (!(bytes instanceof ArrayBuffer)) continue;
+    if (cave.photoOf(store.stateOf(cellar), wineId, side)) already.push(t(`photo.${side}`).toLowerCase());
+    else await savePhoto(cellar, wineId, side, bytes).catch((error) => toast(errorText(error)));
+  }
+  if (already.length) toast(t('photo.already', already.join(', ')));
 }
 
 // The grape varieties and the drinking window belong to the wine: they cannot be changed for one bottle.

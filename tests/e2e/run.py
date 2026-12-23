@@ -121,7 +121,7 @@ def unit_tests(browser):
     site = static(ROOT)
     try:
         browser.open(f'http://localhost:{site.port}/tests/')
-        browser.wait("document.querySelector('#results').textContent.includes('failed')", 'the unit tests')
+        browser.wait("document.querySelector('#results').textContent.includes('failed')", 'the unit tests', 120)
         report = browser.js("return document.querySelector('#results').textContent")
         print(report)
         if not report.endswith(', 0 failed'):
@@ -662,7 +662,7 @@ STATUS = "document.querySelector('dialog [role=status]').textContent"
 def two_photos(browser):
     """The photos of a wine: added, received by another phone, replaced and deleted everywhere."""
     page = Page(browser)
-    shown = "document.querySelectorAll('dialog .photo canvas').length"
+    shown = "[...document.querySelectorAll('dialog .photo canvas')].filter((c) => c.checkVisibility()).length"
     listed = "$('[data-view=list]').click(); $('main .row').click();"
     pixel = "const c = $('dialog .photo canvas'), [r, , b] = c.getContext('2d').getImageData(c.width / 2, 5, 1, 1).data; return [c.width, c.height, r > b]"
 
@@ -730,6 +730,25 @@ def two_photos(browser):
         browser.wait(f"{shown} === 1", 'the photo to be shown without a connection')
         hub.start()
 
+        # The photo of a bottle: its label is shown flat before it is saved, unless the whole photo is preferred.
+        page.js("press('Étiquette arrière')")
+        page.js("""const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 1200 }), c = canvas.getContext('2d');
+          c.fillStyle = '#222'; c.fillRect(0, 0, 900, 1200); c.fillStyle = '#eee'; c.beginPath();
+          c.ellipse(450, 400, 270, 60, 0, Math.PI, 0); c.ellipse(450, 900, 270, 60, 0, 0, Math.PI, true); c.fill();
+          canvas.toBlob((blob) => { const input = document.querySelectorAll('dialog input[type=file]')[1], data = new DataTransfer();
+            data.items.add(new File([blob], 'bottle.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change')); });""")
+        corner = "const c = $('dialog [aria-pressed=true] canvas'); return [c.getContext('2d').getImageData(4, 4, 1, 1).data[0] > 180, c.width === 900]"
+        browser.wait(f"{shown} === 2 && document.querySelector('dialog .choice')?.checkVisibility()", 'the flat label to be shown')
+        equal(page.js(corner), [True, False])
+        page.js("press('Photo entière')")
+        equal(page.js(corner), [False, True])
+        page.js("press('Étiquette à plat')")
+        equal(page.js(corner), [True, False])
+        equal(len(hub.photos), 1)  # nothing is sent before it is saved
+        page.js("press('Enregistrer')")
+        browser.wait(f"{shown} === 2", 'the flat label to be saved')
+        shared(2, 'the flat label to be sent')
+
         # The wine leaves with its last bottle, and so does its photo.
         page.js("$('dialog .row.bottle').click(); press('Supprimer')")
         page.confirm('Supprimer')
@@ -759,6 +778,24 @@ def label_photo(browser):
         browser.wait("document.querySelector('dialog [name=name]').value === 'Tavel'", 'the second photo to be read', 60)
         equal(page.js("const f = $('dialog form').elements; return [f.producer.value, f.appellation.value, f.vintage.value, f.color.value]"),
               ['Domaine corrigé', 'Tavel', '', 'rose'])
+
+        # The label of a lying bottle is read and shown upright, whichever way it lies.
+        for way in (1, -1):
+            page.js("$('dialog').close(); slot(0).click()")
+            page.js("""const canvas = Object.assign(document.createElement('canvas'), { width: 1200, height: 900 }), c = canvas.getContext('2d');
+              c.fillStyle = '#222'; c.fillRect(0, 0, 1200, 900); c.translate(600, 450); c.rotate(WAY * Math.PI / 2); c.fillStyle = '#eee'; c.beginPath();
+              c.ellipse(0, -200, 270, 60, 0, Math.PI, 0); c.ellipse(0, 300, 270, 60, 0, 0, Math.PI, true); c.fill();
+              c.fillStyle = '#222'; c.textAlign = 'center'; c.font = '90px serif'; c.fillText('TAVEL', 0, 0); c.font = '70px serif'; c.fillText('2021', 0, 150);
+              canvas.toBlob((blob) => { const input = document.querySelectorAll('dialog input[type=file]')[1], data = new DataTransfer();
+                data.items.add(new File([blob], 'lying.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change')); });""".replace('WAY', str(way)))
+            browser.wait(f"{STATUS}.startsWith('Champs remplis')", 'the lying label to be read', 60)
+            equal(page.js("const f = $('dialog form').elements; return [f.appellation.value, f.vintage.value]"), ['Tavel', '2021'])
+            equal(page.js("return [...document.querySelectorAll('dialog .choice button')].map((b) => [title(b), b.getAttribute('aria-pressed')])"), [['Étiquette à plat', 'true'], ['Photo entière', 'false']])
+            # Upright, the vintage is low on this label, and nothing is as high.
+            equal(page.js("""const c = $('dialog .photo canvas'), dark = (from) => {
+              const { data } = c.getContext('2d').getImageData(c.width / 4, c.height * from, c.width / 2, c.height * 0.12);
+              return data.filter((v, i) => i % 4 === 0 && v < 100).length > 100; };
+              return [dark(0.72), dark(0.16)]"""), [True, False])
 
         # Wines of the reference list are suggested, from a photo or while typing. Only a tap fills in the form.
         rows = "[...document.querySelectorAll('.suggestions:not([hidden]) .row')]"
@@ -818,6 +855,15 @@ def label_photo(browser):
         equal(page.js('return window.attack'), {'origin': 'null', 'passed': []})
 
         # The photo that was read becomes the front label of the wine, unless the box is unticked or the wine has one.
+        # The back label is kept too, unless it is given up.
+        back = PHOTO.replace('[1], data', '[3], data') + "press(\"Ajouter l'étiquette arrière\"); photo([['MIS EN BOUTEILLE', 60]])"
+        chosen = "[...document.querySelectorAll('dialog .choice')].filter((c) => c.checkVisibility()).length"
+        save = "[...document.querySelectorAll('dialog form .actions button')].find((b) => title(b) === 'Enregistrer').disabled"
+        page.js(back + f"; window.early = null; const until = setInterval(() => {{ if ({save}) {{ window.early = true; clearInterval(until); }} }}, 1)")
+        browser.wait(f"{chosen} === 2", 'the back label to be shown')
+        equal(page.js(f"return [window.early, {save}]"), [True, False])  # saving waits for the photo
+        page.js("press(\"Sans l'étiquette arrière\")")
+        equal(page.js(f"return {chosen}"), 1)
         page.js("press('Enregistrer')")
         browser.wait("JSON.parse(localStorage.getItem('cave-a-vin')).photos?.length === 1", 'the photo to be saved')
         page.js("$('[data-view=list]').click(); $('main .row').click()")
@@ -829,8 +875,11 @@ def label_photo(browser):
         browser.wait("document.querySelector('#toast')?.textContent.includes('déjà une photo')", 'the first photo to be kept')
         page.js(PHOTO + "slot(2).click(); photo([['TAVEL', 90]])")
         browser.wait("document.querySelector('dialog [name=name]').value === 'Tavel'", 'the last photo to be read', 60)
-        page.js("$('dialog .check:not([hidden]) input').click(); press('Enregistrer')")
-        equal(page.js("return JSON.parse(localStorage.getItem('cave-a-vin')).photos.length"), 1)
+        page.js(back)
+        browser.wait(f"{chosen} === 2", 'the back label to be shown again')
+        page.js("[...document.querySelectorAll('dialog .check input')].find((box) => box.checked).click(); press('Enregistrer')")
+        browser.wait("JSON.parse(localStorage.getItem('cave-a-vin')).photos.length === 2", 'the back label to be saved')
+        equal(page.js("return JSON.parse(localStorage.getItem('cave-a-vin')).photos.map((p) => p.side)"), ['front', 'back'])
 
         # A large file kept before an update of the app: a connection is needed, nothing was tampered with.
         page.js("caches.open('cave-a-vin-v1').then((c) => c.put('ocr/vendor/ort.js', new Response('// old'))).then(() => { window.old = true; })")
