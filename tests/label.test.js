@@ -1,5 +1,5 @@
 // Sorting the lines read on a label. Every wine and estate is fictional.
-import { readLabel } from '../app/js/label.js';
+import { mend, readLabel } from '../app/js/label.js';
 import { equal, test } from './harness.js';
 
 const lines = (text) => text.split('\n').map((line) => ({ text: line, size: 20 }));
@@ -70,4 +70,17 @@ await test('the largest line is the name, and cut words are ignored', () => {
 });
 await test('an appellation on two lines is not the shorter one', () => {
   reads(['Domaine Imaginaire', 'Crémant de', 'Bourgogne', 'Brut'], { name: 'Domaine Imaginaire', producer: 'Domaine Imaginaire', appellation: 'Crémant de Bourgogne', color: 'bulles' });
+});
+await test('text of a photo: the hidden start of "Château" is restored, and joined to the name below', () => {
+  const texts = (...label) => mend(label.map(([text, size = 20]) => ({ text, size }))).map(({ text }) => text);
+  equal(texts(['HATEAU FICTIF'], ['Chteau Fictif'], ['TEAU FICTIF'], ['Plateau Fictif']), ['CHÂTEAU FICTIF', 'Château Fictif', 'CHÂTEAU FICTIF', 'Plateau Fictif']);
+  equal(texts(['CHÂTEAU DE', 20], ['FICTION', 40], ['2015']), ['CHÂTEAU DE FICTION', '2015']);
+  // Neither the vintage, nor the usual words, nor small letters.
+  equal(texts(['CHÂTEAU'], ['2015']), ['CHÂTEAU', '2015']);
+  equal(texts(['CHÂTEAU'], ['GRAND CRU CLASSÉ']), ['CHÂTEAU', 'GRAND CRU CLASSÉ']);
+  equal(texts(['CHÂTEAU', 40], ['Famille Fictive', 10]), ['CHÂTEAU', 'Famille Fictive']);
+});
+await test('small letters are neither the vintage nor the name of the wine', () => {
+  const label = [['MÉDAILLE 2025', 10], ['CHÂTEAU FICTIF', 60], ['2019', 30], ['Famille Imaginaire', 20], ['Héritiers Fictifs', 50]].map(([text, size]) => ({ text, size }));
+  equal(readLabel(label), { name: 'Château Fictif', producer: 'Château Fictif', vintage: 2019 });
 });

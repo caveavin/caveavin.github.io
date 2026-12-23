@@ -5,6 +5,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+### Changed
+
+- The photo of a label is read better: lines that go around the bottle are followed, "Château" is completed when the edge hides
+  its first letters, and small lines are no longer taken for the name.
+  ([#61](https://github.com/caveavin/caveavin.github.io/issues/61))
+
 ## 0.13.0 - 2026-12-23
 
 ### Added

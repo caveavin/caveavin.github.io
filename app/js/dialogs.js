@@ -4,7 +4,7 @@ import { attempt, cellarLabel, compareNames, errorText, FIRST, formatDate, forma
 import { button, closeDialog, compact, el, showDialog, toast } from './dom.js';
 import { t } from './i18n.js';
 import { GRAPES } from './grapes.js';
-import { readLabel } from './label.js';
+import { mend, readLabel } from './label.js';
 import * as cave from './model.js';
 import { readPhoto } from './photo.js';
 import { readWines, suggest } from './wines.js';
@@ -263,7 +263,8 @@ function openWineForm({ title, current, before = [], known = [], scan = false, q
   ...before,
   known.length > 0 && el('label', { className: 'field', textContent: t('form.known') }, el('select', { onchange: (e) => fill(known[Number(e.target.value)]) },
     el('option', { value: '', textContent: t('form.choose') }), ...known.map((wine, i) => el('option', { value: i, textContent: [label(wine), origin(wine)].filter(Boolean).join(' · ') })))),
-  scan && photoButtons((lines) => {
+  scan && photoButtons((photo) => {
+    const lines = mend(photo);
     const found = readLabel(lines);
     // Another photo takes back what the previous one filled in, unless it was corrected by hand.
     for (const [name, { previous, value }] of filled) if (field(name).value === value) field(name).value = previous;
