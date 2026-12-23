@@ -94,4 +94,9 @@ The app itself uses no AI and sends no data to any AI service.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE), except:
+
+- The names of the French appellations, in `app/js/appellations.js`: INAO,
+  [Aires et produits AOC/AOP et IGP](https://www.data.gouv.fr/datasets/aires-et-produits-aoc-aop-et-igp), March 2025,
+  [Licence Ouverte](https://www.etalab.gouv.fr/wp-content/uploads/2014/05/Licence_Ouverte.pdf).
+- The files that read photos, published with the app: MIT and Apache 2.0, [listed here](docs/technical.md#reading-the-photo-of-a-label).

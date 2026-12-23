@@ -12,6 +12,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ### Changed
 
+- The photo of a label recognizes the French appellations of the official list of INAO, about 700.
+  ([#69](https://github.com/caveavin/caveavin.github.io/issues/69))
 - The day a bottle was drunk can be chosen, then corrected from its record.
   ([#67](https://github.com/caveavin/caveavin.github.io/issues/67))
 
