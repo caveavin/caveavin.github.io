@@ -38,13 +38,15 @@ await test('back label: drinking window in years', () => {
   equal(keep('À boire entre 2032 et 2025'), [null, null]);
 });
 await test('back label: a duration is counted from the vintage', () => {
-  equal(keep('Potentiel de garde : 5 à 10 ans'), [null, 2030]);
+  equal(keep('Potentiel de garde : 5 à 10 ans'), [2025, 2030]);
   equal(keep('Ce vin peut se garder une dizaine d’années.'), [null, 2030]);
   equal(keep('À boire entre 3 et 8 ans'), [2023, 2028]);
   equal(keep('À boire dans les 3 à 5 ans'), [null, 2025]);
   equal(keep('Se conserve en cave. Vieillissement : cinq ans'), [null, 2025]);
   equal(keep('10 ans de garde'), [null, 2030]);
-  equal(keep('Can be cellared for 8-10 years.'), [null, 2030]);
+  equal(keep('5 à 10 ans de garde'), [2025, 2030]);
+  equal(keep('Se garde jusqu’à 10 ans'), [null, 2030]);
+  equal(keep('Can be cellared for 8-10 years.'), [2028, 2030]);
   equal(keep('Attendre 3 ans avant de le servir'), [2023, null]);
   const { drinkTo, undated } = readBackLabel(lines('Garde : 5 ans'));
   equal([drinkTo, undated], [null, true]);

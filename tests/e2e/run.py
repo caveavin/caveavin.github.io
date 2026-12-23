@@ -792,9 +792,9 @@ def back_label(browser):
         state = "const f = $('dialog form').elements; return [[...document.querySelectorAll('dialog .grapes > div')].map((l) => l.dataset.name + ' ' + l.querySelector('input').value), f.drinkFrom.value, f.drinkTo.value]"
         page.js(back + "press(\"Ajouter l'étiquette arrière\"); " + text)
         browser.wait(f"{said}.startsWith('Rempli')", 'the back label to be read', 60)
-        equal(page.js(state), [['Merlot 60', 'Cabernet franc 40'], '', '2031'])
+        equal(page.js(state), [['Merlot 60', 'Cabernet franc 40'], '2026', '2031'])
         page.js("const v = $('dialog [name=vintage]'); v.value = '2019'; v.dispatchEvent(new Event('change', { bubbles: true }))")
-        equal(page.js(state)[2], '2029')
+        equal(page.js(state)[1:], ['2024', '2029'])
         page.js("press(\"Sans l'étiquette arrière\")")
         equal(page.js(state), [[], '', ''])
         page.js(back + "press(\"Ajouter l'étiquette arrière\"); $('dialog [name=drinkTo]').value = '2040'; " + window)

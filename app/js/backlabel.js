@@ -116,11 +116,9 @@ function findWindow(text, vintage) {
   // A duration is counted from the vintage.
   const dated = (/** @type {number} */ from, /** @type {number} */ to) =>
     (vintage ? window(from ? vintage + from : null, to ? vintage + to : null) : { from: null, to: null, undated: Boolean(from || to) });
-  // "To drink within 3 to 8 years" gives both. "Keeps 5 to 10 years" says how long, not when to start.
-  found = match(`\\b(?:${DRINK})\\b${GAP}${RANGE} ${YEARS}`);
+  // "Keeps 5 to 10 years": ready after 5 years, and to drink before 10. "Within 3 to 5 years" only gives the end.
+  found = match(`${any}${GAP}${RANGE} ${YEARS}`) ?? match(`()${RANGE} ${YEARS} (?:de |of )?(?:${KEEP})\\b`);
   if (found) return dated(/\b(?:dans les|within|jusqu)/.test(found[0]) ? 0 : Number(found[1]), Number(found[2]));
-  found = match(`\\b(?:${KEEP})\\b${GAP}${RANGE} ${YEARS}`) ?? match(`()${RANGE} ${YEARS} (?:de |of )?(?:${KEEP})\\b`);
-  if (found) return dated(0, Number(found[2]));
   found = match(`${any}${GAP}(\\d{1,2}) ${YEARS}`) ?? match(`()(\\d{1,2}) ${YEARS} (?:de |of )?(?:${KEEP})\\b`);
   if (!found) return dated(0, 0);
   const wait = /\b(?:apres|a partir de|au moins|after|at least|attendre)\b/.test(found[0]) || new RegExp(`\\battendre\\b${GAP}${found[1]} `).test(sentence);
