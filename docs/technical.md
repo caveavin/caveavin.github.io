@@ -91,7 +91,8 @@ The local copy, the exports and the shared `cave.json` file use the same format,
 - The app displays a shelf as a "wine shelf" (*casier à vin*) and a level as a "row" (*clayette*).
 - `level` and `slot` start at 0. `position` is `null` for an unplaced bottle.
 - `color` is `rouge`, `blanc`, `rose`, `bulles` or `autre`.
-- A drunk bottle has `consumedAt`, and optionally `rating` (1 to 5) and `comment`.
+- A drunk bottle has `consumedAt`, and optionally `rating` (1 to 5) and `comment`. A day chosen by the person, other than today,
+  is saved at noon in UTC: devices show the same day from UTC-12 to UTC+11.
 - A deleted record is kept with `deletedAt`, so that another device cannot bring it back. Exports leave these records out:
   importing one never deletes anything.
 - Dates are in UTC, in ISO 8601 format with milliseconds.

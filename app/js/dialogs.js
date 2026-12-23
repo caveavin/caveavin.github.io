@@ -127,7 +127,7 @@ export function openDrunk(bottle) {
   showDialog(
     heading(label(bottle), origin(bottle)),
     terms([
-      [t('drink.date'), formatDate(bottle.consumedAt ?? '')],
+      [t('drink.date'), formatDate(bottle.consumedAt ?? '', true)],
       [t('drink.rating'), stars && t('drink.stars', stars)],
       [t('drink.comment'), bottle.comment],
       [t('bottle.price'), bottle.price != null && formatPrice(bottle.price)],
@@ -135,6 +135,7 @@ export function openDrunk(bottle) {
     ]),
     button(t('wish.add'), () => openWishForm(null, bottle), 'primary wide'),
     wineButton(bottle),
+    button(t('drink.changeDate'), () => openDrinkDate(bottle), 'tonal wide'),
   );
 }
 
@@ -170,6 +171,7 @@ export function openBottle(bottle) {
 /** @param {BottleView} bottle */
 function openDrink(bottle) {
   const comment = el('textarea', { rows: 3 });
+  const day = dayInput(cave.localDay());
   /** @param {number} n */
   const star = (n) => el('label', { className: 'star' },
     el('input', { type: 'radio', name: 'rating', value: n, ariaLabel: t('drink.stars', n) }), el('span', { textContent: '★' }));
@@ -177,7 +179,7 @@ function openDrink(bottle) {
     onsubmit: (e) => {
       e.preventDefault();
       const rating = Number(new FormData(form).get('rating'));
-      if (attempt((state) => cave.drinkBottle(state, bottle.id, rating, comment.value))) closeDialog();
+      if (attempt((state) => cave.drinkBottle(state, bottle.id, rating, comment.value, day.value))) closeDialog();
     },
   },
   heading(label(bottle)),
@@ -186,8 +188,26 @@ function openDrink(bottle) {
     el('label', { className: 'chip' }, el('input', { type: 'radio', name: 'rating', value: '', checked: true }), t('drink.noRating')),
     ...[1, 2, 3, 4, 5].map(star)),
   el('label', { className: 'field', textContent: t('drink.comment') }, comment),
+  el('label', { className: 'field', textContent: t('drink.date') }, day),
   actions(t('drink.confirm')));
   showDialog(form);
+}
+
+/** @param {string} value */
+const dayInput = (value) => el('input', { type: 'date', name: 'day', value, max: cave.localDay(), required: true });
+
+/** @param {BottleView} bottle */
+function openDrinkDate(bottle) {
+  const day = dayInput(cave.localDay(new Date(bottle.consumedAt ?? '')));
+  showDialog(el('form', {
+    onsubmit: (e) => {
+      e.preventDefault();
+      if (attempt((state) => cave.changeDrinkDate(state, bottle.id, day.value))) closeDialog();
+    },
+  },
+  heading(label(bottle)),
+  el('label', { className: 'field', textContent: t('drink.date') }, day),
+  actions(t('common.save'))));
 }
 
 // The form for a wine, in the cellar or in the wishlist.

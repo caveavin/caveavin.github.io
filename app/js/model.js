@@ -328,11 +328,37 @@ export function moveBottle(state, id, position) {
  * @param {string} id
  * @param {number | null} rating
  * @param {string} comment
+ * @param {string} day such as "2026-12-31"
  */
-export function drinkBottle(state, id, rating = null, comment = '') {
+export function drinkBottle(state, id, rating = null, comment = '', day = localDay()) {
   const bottle = findInStock(state, id);
-  Object.assign(bottle, { position: null, consumedAt: now(), rating: rating || null, comment: String(comment).trim() });
+  Object.assign(bottle, { position: null, consumedAt: consumptionDate(day), rating: rating || null, comment: String(comment).trim() });
   stamp(bottle);
+}
+
+// Corrects the day a bottle was drunk.
+/**
+ * @param {Cellar} state
+ * @param {string} id
+ * @param {string} day
+ */
+export function changeDrinkDate(state, id, day) {
+  const bottle = findBottle(state, id);
+  if (!bottle.consumedAt) throw new AppError('noBottle');
+  if (day !== localDay(new Date(bottle.consumedAt))) assign(bottle, { consumedAt: consumptionDate(day) });
+}
+
+// The day of a date on this device, such as "2026-12-31".
+export const localDay = (date = new Date()) => [String(date.getFullYear()).padStart(4, '0'), ...[date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0'))].join('-');
+
+// Another day than today is saved at noon in UTC, so that devices in other time zones show the same day.
+/** @param {string} day */
+function consumptionDate(day) {
+  if (day === localDay()) return now();
+  const date = new Date(`${day}T12:00:00.000Z`);
+  // The last check refuses a day that does not exist, such as February 30.
+  if (Number.isNaN(date.getTime()) || day < '1900' || day > localDay() || date.toISOString().slice(0, 10) !== day) throw new AppError('drinkDate');
+  return date.toISOString();
 }
 
 /**

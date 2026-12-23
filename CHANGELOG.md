@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+### Changed
+
+- The day a bottle was drunk can be chosen, then corrected from its record.
+  ([#67](https://github.com/caveavin/caveavin.github.io/issues/67))
+
 ## 0.12.3 - 2026-12-23
 
 There is no version 0.12.2: its tag was created by mistake, before the version was ready.

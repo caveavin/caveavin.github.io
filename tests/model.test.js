@@ -34,6 +34,32 @@ await test('drinking frees the slot and fills the history', () => {
   cave.drinkBottle(c, a.id, 4, 'Très bon');
   equal([cave.stock(c).length, cave.history(c)[0].rating, cave.freeSlots(c).length], [0, 4, 120]);
 });
+await test('a bottle can have been drunk another day, corrected later', () => {
+  const c = cave.createCellar(1, 8);
+  const [a, b, untouched] = cave.addBottles(c, wine, 3);
+  cave.drinkBottle(c, a.id, 4, '', '2026-02-28');
+  cave.drinkBottle(c, b.id);
+  equal(cave.history(c).map((x) => x.id), [b.id, a.id]);
+  // Noon in UTC is the same day from America to Asia. Today keeps its time.
+  equal([a.consumedAt, cave.localDay(new Date(b.consumedAt))], ['2026-02-28T12:00:00.000Z', cave.localDay()]);
+  const { consumedAt, updatedAt } = b;
+  cave.changeDrinkDate(c, b.id, cave.localDay());
+  equal([b.consumedAt, b.updatedAt], [consumedAt, updatedAt]);
+  const other = structuredClone(c);
+  cave.changeDrinkDate(c, b.id, '2025-12-31');
+  equal(cave.history(c).map((x) => [x.id, x.rating]), [[a.id, 4], [b.id, null]]);
+  equal(cave.history(cave.merge(other, c)).map((x) => x.id), [a.id, b.id]);
+  cave.changeDrinkDate(c, b.id, cave.localDay());
+  equal(cave.history(c)[0].id, b.id);
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  for (const day of [cave.localDay(tomorrow), '2025-02-30', '0026-01-01', '', 'hier', '2025-1-1']) {
+    throws(() => cave.changeDrinkDate(c, a.id, day), 'drinkDate');
+    throws(() => cave.drinkBottle(c, untouched.id, 5, '', day), 'drinkDate');
+  }
+  equal([a.consumedAt, untouched.consumedAt, untouched.rating], ['2026-02-28T12:00:00.000Z', undefined, undefined]);
+  throws(() => cave.changeDrinkDate(c, untouched.id, '2025-01-01'), 'noBottle');
+});
 await test('shrinking an occupied level is rejected', () => {
   const c = cave.createCellar();
   cave.addBottles(c, wine, 10, first(c));
