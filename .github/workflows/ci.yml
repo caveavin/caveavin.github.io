@@ -33,8 +33,9 @@ jobs:
         include:
           - { browser: chrome, system: ubuntu-latest }
           - { browser: firefox, system: ubuntu-latest }
-          # Intel: the Apple silicon machines were not available. Same version of Safari.
-          - { browser: safari, system: macos-26-intel }
+          # Not macos-latest, which had no machine available, nor macos-26-intel, where Safari does not start:
+          # https://github.com/actions/runner-images/issues/15262
+          - { browser: safari, system: macos-15-intel }
     name: ${{ matrix.browser }}
     runs-on: ${{ matrix.system }}
     timeout-minutes: 10
