@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+## 0.13.1 - 2026-12-23
+
 ### Changed
 
 - Once a first photo of a label was read, the next ones are also read without a connection.
