@@ -5,7 +5,7 @@
 [![Safari](https://github.com/caveavin/caveavin.github.io/actions/workflows/safari.yml/badge.svg?branch=main)](https://github.com/caveavin/caveavin.github.io/actions/workflows/safari.yml?query=branch%3Amain)
 
 An installable web app (PWA) to organize one or more wine cellars: map of the wine shelves, bottle records, search and
-consumed bottles. It works offline, with no mandatory account.
+journal of the bottles drunk or given away. It works offline, with no mandatory account.
 
 **[Open the app](https://caveavin.github.io/)** (in English or French)
 
@@ -15,9 +15,12 @@ consumed bottles. It works offline, with no mandatory account.
 
 - Visual map: as many wine shelves as needed, of 4 rows each, with an adjustable number of slots per row.
 - Several cellars, each with its own wine shelves and bottles.
-- Records: estate, appellation, vintage, color, price, drinking window and notes. The bottles of a wine are edited together.
-- Search by text, and filters by color or "drink soon", in the list and in the cellar.
-- Consumed bottles, with rating and impressions, and bottles given away.
+- Records: estate, town, appellation, vintage, color, grape varieties, price, drinking window, food pairings and notes. The
+  bottles of a wine are edited together.
+- Photos of the front and back labels, read on the device to fill in the record, even without a connection after the first time.
+- French wines suggested while typing, from a list kept on the device.
+- Search by text, and filters by color, grape variety or "drink soon".
+- Journal of the bottles drunk, with rating, impressions and occasion, and of those given away. A mistake can be undone.
 - Wishlist of the wines to buy.
 - JSON export and import.
 - English and French interface, light and dark themes, made for phones and usable on a computer.
