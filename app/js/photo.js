@@ -13,6 +13,7 @@ export const FILES = {
   characters: ['characters.txt', '7274e68c7675355e45dd75c360c83faa0d0624de33a704c799a7da8897662201'],
 };
 const MAX_SIDE = 1600;
+const REACH = 3000;
 const START = 15000;
 const READ = 120000;
 
@@ -25,6 +26,10 @@ async function download(name) {
   if (!response?.ok) throw new AppError('scannerOffline');
   return response.arrayBuffer();
 }
+
+// Whether the site can be reached now. The service worker, which answers offline, leaves these requests alone.
+/** @param {string} address */
+const reachable = (address) => fetch(address, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(REACH) }).then(({ ok }) => ok, () => false);
 
 /** @param {[string, string]} file */
 async function verified([name, expected]) {
@@ -62,16 +67,23 @@ export function checkLines(answer) {
  */
 export async function readPhoto(file) {
   const image = await pixels(file);
-  const [reader, ...files] = await Promise.all([download('reader.js').then((data) => new TextDecoder().decode(data)), ...Object.values(FILES).map(verified)]);
+  const address = new URL('frame.html', FOLDER).href;
+  // The frame is only downloaded here to be kept by the service worker, for the next photos without a connection.
+  const [online, , reader, ...files] = await Promise.all([reachable(address), download('frame.html'),
+    download('reader.js').then((data) => new TextDecoder().decode(data)), ...Object.values(FILES).map(verified)]);
+  if (!online && !navigator.serviceWorker?.controller) throw new AppError('scannerOffline');
   const input = Object.fromEntries(Object.keys(FILES).map((key, i) => [key, files[i]]));
   const text = (/** @type {string} */ key) => new TextDecoder().decode(input[key]);
   const message = { ...input, reader, engine: text('engine'), characters: text('characters'), image };
 
   const frame = document.createElement('iframe');
-  frame.setAttribute('sandbox', 'allow-scripts'); // never "allow-same-origin": the frame would be the app again
+  // Never "allow-same-origin": the frame would be the app again. Offline, only the service worker can answer, which browsers do not
+  // allow for a frame with this attribute: sw.js then gives the same sandbox with its answer.
+  const seal = () => frame.setAttribute('sandbox', 'allow-scripts');
+  if (online) seal();
   frame.setAttribute('allow', '');
   frame.hidden = true;
-  frame.src = new URL('frame.html', FOLDER).href;
+  frame.src = address;
   /** @type {(event: MessageEvent) => void} */
   let listen = () => {};
   /** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -79,8 +91,11 @@ export async function readPhoto(file) {
   try {
     return checkLines(await new Promise((resolve, reject) => {
       timer = setTimeout(() => reject(new AppError('scannerOffline')), START);
-      listen = ({ source, data }) => {
+      listen = ({ source, data, origin }) => {
         if (source !== frame.contentWindow || data !== 'ready') return;
+        // A sandboxed frame has no origin. Without a sandbox, whatever the reason, nothing is sent.
+        if (origin !== 'null') return void reject(new AppError('scanner'));
+        seal(); // for any other page the frame would open
         clearTimeout(timer);
         timer = setTimeout(() => reject(new AppError('scanner')), READ);
         const { port1, port2 } = new MessageChannel();

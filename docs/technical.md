@@ -161,7 +161,10 @@ The policy of the app itself is unchanged. A plain worker would not be enough: i
 
 - The script of `frame.html` is allowed by its hash. After changing it, update the hash: the tests give the expected one.
 - The worker is a classic one that imports the reader: Chrome refuses to start a module worker in a sandboxed frame.
-- Sandboxed frames may bypass the service worker, so reading can need a connection to start.
+- Browsers do not let a service worker answer for a frame with a `sandbox` attribute. Without a connection, `photo.js` leaves the
+  attribute out, and `sw.js` gives the same sandbox in the header of its answer. The frame then has no origin, like the other one:
+  `photo.js` checks it before sending anything, and gives up otherwise. The tests attack both.
+- Chrome can fail to keep a file of 15 MB while it arrives. `sw.js` then asks for it again and keeps it once it is complete.
 - Reading needs WebAssembly SIMD: iOS 16.4 or later. The rest of the app does not.
 
 | File of `app/ocr/vendor/` | Origin | License |

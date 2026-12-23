@@ -7,6 +7,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ### Changed
 
+- Once a first photo of a label was read, the next ones are also read without a connection.
+  ([#84](https://github.com/caveavin/caveavin.github.io/issues/84))
 - The photo of a label is read better: lines that go around the bottle are followed, "Château" is completed when the edge hides
   its first letters, and small lines are no longer taken for the name.
   ([#61](https://github.com/caveavin/caveavin.github.io/issues/61))
