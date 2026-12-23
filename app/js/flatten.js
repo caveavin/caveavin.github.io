@@ -201,7 +201,9 @@ export function findLabel(image) {
   }
   if (!best) return null;
   // The edges of a label that goes far around the bottle drop faster at the ends.
-  const { reach, top, bottom } = REACHES.map(best.arcs).reduce((a, b) => (b.error < a.error ? b : a));
+  const [widest, ...others] = REACHES.map(best.arcs), closest = others.reduce((a, b) => (b.error < a.error ? b : a));
+  // Seen straight on, the edges are almost flat and tell nothing: most labels go as far as the eye can see.
+  const { reach, top, bottom } = closest.error < widest.error * 0.8 ? closest : widest;
   const enlarged = (/** @type {Curve} */ curve, by = 1) => (/** @type {number} */ at) => curve(at / by) * scale;
   return { left: enlarged(best.left.curve, scale), right: enlarged(best.right.curve, scale), top: enlarged(top.curve), bottom: enlarged(bottom.curve), reach, lying: best.lying };
 }
@@ -221,6 +223,14 @@ export function turn(image) {
   return { data, width, height };
 }
 
+// How much of its height a label shows, from 0 to 1: the rounder its edges look, the more it is seen from above or below.
+/** @param {Label} label */
+function flattening({ left, right, top, bottom, reach }) {
+  const [round, end] = [1 - Math.sqrt(1 - (reach * 0.9) ** 2), 0.9];
+  const [above, below] = [top, bottom].map((edge) => (edge(0) - (edge(end) + edge(-end)) / 2) / round * 2 * reach / (right(edge(0)) - left(edge(0))));
+  return Math.sqrt(1 - Math.min(0.5, Math.abs(above + below) / 2) ** 2);
+}
+
 // A lying bottle stays so: which way to turn it is not known here.
 /**
  * @param {Pixels} image
@@ -231,13 +241,16 @@ export function unroll(image, label) {
   if (label.lying) return swap(unroll(swap(image), { ...label, lying: false }));
   const { left, right, top, bottom, reach } = label;
   const center = (top(0) + bottom(0)) / 2, half = (right(center) - left(center)) / 2, angle = Math.asin(reach) * INSIDE;
-  const wide = 2 * angle * half / reach, tall = (bottom(0) - top(0)) * INSIDE, shrink = Math.min(1, MAX_WIDTH / Math.max(wide, tall));
+  const wide = 2 * angle * half / reach, tall = (bottom(0) - top(0)) * INSIDE / flattening(label), shrink = Math.min(1, MAX_WIDTH / Math.max(wide, tall));
   const width = Math.round(wide * shrink), height = Math.round(tall * shrink);
+  // Seen from above or below, the far end of the label looks narrower, and shorter in the same way.
+  const nearer = (right(top(0)) - left(top(0))) / (right(bottom(0)) - left(bottom(0)));
   const data = new Uint8ClampedArray(width * height * 4);
   for (let x = 0; x < width; x++) {
     const s = Math.sin(((x + 0.5) / width * 2 - 1) * angle) / reach, from = top(s), to = bottom(s);
     for (let y = 0; y < height; y++) {
-      const sy = (from + to) / 2 + (to - from) * ((y + 0.5) / height - 0.5) * INSIDE, l = left(sy), r = right(sy);
+      const down = ((y + 0.5) / height - 0.5) * INSIDE + 0.5;
+      const sy = from + (to - from) * down * nearer / (1 - down + down * nearer), l = left(sy), r = right(sy);
       const px = Math.max(0, Math.min(image.width - 1.001, (l + r) / 2 + s * (r - l) / 2 - 0.5)), py = Math.max(0, Math.min(image.height - 1.001, sy - 0.5));
       const x0 = Math.floor(px), y0 = Math.floor(py), dx = px - x0, dy = py - y0, at = (y0 * image.width + x0) * 4, row = image.width * 4;
       for (let c = 0; c < 4; c++) {

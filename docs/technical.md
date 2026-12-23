@@ -226,7 +226,8 @@ typed or photographed, then kept by the service worker.
 2. Fit a straight line on each side, and an arc of ellipse at the top and at the bottom. 40 % of the points can be off: a medal or a
    reflection often hides a part of an edge. Edges are placed between two pixels, as the shape of the arc tells how far around the
    bottle the label goes.
-3. Unroll this part of a cylinder.
+3. Unroll this part of a cylinder. Seen from above or below, a label looks shorter, and its far end is squeezed: the arcs tell the angle
+   and the sides, which get closer, tell how much. Both are undone.
 
 The same is done with rows and columns swapped, for a lying bottle: the sides are straight and the other edges are arcs, so the right
 way fits better. For a lying bottle, `photo.js` then has the

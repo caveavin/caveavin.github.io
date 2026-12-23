@@ -84,6 +84,36 @@ await test('the label of a lying bottle is unrolled the other way, and stays lyi
     .flatMap((dark, y, all) => (y && dark && !all[y - 1] ? [y / flat.height] : []));
   equal([starts.length >= 10, even(starts)], [true, true]);
 });
+// A round bottle seen by a camera above it (positive angle) or below, with a label as high as wide and 5 lines across.
+function seen(degrees) {
+  const [width, height] = [900, 1200], angle = degrees * Math.PI / 180, far = 7, [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+  const data = new Uint8ClampedArray(width * height * 4).fill(255);
+  for (let py = 0; py < height; py++) {
+    for (let px = 0; px < width; px++) {
+      const u = (px + 0.5 - width / 2) / 1800, v = (height / 2 - py - 0.5) / 1800;
+      const [dx, dy, dz] = [u, v * cos - sin, -v * sin - cos]; // the way this point looks, from [0, far * sin, far * cos]
+      const a = dx * dx + dz * dz, b = far * cos * dz, c = (far * cos) ** 2 - 1, inside = b * b - a * c;
+      let value = 20;
+      if (inside > 0) {
+        const at = (-b - Math.sqrt(inside)) / a, y = far * sin + at * dy, around = Math.atan2(at * dx, far * cos + at * dz);
+        if (Math.abs(around) < 1.3 && Math.abs(y) < 1.3) value = Math.abs(around) < 1 && Math.abs(y) < 1.1 && Math.abs(((y + 1.3) / 0.4 + 0.25) % 1 - 0.5) < 0.12 ? 150 : 235;
+      }
+      data.set([value, value, value], (py * width + px) * 4);
+    }
+  }
+  return { data, width, height };
+}
+await test('a label seen from above or below gets its proportions back', () => {
+  for (const degrees of [-30, -15, 0, 15, 30]) {
+    const image = seen(degrees);
+    const { data, width, height } = unroll(image, findLabel(image));
+    const dark = (y) => data[(y * width + Math.floor(width / 2)) * 4] < 195;
+    const lines = Array.from({ length: height }, (_, y) => y).filter((y) => y && dark(y) && !dark(y - 1)).map((y) => y / height);
+    const gaps = lines.slice(1).map((at, i) => at - lines[i]);
+    // The distance of the camera, unknown, changes the proportions a bit: the middle of the label is closer than its sides.
+    equal([degrees, gaps.length >= 4, Math.max(...gaps) / Math.min(...gaps) < 1.05, Math.abs(width / height - 1) < 0.08], [degrees, true, true, true]);
+  }
+});
 await test('a quarter of a turn goes clockwise', () => {
   const image = (width, height, ...values) => ({ data: new Uint8ClampedArray(values.flatMap((v) => [v, v, v, 255])), width, height });
   equal(turn(image(3, 2, 1, 2, 3, 4, 5, 6)), image(2, 3, 4, 1, 5, 2, 6, 3));
