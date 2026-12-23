@@ -697,18 +697,19 @@ def label_photo(browser):
               ['Château Margaux', 'Château Margaux', 'Margaux', 'rouge', 0])
 
         # A library that turned bad could reach nothing: neither a site, nor the storage, nor the page.
-        page.js("""
+        attack = """
           const attack = `const tries = { eval: async () => (0, eval)('1'), site: () => fetch('${location.origin}/index.html'), other: () => fetch('https://api.github.com/'),
               load: () => import('${location.origin}/js/version.js'), socket: () => new Promise((y, n) => { const w = new WebSocket('ws://localhost:${location.port}'); w.onopen = y; w.onerror = n; }),
               storage: async () => localStorage.length, database: () => new Promise((y, n) => { const q = indexedDB.open('x'); q.onsuccess = y; q.onerror = n; }) };
             (async () => { const passed = []; for (const [name, run] of Object.entries(tries)) { try { await run(); passed.push(name); } catch { /* blocked */ } }
               await WebAssembly.instantiate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); postMessage({ origin: self.origin, passed }); })();`;
-          const frame = document.createElement('iframe'); frame.setAttribute('sandbox', 'allow-scripts'); frame.src = 'ocr/frame.html';
+          const frame = document.createElement('iframe'); if (SEALED) frame.setAttribute('sandbox', 'allow-scripts'); frame.src = 'ocr/frame.html';
           addEventListener('message', ({ source }) => { if (source !== frame.contentWindow) return;
             const { port1, port2 } = new MessageChannel(); port1.onmessage = ({ data }) => { window.attack = data; };
             const empty = () => new ArrayBuffer(1);
             source.postMessage({ reader: attack, engine: '', wasm: empty(), detection: empty(), recognition: empty(), image: { data: new Uint8ClampedArray(4) } }, '*', [port2]); });
-          document.body.append(frame);""")
+          document.body.append(frame);"""
+        page.js(attack.replace('SEALED', 'true'))
         browser.wait('window.attack', 'the answer of the sandbox')
         equal(page.js('return window.attack'), {'origin': 'null', 'passed': []})
 
@@ -718,8 +719,34 @@ def label_photo(browser):
         page.open(url)  # now through the service worker, which asks again for every file
         page.js(PHOTO + "slot(0).click(); photo([['TAVEL', 90]])")
         browser.wait(f"{STATUS}.includes('pas celui attendu')", 'the altered file to be refused')
-    finally:
+
+        # Once a photo was read, the next ones are without a connection, in a sandbox that is just as closed.
+        shutil.copy(ROOT / 'app/ocr/vendor/ort.js', folder / 'app/ocr/vendor/ort.js')
+        os.utime(folder / 'app/ocr/vendor/ort.js', (time.time() + 60,) * 2)  # the server compares dates to the second
+        page.open(url)
+        page.js(PHOTO + "slot(0).click(); photo([['TAVEL', 90]])")
+        browser.wait("document.querySelector('dialog [name=name]').value === 'Tavel'", 'the photo to be kept', 60)
+        # The small files of the reader follow the app when it opens, even without a photo.
+        page.js("caches.open('cave-a-vin-v1').then((c) => c.delete('ocr/frame.html')).then((done) => { window.gone = done; })")
+        browser.wait('window.gone', 'the old frame to be removed')
+        page.open(url)
+        browser.wait("(caches.match('ocr/frame.html').then((kept) => { window.kept = Boolean(kept); }), window.kept)", 'the frame to be kept again')
         site.close()
+        site = None
+        page.open(url)
+        page.js(PHOTO + "slot(0).click(); photo([['CHABLIS', 90]])")
+        browser.wait("document.querySelector('dialog [name=name]').value === 'Chablis'", 'the photo to be read offline', 60)
+        page.js(attack.replace('SEALED', 'false'))
+        browser.wait('window.attack', 'the answer of the sandbox offline')
+        equal(page.js('return window.attack'), {'origin': 'null', 'passed': []})
+        # A large file kept before an update of the app: a connection is needed, nothing was tampered with.
+        page.js("caches.open('cave-a-vin-v1').then((c) => c.put('ocr/vendor/ort.js', new Response('// old'))).then(() => { window.old = true; })")
+        browser.wait('window.old', 'the old file to be kept')
+        page.js(PHOTO + "$('dialog').close(); slot(0).click(); photo([['TAVEL', 90]])")
+        browser.wait(f"{STATUS}.startsWith('Sans connexion')", 'a connection to be asked for')
+    finally:
+        if site:
+            site.close()
         shutil.rmtree(folder, ignore_errors=True)
 
 

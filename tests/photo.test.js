@@ -14,6 +14,9 @@ await test('the sandbox stays closed', async () => {
   const hash = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(script)))));
   equal(page.match(/Content-Security-Policy" content="([^"]+)"/)[1],
     `default-src 'none'; script-src 'sha256-${hash}' blob: 'wasm-unsafe-eval'; worker-src blob:; base-uri 'none'; form-action 'none'`);
+  // Offline, the service worker gives the same sandbox, and nothing is sent to a frame that has an origin.
+  equal((await read('../app/sw.js')).match(/sandbox [^'"]*/g), ['sandbox allow-scripts']);
+  equal((await read('../app/js/photo.js')).includes("if (origin !== 'null') return"), true);
   equal((await read('../app/js/photo.js')).match(/setAttribute\('(sandbox|allow)', '([^']*)'\)/g), ["setAttribute('sandbox', 'allow-scripts')", "setAttribute('allow', '')"]);
 });
 await test('the app never runs the third-party code itself', async () => {

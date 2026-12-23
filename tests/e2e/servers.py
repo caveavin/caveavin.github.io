@@ -29,6 +29,10 @@ class QuietFiles(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-cache')  # offline, only the service worker may answer
+        super().end_headers()
+
 
 def static(folder):
     return Server(functools.partial(QuietFiles, directory=str(folder)))
