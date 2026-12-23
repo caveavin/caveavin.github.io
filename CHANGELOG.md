@@ -7,7 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ### Added
 
-- A bottle can leave the cellar as a gift, with a date and an occasion. It is not counted as consumed.
+- A bottle can leave the cellar as a gift, with a date, for whom and for what occasion. It is not counted as consumed.
   ([#96](https://github.com/caveavin/caveavin.github.io/issues/96))
 - A bottle recorded as drunk or given by mistake can be put back in the cellar.
   ([#97](https://github.com/caveavin/caveavin.github.io/issues/97))

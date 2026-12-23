@@ -93,11 +93,11 @@ Update every device before creating a cellar: an older version of the app only s
 - **Take a bottle out of its slot**: tap it, then "Free the slot". It stays in the cellar, under "Unplaced".
 - **Drink**: tap a bottle, then "I drank this bottle". Rating and impressions are optional. If you drank it another day,
   change the date. The bottle moves to "History".
-- **Give away**: tap a bottle, then "I gave this bottle away". You can note for whom, or for what occasion. The bottle moves to
+- **Give away**: tap a bottle, then "I gave this bottle away". You can note for whom, and for what occasion. The bottle moves to
   "History" too, marked "Given": it does not count as consumed, nor in the average rating.
-- **Correct**: tap the bottle in "History", then "Change the date", or "Change the date or occasion" for a gift.
+- **Correct**: tap the bottle in "History", then "Change the date", or "Edit the gift".
 - **Undo**: tap the bottle in "History", then "Put back in the cellar". It comes back under "Unplaced". Its date, rating,
-  impressions or occasion are erased.
+  impressions or the details of the gift are erased.
 - **Delete**: "Delete" removes a record created by mistake, without counting it as consumed.
 
 ## Wines

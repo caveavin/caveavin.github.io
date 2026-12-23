@@ -347,24 +347,26 @@ export function drinkBottle(state, id, rating = null, comment = '', day = localD
 /**
  * @param {Cellar} state
  * @param {string} id
- * @param {string} comment for whom, or for what occasion
+ * @param {string} givenTo
+ * @param {string} occasion
  * @param {string} day such as "2026-12-31"
  */
-export function giveBottle(state, id, comment = '', day = localDay()) {
-  drinkBottle(state, id, null, comment, day);
-  findBottle(state, id).given = true;
+export function giveBottle(state, id, givenTo = '', occasion = '', day = localDay()) {
+  drinkBottle(state, id, null, occasion, day);
+  Object.assign(findBottle(state, id), { given: true, givenTo: String(givenTo).trim() });
 }
 
 /**
  * @param {Cellar} state
  * @param {string} id
- * @param {string} comment
+ * @param {string} givenTo
+ * @param {string} occasion
  * @param {string} day
  */
-export function changeGift(state, id, comment, day) {
+export function changeGift(state, id, givenTo, occasion, day) {
   if (!findBottle(state, id).given) throw new AppError('noBottle');
   changeDrinkDate(state, id, day);
-  assign(findBottle(state, id), { comment: String(comment).trim() });
+  assign(findBottle(state, id), { givenTo: String(givenTo).trim(), comment: String(occasion).trim() });
 }
 
 // Undoes "drinkBottle" and "giveBottle". The slot may have been taken since: the bottle comes back unplaced.
@@ -377,6 +379,7 @@ export function putBack(state, id) {
   if (!bottle.consumedAt) throw new AppError('noBottle');
   delete bottle.consumedAt;
   delete bottle.given;
+  delete bottle.givenTo;
   delete bottle.rating;
   delete bottle.comment;
   stamp(bottle);

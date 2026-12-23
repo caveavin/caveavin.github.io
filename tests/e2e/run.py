@@ -160,10 +160,11 @@ def everyday_use(browser):
         page.js("press('Annuler')")
 
         # A bottle given away is in the same list, but is not counted as consumed. The date and the occasion can be corrected.
-        page.js("tab('plan'); slot(2).click(); press(\"J'ai offert cette bouteille\"); $('dialog input:not([type])').value = 'Anniversaire'; press('Valider'); tab('history')")
+        page.js("tab('plan'); slot(2).click(); press(\"J'ai offert cette bouteille\"); $('dialog [name=to]').value = 'Camille'; $('dialog [name=occasion]').value = 'Anniversaire'; press('Valider'); tab('history')")
         given = "[...document.querySelectorAll('main .drunk')].find((r) => r.querySelector('.given'))"
-        equal(page.js("const g = " + given + "; return [$('#count').textContent, g.textContent.includes('Anniversaire'), g.textContent.includes('Offerte')]"), ['7 bouteilles', True, True])
-        page.js(given + ".click(); press(\"Modifier la date ou l'occasion\"); " + day + ".value = '2024-01-31'; $('dialog input:not([type])').value = 'Mariage'; press('Enregistrer')")
+        equal(page.js("const g = " + given + "; return [$('#count').textContent, g.textContent.includes('Camille · Anniversaire'), g.textContent.includes('Offerte')]"), ['7 bouteilles', True, True])
+        page.js(given + ".click(); press('Modifier le cadeau'); " + day + ".value = '2024-01-31'; $('dialog [name=occasion]').value = 'Mariage'; press('Enregistrer')")
+        equal(page.js("return " + given + ".textContent.includes('Camille · Mariage')"), True)
         equal(page.js("return [...document.querySelectorAll('main .section')].map((s) => s.textContent)"), ['février 2024', 'janvier 2024'])
         equal(page.js("tab('list'); return [...document.querySelectorAll('main .row')].find((r) => r.textContent.includes('Domaine Fictif')).querySelector('.amount').textContent"), 'à boire4 en cave1 consommée1 offerte★ 4')
 

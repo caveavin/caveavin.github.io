@@ -156,17 +156,17 @@ await test('merge: same slot chosen twice, no bottle lost', () => {
 await test('a given bottle leaves the cellar without counting as drunk', () => {
   const c = cave.createCellar(1, 8);
   const [a, b, untouched] = cave.addBottles(c, wine, 3, first(c));
-  cave.giveBottle(c, a.id, ' Anniversaire ', '2026-02-28');
+  cave.giveBottle(c, a.id, ' Camille ', ' Anniversaire ', '2026-02-28');
   cave.drinkBottle(c, b.id, 4, 'Bon');
   const [{ stock, drunk, given }] = cave.wines(c);
   equal([stock.length, drunk.map((x) => x.id), given.map((x) => x.id), cave.averageRating(drunk).count], [1, [b.id], [a.id], 1]);
-  equal([a.position, a.comment, a.rating, cave.history(c).length], [null, 'Anniversaire', null, 2]);
-  cave.changeGift(c, a.id, 'Mariage', '2026-01-31');
-  equal([a.comment, a.consumedAt, a.given], ['Mariage', '2026-01-31T12:00:00.000Z', true]);
-  throws(() => cave.changeGift(c, a.id, '', '2999-01-01'), 'drinkDate');
-  throws(() => cave.giveBottle(c, untouched.id, '', '2999-01-01'), 'drinkDate');
+  equal([a.position, a.givenTo, a.comment, a.rating, cave.history(c).length], [null, 'Camille', 'Anniversaire', null, 2]);
+  cave.changeGift(c, a.id, '', 'Mariage', '2026-01-31');
+  equal([a.givenTo, a.comment, a.consumedAt, a.given], ['', 'Mariage', '2026-01-31T12:00:00.000Z', true]);
+  throws(() => cave.changeGift(c, a.id, '', '', '2999-01-01'), 'drinkDate');
+  throws(() => cave.giveBottle(c, untouched.id, '', '', '2999-01-01'), 'drinkDate');
   equal([a.comment, untouched.given], ['Mariage', undefined]);
-  throws(() => cave.changeGift(c, b.id, '', '2026-01-31'), 'noBottle');
+  throws(() => cave.changeGift(c, b.id, '', '', '2026-01-31'), 'noBottle');
   throws(() => cave.giveBottle(c, a.id), 'alreadyDrunk');
   // A wine with nothing but a given bottle is still shown and exported.
   for (const x of [b, untouched]) cave.deleteBottle(c, x.id);
@@ -177,7 +177,7 @@ await test('a bottle drunk or given by mistake comes back, unplaced, on every de
   const [a, b] = cave.addBottles(c, { ...wine, price: 12 }, 2, first(c));
   const before = structuredClone(c.bottles);
   cave.drinkBottle(c, a.id, 4, 'Bon');
-  cave.giveBottle(c, b.id, 'Mariage');
+  cave.giveBottle(c, b.id, 'Camille', 'Mariage');
   const other = structuredClone(c);
   for (const x of [a, b]) cave.putBack(c, x.id);
   equal(c.bottles.map((x) => ({ ...x, updatedAt: '' })), before.map((x) => ({ ...x, position: null, updatedAt: '' })));
