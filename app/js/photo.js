@@ -65,6 +65,25 @@ async function pixels(file) {
   return { data, width, height };
 }
 
+// Removes the descriptions a JPEG file can carry, such as Exif, which can hold a place and a date: Safari adds one to what it writes.
+// Only what is needed to draw the photo stays, colors included.
+/** @param {ArrayBuffer} file */
+export function withoutDescriptions(file) {
+  const bytes = new Uint8Array(file);
+  const kept = [bytes.subarray(0, 2)];
+  let at = 2;
+  // Each block: 0xFF, its kind, its size on two bytes. The image itself starts at 0xDA.
+  while (bytes[at] === 0xFF && bytes[at + 1] !== 0xDA && at + 4 <= bytes.length) {
+    const kind = bytes[at + 1];
+    const end = at + 2 + bytes[at + 2] * 256 + bytes[at + 3];
+    const described = kind === 0xFE || (kind >= 0xE1 && kind <= 0xEF && kind !== 0xE2); // 0xE2: colors
+    if (!described) kept.push(bytes.subarray(at, end));
+    at = end;
+  }
+  if (bytes[0] !== 0xFF || bytes[1] !== 0xD8 || bytes[at] !== 0xFF || bytes[at + 1] !== 0xDA) throw new AppError('photo');
+  return new Blob([...kept, bytes.subarray(at)]).arrayBuffer();
+}
+
 // The photo to keep: smaller, and drawn again for the same reason.
 /**
  * @param {Blob} file
@@ -75,7 +94,7 @@ export async function reduce(file) {
   for (const quality of [0.8, 0.6, 0.4]) {
     /** @type {Blob | null} */
     const blob = await new Promise((resolve) => { canvas.toBlob(resolve, 'image/jpeg', quality); });
-    if (blob && blob.size <= KEPT_SIZE) return blob.arrayBuffer();
+    if (blob && blob.size <= KEPT_SIZE) return withoutDescriptions(await blob.arrayBuffer());
   }
   throw new AppError('photo');
 }

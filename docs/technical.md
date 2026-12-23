@@ -244,7 +244,8 @@ token is enough to create a branch.
 ### Photos of the labels
 
 Each photo is a file `photos/<fingerprint>.jpg`, on the branch of its cellar. It is reduced to 1200 pixels and drawn again, which
-removes the place and date recorded by the phone. A name always means the same content: a photo is never changed, and what is
+removes the place and date recorded by the phone. The descriptions that the browser itself may add, as Safari does, are removed
+too. A name always means the same content: a photo is never changed, and what is
 received is checked against its name.
 
 The photos come after all the cellars, one by one: a slow connection never holds the cellar back, and a change of the cellar goes
