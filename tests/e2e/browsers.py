@@ -189,7 +189,12 @@ class WebDriver(Browser):
         self.command('POST', f'element/{self._find(selector)}/value', {'text': text})
 
     def click(self, selector):
-        self.command('POST', f'element/{self._find(selector)}/click', {})
+        # Gesture by gesture: the "click" command of safaridriver can answer without any event reaching the page.
+        element = self.command('POST', 'element', {'using': 'css selector', 'value': selector})
+        self.js('arguments[0].scrollIntoView({ block: "center" })', element)
+        self.command('POST', 'actions', {'actions': [{'type': 'pointer', 'id': 'mouse', 'parameters': {'pointerType': 'mouse'}, 'actions': [
+            {'type': 'pointerMove', 'duration': 50, 'x': 0, 'y': 0, 'origin': element},
+            {'type': 'pointerDown', 'button': 0}, {'type': 'pause', 'duration': 50}, {'type': 'pointerUp', 'button': 0}]}]})
 
     def screenshot(self, path):
         Path(path).write_bytes(base64.b64decode(self.command('GET', 'screenshot')))

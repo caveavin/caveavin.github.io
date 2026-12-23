@@ -129,6 +129,11 @@ def unit_tests(browser):
         site.close()
 
 
+# What the page knows of a tap that had no effect.
+TAP = """const more = $('[data-key^=more]'), { x, y, width, height } = more.getBoundingClientRect(), hit = document.elementFromPoint(x + width / 2, y + height / 2);
+  return { events, focus: document.hasFocus(), visible: document.visibilityState, reachable: more.contains(hit), window: [innerWidth, innerHeight], button: [x, y] }"""
+
+
 def everyday_use(browser):
     site = static(ROOT / 'app')
     page, url = Page(browser), f'http://localhost:{site.port}/'
@@ -181,7 +186,7 @@ def everyday_use(browser):
         try:
             browser.wait(f"document.querySelector('fieldset input').value === '{int(typed) + 1}'", 'the tap on "+" to count', 5)
         except AssertionError as error:
-            raise AssertionError(f'{error}, after typing {typed}: {page.js("return events")}') from None
+            raise AssertionError(f'{error}, after typing {typed}: {page.js(TAP)}') from None
         page.js("const i = $('fieldset input'); i.value = 8; i.dispatchEvent(new Event('change'))")
 
         # Leaving a screen of the settings through a tab leaves nothing behind in the browser's history.
