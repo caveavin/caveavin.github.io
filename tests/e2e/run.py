@@ -726,6 +726,11 @@ def label_photo(browser):
         page.open(url)
         page.js(PHOTO + "slot(0).click(); photo([['TAVEL', 90]])")
         browser.wait("document.querySelector('dialog [name=name]').value === 'Tavel'", 'the photo to be kept', 60)
+        # The small files of the reader follow the app when it opens, even without a photo.
+        page.js("caches.open('cave-a-vin-v1').then((c) => c.delete('ocr/frame.html')).then((done) => { window.gone = done; })")
+        browser.wait('window.gone', 'the old frame to be removed')
+        page.open(url)
+        browser.wait("(caches.match('ocr/frame.html').then((kept) => { window.kept = Boolean(kept); }), window.kept)", 'the frame to be kept again')
         site.close()
         site = None
         page.open(url)
@@ -734,6 +739,11 @@ def label_photo(browser):
         page.js(attack.replace('SEALED', 'false'))
         browser.wait('window.attack', 'the answer of the sandbox offline')
         equal(page.js('return window.attack'), {'origin': 'null', 'passed': []})
+        # A large file kept before an update of the app: a connection is needed, nothing was tampered with.
+        page.js("caches.open('cave-a-vin-v1').then((c) => c.put('ocr/vendor/ort.js', new Response('// old'))).then(() => { window.old = true; })")
+        browser.wait('window.old', 'the old file to be kept')
+        page.js(PHOTO + "$('dialog').close(); slot(0).click(); photo([['TAVEL', 90]])")
+        browser.wait(f"{STATUS}.startsWith('Sans connexion')", 'a connection to be asked for')
     finally:
         if site:
             site.close()

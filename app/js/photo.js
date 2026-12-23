@@ -27,14 +27,18 @@ async function download(name) {
   return response.arrayBuffer();
 }
 
+const FRAME = new URL('frame.html', FOLDER).href;
 // Whether the site can be reached now. The service worker, which answers offline, leaves these requests alone.
-/** @param {string} address */
-const reachable = (address) => fetch(address, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(REACH) }).then(({ ok }) => ok, () => false);
+const reachable = () => fetch(FRAME, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(REACH) }).then(({ ok }) => ok, () => false);
 
 /** @param {[string, string]} file */
 async function verified([name, expected]) {
   const data = await download(`vendor/${name}`);
-  if (await fingerprint(data) !== expected) throw new AppError('scannerAltered');
+  // Offline, a different file is the one kept before an update of the app.
+  if (await fingerprint(data) !== expected) {
+    if (await reachable()) throw new AppError('scannerAltered');
+    throw new AppError('scannerOffline');
+  }
   return data;
 }
 
@@ -52,6 +56,11 @@ async function pixels(file) {
   return { data, width, height };
 }
 
+// The small files of the reader follow each update of the app, like its modules: offline, two versions must not be mixed.
+export function refreshReader() {
+  if (navigator.serviceWorker?.controller) for (const name of ['frame.html', 'reader.js']) download(name).catch(() => {});
+}
+
 // What comes out of the sandbox is checked like any input.
 /** @param {any} answer */
 export function checkLines(answer) {
@@ -67,11 +76,9 @@ export function checkLines(answer) {
  */
 export async function readPhoto(file) {
   const image = await pixels(file);
-  const address = new URL('frame.html', FOLDER).href;
   // The frame is only downloaded here to be kept by the service worker, for the next photos without a connection.
-  const [online, , reader, ...files] = await Promise.all([reachable(address), download('frame.html'),
+  const [, reader, ...files] = await Promise.all([download('frame.html'),
     download('reader.js').then((data) => new TextDecoder().decode(data)), ...Object.values(FILES).map(verified)]);
-  if (!online && !navigator.serviceWorker?.controller) throw new AppError('scannerOffline');
   const input = Object.fromEntries(Object.keys(FILES).map((key, i) => [key, files[i]]));
   const text = (/** @type {string} */ key) => new TextDecoder().decode(input[key]);
   const message = { ...input, reader, engine: text('engine'), characters: text('characters'), image };
@@ -80,10 +87,11 @@ export async function readPhoto(file) {
   // Never "allow-same-origin": the frame would be the app again. Offline, only the service worker can answer, which browsers do not
   // allow for a frame with this attribute: sw.js then gives the same sandbox with its answer.
   const seal = () => frame.setAttribute('sandbox', 'allow-scripts');
-  if (online) seal();
+  // Checked once everything is there: a large download slows the answer down, and the connection can be lost meanwhile.
+  if (!navigator.serviceWorker?.controller || await reachable()) seal();
   frame.setAttribute('allow', '');
   frame.hidden = true;
-  frame.src = address;
+  frame.src = FRAME;
   /** @type {(event: MessageEvent) => void} */
   let listen = () => {};
   /** @type {ReturnType<typeof setTimeout> | undefined} */

@@ -32,7 +32,9 @@ self.addEventListener('fetch', (e) => {
     .then((response) => {
       if (response.ok) {
         const copy = response.clone();
-        e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request, copy).catch(() => whole(e.request.url).then((full) => c.put(e.request, full)))));
+        e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request, copy).catch((error) => {
+          if (error.name !== 'QuotaExceededError') return whole(e.request.url).then((full) => c.put(e.request, full)); // full storage: useless
+        })));
       }
       return response;
     })

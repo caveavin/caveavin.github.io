@@ -75,7 +75,8 @@ Update every device before creating a cellar: an older version of the app only s
   appellation, vintage and color are filled in when they are recognized: always check them. The official French
   appellations are known, even with a misread letter. Frame the label closely and straight. Printed letters are read
   best, handwriting and very curved lines are often misread. The photo is read on the device: it is neither sent nor saved. The first time, about 32 MB are downloaded: prefer Wi-Fi. Afterwards, photos
-  are also read without a connection: read a first one before going down to the cellar.
+  are also read without a connection: read a first one before going down to the cellar, and
+  another one if the app asks for it after an update.
 - **Suggested wines**: after a photo, or while you type the name or the estate, the app offers up to three French wines from
   a reference list. Tap one to fill in the name, estate, appellation and color, or ignore them. The list, about 0.5 MB, is
   downloaded the first time. Nothing you type is sent.
