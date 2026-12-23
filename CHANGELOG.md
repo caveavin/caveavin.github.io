@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+## 0.12.2 - 2026-12-23
+
 ### Fixed
 
 - On iPhone, the list of known wines no longer opens by itself when adding a bottle.
