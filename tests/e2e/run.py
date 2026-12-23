@@ -289,7 +289,7 @@ def everyday_use(browser):
 
         # Identical bottles are edited together, unless the box is unchecked.
         page.js("slot(2).click(); press('Modifier')")
-        equal(page.js("return $('dialog .check').textContent"), 'Modifier aussi les 5 autres bouteilles de ce vin (dont 1 déjà sortie)')
+        equal(page.js("return $('dialog .check').textContent"), 'Modifier aussi les 5 autres bouteilles de ce vin (dont 1 bue ou offerte)')
         page.js("$('dialog [name=appellation]').value = 'Ici'; $('dialog [name=all]').click()")
         equal(page.js("const off = $('dialog [name=drinkTo]').disabled; press('Enregistrer'); return off"), True)
         page.js("slot(3).click(); press('Modifier'); $('dialog [name=appellation]').value = 'Partout'; press('Enregistrer')")

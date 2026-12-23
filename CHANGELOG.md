@@ -16,7 +16,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ### Changed
 
-- "Consumed" is now "History": it lists every bottle that left the cellar.
+- "Consumed" is now "Journal": it lists the bottles drunk and those given away.
   ([#96](https://github.com/caveavin/caveavin.github.io/issues/96))
 
 ## 0.14.0 - 2026-12-23

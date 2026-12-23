@@ -35,7 +35,7 @@ Five tabs, at the bottom of the screen on a phone and on the left on a computer:
 | "Cellar" | The map of the wine shelves, with the number of bottles and those to drink soon |
 | "Wines" | The wines, with their number of bottles in the cellar, consumed and given, their average rating, and the search |
 | "Wishes" | The wines you would like to buy |
-| "History" | The bottles that left the cellar, drunk or given away, by month |
+| "Journal" | The bottles that left the cellar, drunk or given away, by month |
 | "Settings" | Cellar, wine shelves, synchronization, backups, language and "About" |
 
 ## Describing your cellar
@@ -92,11 +92,11 @@ Update every device before creating a cellar: an older version of the app only s
   You can also tap an empty slot and pick the bottle from the list.
 - **Take a bottle out of its slot**: tap it, then "Free the slot". It stays in the cellar, under "Unplaced".
 - **Drink**: tap a bottle, then "I drank this bottle". Rating, impressions and occasion are optional. If you drank it another day,
-  change the date. The bottle moves to "History".
+  change the date. The bottle moves to "Journal".
 - **Give away**: tap a bottle, then "I gave this bottle away". You can note for whom, and for what occasion. The bottle moves to
-  "History" too, marked "Given": it does not count as consumed, nor in the average rating.
-- **Correct**: tap the bottle in "History", then "Change the date or occasion", or "Edit the gift".
-- **Undo**: tap the bottle in "History", then "Put back in the cellar". It comes back under "Unplaced". Its date, occasion,
+  "Journal" too, marked "Given": it does not count as consumed, nor in the average rating.
+- **Correct**: tap the bottle in "Journal", then "Change the date or occasion", or "Edit the gift".
+- **Undo**: tap the bottle in "Journal", then "Put back in the cellar". It comes back under "Unplaced". Its date, occasion,
   rating, impressions or the details of the gift are erased.
 - **Delete**: "Delete" removes a record created by mistake, without counting it as consumed.
 

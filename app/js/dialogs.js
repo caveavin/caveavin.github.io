@@ -103,7 +103,7 @@ export function openWine(id) {
     stock.length > 0 && el('h3', { textContent: t('header.count', stock.length) }),
     stock.length > 0 && group(...stock.map((b) => el('button', { type: 'button', className: 'row bottle', onclick: () => openBottle(b) },
       cap(b), rowText(place(b.position), [b.price != null && formatPrice(b.price), b.notes].filter(Boolean).join(' · '))))),
-    gone.length > 0 && el('h3', { textContent: t('history.title') }),
+    gone.length > 0 && el('h3', { textContent: t('history.gone') }),
     gone.length > 0 && group(...gone.map((b) => el('button', { type: 'button', className: 'row drunk', onclick: () => openGone(b) },
       cap(b), rowText(formatDate(b.consumedAt ?? '', true), [b.givenTo, b.occasion, b.comment].filter(Boolean).join(' · ')), b.given ? givenTag() : starRating(b)))),
     el('div', { className: 'tools' }, iconButton('edit', t('common.edit'), () => openWineEdit(wine))),
