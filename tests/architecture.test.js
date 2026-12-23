@@ -9,7 +9,7 @@ await test('the logic knows nothing about the interface or the language', () => 
   const allowed = {
     errors: [], version: [], dom: [], i18n: [],
     model: ['errors'],
-    label: ['model'],
+    appellations: [], label: ['appellations', 'model'],
     sync: ['errors', 'model'],
     store: ['errors', 'model'],
     syncer: ['model'],
@@ -24,7 +24,7 @@ await test('no circular import', () => {
   visit('js/main.js', []);
 });
 await test('the browser page and storage are only used where expected', async () => {
-  for (const module of ['errors', 'model', 'label', 'sync', 'store', 'syncer', 'i18n']) {
+  for (const module of ['errors', 'model', 'appellations', 'label', 'sync', 'store', 'syncer', 'i18n']) {
     const source = (await read(`../app/js/${module}.js`)).replace(/\/\/.*$/gm, '');
     equal([module, /\b(document|window|localStorage)\.|\b(alert|confirm)\(/.test(source)], [module, false]);
   }
@@ -43,7 +43,7 @@ await test('no module interprets text as HTML or code', async () => {
 });
 await test('every module is available offline', async () => {
   const source = await read('../app/sw.js');
-  const cached = [...source.match(/\[('context'.*?)\]/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
+  const cached = [...source.match(/\[('appellations'.*?)\]/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
   equal(cached.sort(), [...graph.keys()].map(name).sort());
 });
 await test('the Content-Security-Policy stays strict', async () => {
