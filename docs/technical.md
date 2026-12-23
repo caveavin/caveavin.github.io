@@ -13,7 +13,7 @@ Before deploying, `scripts/vendor.py` downloads the files of this dependency. Th
 | `app/js/` | JavaScript modules, described below |
 | `app/ocr/` | Reading of the photo of a label, in a sandbox. `vendor/` holds the only third-party files |
 | `tests/` | Unit tests, run in the browser or with Node.js |
-| `tests/e2e/` | End-to-end tests in a real Firefox |
+| `tests/e2e/` | End-to-end tests in the real Chrome, Firefox and Safari. `browsers.py` drives them |
 | `scripts/vendor.py` | Downloads the third-party files of `app/ocr/vendor/`, and refuses any that is not the expected one |
 | `scripts/mutate.py` | Measures which errors the unit tests detect |
 | `types/app.d.ts` | Types of the data and services, used for checking only |
@@ -150,8 +150,7 @@ The library is treated as if it could turn bad. Each layer is checked by the tes
 The policy of the app itself is unchanged. A plain worker would not be enough: it does not inherit the policy of the page.
 
 - The script of `frame.html` is allowed by its hash. After changing it, update the hash: the tests give the expected one.
-- The worker is a classic one that imports the reader: Chrome refuses to start a module worker in a sandboxed frame. The
-  end-to-end tests only run Firefox, so try any change to `frame.html` or `reader.js` in Chrome too.
+- The worker is a classic one that imports the reader: Chrome refuses to start a module worker in a sandboxed frame.
 - Sandboxed frames may bypass the service worker, so reading can need a connection to start.
 - Reading needs WebAssembly SIMD: iOS 16.4 or later. The rest of the app does not.
 
@@ -241,11 +240,20 @@ token is enough to create a branch.
 
 | Workflow | Trigger | Role |
 |---|---|---|
-| `ci.yml` | Push to `main`, pull request | Checks versions, code (ESLint and types), unit tests and end-to-end tests |
+| `ci.yml` | Push to `main`, pull request | Checks versions, code (ESLint and types), unit tests, and end-to-end tests in Chrome, Firefox (Linux) and Safari (macOS) |
 | `release.yml` | `v*` tag | Checks versions, code and unit tests, then creates the GitHub release |
 | `pages.yml` | Manual | Runs the tests, then deploys to GitHub Pages |
 
 CodeQL also analyzes the code on each pull request and every week. It is set up in the repository settings, without a file.
+
+The required check `e2e` passes only if the three browsers do. Since `main` only accepts tested changes and the app is only
+deployed from `main`, a failure in one browser also blocks the deployment.
+
+Safari runs on an Intel Mac, because GitHub had no Apple silicon machine available. The version of Safari is the same, but a
+bug specific to Apple processors would not be seen.
+
+These are desktop browsers, driven directly rather than through a tool such as Playwright, whose WebKit is not Safari. They
+do not replace a try on a real phone: camera, memory, installed app.
 
 ### Measuring the tests
 

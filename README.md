@@ -70,9 +70,15 @@ To check the code with ESLint and TypeScript, install the development tools once
 
     npm run check
 
-The end-to-end tests drive a real Firefox and also run the unit tests. They need Python 3 and Firefox:
+The end-to-end tests drive the real Chrome, Firefox and Safari, and also run the unit tests. They need Python 3 and the
+browsers:
 
     python3 tests/e2e/run.py
+
+Without a name, they run in the installed browsers and end with the list of those that were not tested. With names, such as
+`run.py chrome firefox`, a missing browser is a failure. Chrome also needs its `chromedriver`, of the same version. Safari
+only exists on macOS, where "Allow remote automation" must be enabled and French must be the first language. Every pull
+request is tested in all three.
 
 ## AI assistance
 

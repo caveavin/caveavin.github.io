@@ -26,10 +26,36 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run check
 
-  e2e:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+  browsers:
+    strategy:
+      fail-fast: false # a failure in one browser must not hide the others
+      matrix:
+        include:
+          - { browser: chrome, system: ubuntu-latest }
+          - { browser: firefox, system: ubuntu-latest }
+          # Not macos-latest, which had no machine available, nor macos-26-intel, where Safari does not start:
+          # https://github.com/actions/runner-images/issues/15262
+          - { browser: safari, system: macos-15-intel }
+    name: ${{ matrix.browser }}
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: python3 scripts/vendor.py
-      - run: python3 tests/e2e/run.py
+      # Safari has no option for these: the tests expect the app in French.
+      - if: matrix.browser == 'safari'
+        run: |
+          safaridriver --version
+          sudo safaridriver --enable
+          defaults write -g AppleLanguages -array fr-FR
+      - run: python3 tests/e2e/run.py ${{ matrix.browser }}
+
+  # The check that main requires: it passes only if every browser does.
+  e2e:
+    needs: browsers
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.browsers.result }}
