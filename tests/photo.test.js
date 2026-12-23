@@ -32,6 +32,27 @@ await test('a tilted line is found, specks are not', () => {
   equal(boxes.length, 1);
   equal([Math.round(boxes[0].x / 5) * 5, Math.round(Math.asin(boxes[0].sin) * 180 / Math.PI)], [60, 14]);
 });
+await test('a curved line is followed, and its words are put together', () => {
+  const [width, height] = [300, 120];
+  const map = new Float32Array(width * height);
+  const arc = (x) => Math.round(30 + (x - 150) ** 2 / 500);
+  const draw = (from, to, top) => { for (let x = from; x < to; x++) for (let y = 0; y < 10; y++) map[(top(x) + y) * width + x] = 0.9; };
+  draw(40, 140, arc);
+  draw(148, 260, arc);
+  const [box, ...others] = findLines(map, width, height);
+  equal(others.length, 0);
+  // Without the curve, the line would be more than 40 high.
+  equal([Math.abs(box.bend - 1 / 500) < 0.0002, box.height < 30, box.width > 215], [true, true, true]);
+});
+await test('words at the same height are read from left to right, far ones stay apart', () => {
+  const [width, height] = [300, 120];
+  const map = new Float32Array(width * height);
+  const draw = (from, to, top) => { for (let x = from; x < to; x++) for (let y = 0; y < 10; y++) map[(top + y) * width + x] = 0.9; };
+  draw(200, 260, 20);
+  draw(30, 90, 22);
+  draw(100, 180, 70);
+  equal(findLines(map, width, height).map(({ x }) => Math.round(x / 10)), [6, 23, 14]);
+});
 await test('repeated letters are merged unless separated', () => {
   const steps = [1, 1, 0, 1, 2, 2, 0].map((best) => [0, 1, 2].map((i) => (i === best ? 0.8 : 0.1)));
   const { text, confidence } = decode(steps.flat(), steps.length, ['', 'a', 'b']);

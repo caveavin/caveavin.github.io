@@ -141,7 +141,11 @@ change made in format 2 then wins over a device that migrates later.
 ## Reading the photo of a label
 
 `photo.js` turns the photo into pixels, checks the SHA-256 fingerprint of each third-party file, then hands everything to
-`ocr/frame.html`. The lines of text that come back are checked, then sorted by `label.js`.
+`ocr/frame.html`. The lines of text that come back are checked, then mended and sorted by `label.js`.
+
+Text printed around a bottle makes an arc on the photo: `ocr/reader.js` bends each line it finds to follow this arc, and puts
+together the words that continue it. On real labels, a larger photo or a finer search for the lines gave nothing more in the
+form, and took longer.
 
 The library is treated as if it could turn bad. Each layer is checked by the tests:
 

@@ -49,8 +49,8 @@ const NOISE = new RegExp([
   /\b(mise?|bottled|embouteille|imbottigliato|embotellado)\b.*\b(en|au|par|by|at|da|por)\b/, /\bbouteilles?\b/,
   /\b(produit|product|produce|imported|importe|contient|contains|sulfites?|alcool|alcohol|alc)\b/, /\bvol\b|%|\d ?(cl|ml|l)\b/,
   /\b(proprietaires?|recoltants?|recolte|vignerons?|viticulteurs?|negociants?|eleveurs?|sarl|sas|scea|earl|gaec)\b/,
-  /\b\d{5}\b|www|@|https?/, /^(par|by|a|au) /, /^(grand vin|vin|wine|cuvee|recolte|millesime|vintage|annee)( (de|du) \S+| rouge| blanc| rose)?$/,
-  /^((premier|1er|grand) )?(grand )?cru( classe)?( en \d+)?$/, /^((rouge|blanc|rose|brut|extra|demi|sec|red|white|france)\b ?)+$/, /^elabore/,
+  /\b\d{5}\b|www|@|https?/, /^(par|by|a|au) /, /^(heritiers|societe) /, /\bciviles?\b/, /^grand$/, /^(grand vin|vin|wine|cuvee|recolte|millesime|vintage|annee)( (de|du) \S+| rouge| blanc| rose)?$/,
+  /^((premier|1er|grand) )?(grand )?cru( classe)?( (en|de|du|des) \S+)?$/, /^((rouge|blanc|rose|brut|extra|demi|sec|red|white|france)\b ?)+$/, /^elabore/,
   /^appellation\b|\b(controlee|protegee|aoc|aop|igp|docg?)\b/,
 ].map((pattern) => pattern.source).join('|'));
 
@@ -135,12 +135,34 @@ function findAppellation(lines) {
   return legal ? { name: tidy(legal), color: '', lines: [] } : null;
 }
 
-/** @param {string[]} lines */
-function findVintage(lines) {
+// The year written the largest: a medal has its own, in small letters.
+/** @param {LabelLine[]} label */
+function findVintage(label) {
   const latest = new Date().getFullYear();
-  const years = lines.filter((line) => !FOUNDED.test(plain(line)))
-    .flatMap((line) => line.match(/(?<![\d.,])(?:19|20)\d\d(?![\d.,]*\d)/g) ?? []).map(Number).filter((year) => year <= latest);
-  return years.length ? Math.max(...years) : null;
+  const years = label.filter(({ text }) => !FOUNDED.test(plain(text)))
+    .flatMap(({ text, size }) => (text.match(/(?<![\d.,])(?:19|20)\d\d(?![\d.,]*\d)/g) ?? []).map((year) => ({ year: Number(year), size })))
+    .filter(({ year }) => year <= latest).sort((a, b) => b.size - a.size || b.year - a.year);
+  return years[0]?.year ?? null;
+}
+
+const CUT = /^(?:ch|h?[aâ]|ch[aâ])?teau(?=\s|$)/i;
+const TITLE = /^(chateau|domaine|clos)( (de|du|des|de la|d))?$/;
+// The edge of the bottle often hides the first letters of "Château", and the name of the estate is often on the next line.
+/**
+ * @param {LabelLine[]} label what was read on a photo
+ * @returns {LabelLine[]}
+ */
+export function mend(label) {
+  /** @type {LabelLine[]} */
+  const lines = [];
+  for (const { text, size } of label) {
+    const whole = text.normalize('NFC').replace(/\s+/g, ' ').trim().replace(CUT, (word) => (word === word.toUpperCase() ? 'CHÂTEAU' : 'Château'));
+    const last = lines.at(-1);
+    if (last && TITLE.test(plain(last.text)) && /\p{L}{3}/u.test(whole) && !NOISE.test(plain(whole)) && size > last.size * 0.8) {
+      lines[lines.length - 1] = { text: `${last.text} ${whole}`, size: Math.max(size, last.size) };
+    } else lines.push({ text: whole, size });
+  }
+  return lines;
 }
 
 /** @param {string[]} lines */
@@ -159,7 +181,7 @@ function findColor(lines) {
 export function readLabel(label) {
   const read = label.map(({ text, size }) => ({ text: text.normalize('NFC').replace(/\s+/g, ' ').trim(), size })).filter(({ text }) => text);
   const lines = read.map(({ text }) => text);
-  const vintage = findVintage(lines);
+  const vintage = findVintage(read);
   const origin = findAppellation(lines);
   const color = origin?.color || findColor(lines);
   const names = read
@@ -169,8 +191,10 @@ export function readLabel(label) {
     .filter(({ text }) => (text.match(/\p{L}/gu) ?? []).length >= 3 && !/^\p{Ll}/u.test(text))
     .filter(({ text }) => !NOISE.test(plain(text)) && !FOUNDED.test(plain(text)) && !appellation(text, true) && !appellation(text, false, REGIONS) && plain(text) !== plain(origin?.name ?? ''))
     .sort((a, b) => b.size - a.size); // the name of the wine is usually written large
-  const producer = names.find(({ text }) => ESTATE.test(plain(text)))?.text;
-  const cuvee = names.find(({ text }) => !ESTATE.test(plain(text)))?.text;
+  const estate = names.find(({ text }) => ESTATE.test(plain(text)));
+  const producer = estate?.text;
+  // Much smaller than the estate, a line is the owner or the address rather than the name of the wine.
+  const cuvee = names.find(({ text, size }) => !ESTATE.test(plain(text)) && size >= (estate?.size ?? 0) / 2)?.text;
   // Without a name of its own, a wine is known by its estate, or else by its appellation.
   const name = cuvee ?? producer ?? origin?.name;
   return {

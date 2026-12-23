@@ -2,7 +2,7 @@
 // Two models are used: one finds the lines of text, the other reads each line.
 
 /** @typedef {{ data: Uint8ClampedArray, width: number, height: number }} Pixels RGBA */
-/** @typedef {{ x: number, y: number, cos: number, sin: number, width: number, height: number }} Box center, direction and size */
+/** @typedef {{ x: number, y: number, cos: number, sin: number, width: number, height: number, bend: number }} Box center, direction, size and curve: at a distance u from the center, the line is bend × u² lower */
 
 const DETECTION_SIDE = 960;
 const LINE_HEIGHT = 48;
@@ -45,7 +45,7 @@ function extract(image, box, width, height, mean, deviation) {
   const scaleX = box.width / width, scaleY = box.height / height, scale = Math.max(scaleX, scaleY);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const u = (x + 0.5 - width / 2) * scaleX, v = (y + 0.5 - height / 2) * scaleY;
+      const u = (x + 0.5 - width / 2) * scaleX, v = (y + 0.5 - height / 2) * scaleY + box.bend * u * u;
       const px = box.x + u * box.cos - v * box.sin - 0.5, py = box.y + u * box.sin + v * box.cos - 0.5;
       for (let c = 0; c < 3; c++) values[(c * height + y) * width + x] = (sample(image, px, py, scale, 2 - c) / 255 - mean[c]) / deviation[c];
     }
@@ -66,9 +66,76 @@ function rectangle(points) {
       left = Math.min(left, u); right = Math.max(right, u); top = Math.min(top, v); bottom = Math.max(bottom, v);
     }
     const width = right - left + 1, height = bottom - top + 1, u = (left + right) / 2, v = (top + bottom) / 2;
-    if (!best || width * height < best.width * best.height) best = { x: u * cos - v * sin, y: u * sin + v * cos, cos, sin, width, height };
+    if (!best || width * height < best.width * best.height) best = { x: u * cos - v * sin, y: u * sin + v * cos, cos, sin, width, height, bend: 0 };
   }
   return /** @type {Box} */ (best);
+}
+
+// The text goes around the bottle: seen from above or below, a line is an arc. The rectangle is bent to follow the points.
+/**
+ * @param {number[][]} points
+ * @returns {Box}
+ */
+function follow(points) {
+  let box = rectangle(points);
+  // Short words are straight, and too few points tell nothing.
+  if (box.width < box.height * 2 || box.width < 24) return box;
+  for (let turn = 0; turn < 2; turn++) {
+    const { x, y, cos, sin } = box;
+    /** @type {Map<number, [number, number]>} top and bottom of each column */
+    const columns = new Map();
+    for (const [px, py] of points) {
+      const u = Math.round((px - x) * cos + (py - y) * sin), v = (py - y) * cos - (px - x) * sin;
+      const column = columns.get(u);
+      if (column) { column[0] = Math.min(column[0], v); column[1] = Math.max(column[1], v); } else columns.set(u, [v, v]);
+    }
+    // A drawing that touches the letters makes some columns much taller: they are left out.
+    const heights = [...columns.values()].map(([top, bottom]) => bottom - top + 1).sort((p, q) => p - q);
+    const usual = heights[Math.floor(heights.length / 2)] * 1.5;
+    const kept = [...columns].filter(([, [top, bottom]]) => bottom - top + 1 <= usual);
+    // Least squares: middle = a + b × u + c × u².
+    let [n, u1, u2, u3, u4, m0, m1, m2] = [0, 0, 0, 0, 0, 0, 0, 0];
+    for (const [u, [top, bottom]] of kept) {
+      const m = (top + bottom) / 2, uu = u * u;
+      n++; u1 += u; u2 += uu; u3 += uu * u; u4 += uu * uu; m0 += m; m1 += m * u; m2 += m * uu;
+    }
+    /** @param {number[]} k */
+    const det = ([a, b, c, d, e, f, g, h, i]) => a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+    const whole = det([n, u1, u2, u1, u2, u3, u2, u3, u4]);
+    if (Math.abs(whole) < 1e-6) return box;
+    const a = det([m0, u1, u2, m1, u2, u3, m2, u3, u4]) / whole, b = det([n, m0, u2, u1, m1, u3, u2, m2, u4]) / whole, c = det([n, u1, m0, u1, u2, m1, u2, u3, m2]) / whole;
+    const us = [...columns.keys()], left = Math.min(...us), right = Math.max(...us), middle = (left + right) / 2;
+    // The new center is on the curve, and the new direction is its slope there.
+    const v = a + b * middle + c * middle * middle, slope = Math.atan(b + 2 * c * middle) + Math.atan2(sin, cos);
+    box = { x: x + middle * cos - v * sin, y: y + middle * sin + v * cos, cos: Math.cos(slope), sin: Math.sin(slope),
+      width: right - left + 1, height: heights[Math.floor(kept.length * 0.9)], bend: c };
+  }
+  return box;
+}
+
+// The model marks the heart of the letters only.
+/** @param {Box} box */
+function widen(box) {
+  const margin = box.width * box.height * 1.6 / (box.width + box.height);
+  return { ...box, width: box.width + margin, height: box.height + margin };
+}
+
+// Whether "b" continues the line "a" on its right: about the same size, close, and where the curve of each leads to the other.
+/**
+ * @param {Box} a
+ * @param {Box} b
+ */
+function continues(a, b) {
+  const size = Math.min(a.height, b.height);
+  if (Math.max(a.height, b.height) > size * 1.5) return false;
+  /** @type {(box: Box, side: number) => { x: number, y: number, angle: number }} */
+  const end = ({ x, y, cos, sin, width, bend }, side) => {
+    const u = side * width / 2, v = bend * u * u;
+    return { x: x + u * cos - v * sin, y: y + u * sin + v * cos, angle: Math.atan2(sin, cos) + Math.atan(2 * bend * u) };
+  };
+  const from = end(a, 1), to = end(b, -1), angle = (from.angle + to.angle) / 2;
+  const along = (to.x - from.x) * Math.cos(angle) + (to.y - from.y) * Math.sin(angle), across = (to.y - from.y) * Math.cos(angle) - (to.x - from.x) * Math.sin(angle);
+  return Math.abs(from.angle - to.angle) < 0.35 && along > -size && along < size * 0.8 && Math.abs(across) < size * 0.3;
 }
 
 // The lines found in the map of the first model, which gives for each point how likely it is to be text.
@@ -80,7 +147,8 @@ function rectangle(points) {
  */
 export function findLines(map, width, height) {
   const seen = new Uint8Array(width * height);
-  const boxes = [];
+  /** @type {{ points: number[][], box: Box }[]} */
+  const words = [];
   for (let start = 0; start < seen.length; start++) {
     if (seen[start] || map[start] < 0.3) continue;
     seen[start] = 1;
@@ -94,13 +162,30 @@ export function findLines(map, width, height) {
       }
     }
     if (area.length < 40 || sum / area.length < 0.5) continue;
-    const box = rectangle(area.map((at) => [at % width, Math.floor(at / width)]));
+    const points = area.map((at) => [at % width, Math.floor(at / width)]);
+    const box = follow(points);
     if (box.height < 4 || box.width < box.height * 0.8) continue;
-    // The model marks the heart of the letters only.
-    const margin = box.width * box.height * 1.6 / (box.width + box.height);
-    boxes.push({ ...box, width: box.width + margin, height: box.height + margin });
+    words.push({ points, box: widen(box) });
   }
-  return boxes.sort((a, b) => b.width * b.height - a.width * a.height).slice(0, MAX_LINES).sort((a, b) => a.y - b.y);
+  // The model often cuts a line between two words.
+  for (let i = 0; i < words.length; i++) {
+    const next = words.findIndex((word, j) => j !== i && continues(words[i].box, word.box));
+    if (next < 0) continue;
+    const points = [...words[i].points, ...words[next].points];
+    words[i] = { points, box: widen(follow(points)) };
+    words.splice(next, 1);
+    i = -1;
+  }
+  const boxes = words.map(({ box }) => box).sort((a, b) => b.width * b.height - a.width * a.height).slice(0, MAX_LINES).sort((a, b) => a.y - b.y);
+  // From top to bottom, and from left to right at the same height.
+  /** @type {Box[][]} */
+  const rows = [];
+  for (const box of boxes) {
+    const row = rows.at(-1);
+    if (row && box.y - row[0].y < 0.4 * Math.min(box.height, row[0].height)) row.push(box);
+    else rows.push([box]);
+  }
+  return rows.flatMap((row) => row.sort((a, b) => a.x - b.x));
 }
 
 // The second model gives, for each step along the line, a score for each character. The first one means "nothing new", and the one after the last is the space.
@@ -132,7 +217,7 @@ async function read({ engine, wasm, detection, recognition, characters, image })
 
   const scale = DETECTION_SIDE / Math.max(image.width, image.height);
   const width = Math.max(32, Math.round(image.width * scale / 32) * 32), height = Math.max(32, Math.round(image.height * scale / 32) * 32);
-  const whole = { x: image.width / 2, y: image.height / 2, cos: 1, sin: 0, width: image.width, height: image.height };
+  const whole = { x: image.width / 2, y: image.height / 2, cos: 1, sin: 0, width: image.width, height: image.height, bend: 0 };
   const finder = await ort.InferenceSession.create(new Uint8Array(detection));
   const map = await run(finder, extract(image, whole, width, height, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]), width, height);
   await finder.release();
@@ -141,7 +226,7 @@ async function read({ engine, wasm, detection, recognition, characters, image })
   const names = characters.split('\n');
   const lines = [];
   for (const box of findLines(map.data, width, height)) {
-    const line = { ...box, x: (box.x + 0.5) * image.width / width, y: (box.y + 0.5) * image.height / height, width: box.width * image.width / width, height: box.height * image.height / height };
+    const line = { ...box, x: (box.x + 0.5) * image.width / width, y: (box.y + 0.5) * image.height / height, width: box.width * image.width / width, height: box.height * image.height / height, bend: box.bend * width / image.width };
     const length = Math.max(LINE_HEIGHT, Math.min(1600, Math.round(line.width / line.height * LINE_HEIGHT)));
     const scores = await run(reader, extract(image, line, length, LINE_HEIGHT, [0.5, 0.5, 0.5], [0.5, 0.5, 0.5]), length, LINE_HEIGHT);
     const { text, confidence } = decode(scores.data, scores.dims[1], names);
