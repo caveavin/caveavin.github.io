@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+### Fixed
+
+- The photo of a label is read in Chrome too, on Android and on a computer: the reader never started there.
+  ([#54](https://github.com/caveavin/caveavin.github.io/issues/54))
+
 ## 0.12.0 - 2026-12-23
 
 ### Added
