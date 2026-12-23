@@ -33,7 +33,7 @@ Modules are layered, and each one only uses the layers below it.
 | Shared by the screens | `context.js` | Creates the store and the syncer, state of the interface, common texts |
 | Interface tools | `components.js`, `dom.js`, `i18n.js`, `photo.js` | Icons and list rows, building elements, displayed text in each language, reading a photo |
 | Services | `store.js`, `album.js`, `syncer.js` | Saving the cellars and the photos on the device; when to synchronize |
-| Logic | `model.js`, `label.js`, `backlabel.js`, `flatten.js`, `wines.js`, `sync.js` | Cellar rules, validation, migration and merging; sorting the lines read on a front or back label; unrolling a label; suggesting wines from a list; exchanges with the GitHub API |
+| Logic | `model.js`, `label.js`, `backlabel.js`, `details.js`, `flatten.js`, `wines.js`, `sync.js` | Cellar rules, validation, migration and merging; sorting the lines read on a front or back label; unrolling a label; suggesting wines from a list; exchanges with the GitHub API |
 | Base | `errors.js`, `version.js`, `appellations.js`, `grapes.js` | Expected errors, generated version number, generated list of the French appellations, common grape varieties |
 
 Rules, checked by `tests/architecture.test.js`:
@@ -99,6 +99,8 @@ The local copy, the exports and the shared `cave.json` file use the same format,
 - `color` is `rouge`, `blanc`, `rose`, `bulles` or `autre`.
 - A wine can have `grapes`, a list of `{ "name", "percent" }` where `percent` may be `null`. It is optional: versions before 0.13
   keep it without showing it. What is not valid in it is ignored.
+- A wine can have `town`, the one of the estate, and `pairings`. They are optional: versions before 0.15 keep them without showing
+  them.
 - A drunk bottle has `consumedAt`, and optionally `rating` (1 to 5), `comment` and `occasion`. A day chosen by the person, other than today,
   is saved at noon in UTC: devices show the same day from UTC-12 to UTC+11.
 - A bottle given away has the same fields and `"given": true`, and optionally `givenTo`. Versions before 0.15 show it as
@@ -202,6 +204,8 @@ as "Les Teurons" is more useful as the name of the wine.
 - `backlabel.js` looks for grape varieties and a drinking window in the sentences of a back label, in French and English. A usual
   word that is also a variety, such as "baroque", needs a percentage or an announced list. A duration is counted from the vintage.
   The label is read once cropped, as its text is small.
+- `details.js` completes it with the town of the estate, from an address, and the food pairings, on both labels. The address of a
+  merchant or a bottler is left out. A pairing needs the name of a food: "goes with your best moments" is not one.
 - `label.js` adds other countries, usual spellings, and the color when an appellation has a single one, or nearly.
 - A misread name gives the closest appellation, unless two are as close.
 - The IGP often bear the name of a region, also found in addresses: they are only used without any other appellation.

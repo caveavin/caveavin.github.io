@@ -4,7 +4,7 @@ import { album, attempt, cellarLabel, compareNames, errorText, FIRST, formatDate
 import { $, button, closeDialog, compact, el, showDialog, toast } from './dom.js';
 import { t } from './i18n.js';
 import { GRAPES } from './grapes.js';
-import { readBackLabel } from './backlabel.js';
+import { readDetails } from './details.js';
 import { mend, readLabel } from './label.js';
 import * as cave from './model.js';
 import { flatten, picture, readPhoto, reduce } from './photo.js';
@@ -96,6 +96,8 @@ export function openWine(id) {
       [t('bottle.color'), t(`color.${wine.color}`)],
       [t('bottle.window'), drinkingWindow(wine)],
       [t('bottle.grapes'), formatGrapes(wine)],
+      [t('bottle.pairings'), wine.pairings],
+      [t('bottle.town'), wine.town],
       [t('wine.average'), average && t('wine.averageValue', formatRating(average.value), average.count)],
       [t('wine.notes'), wine.notes],
     ]),
@@ -171,15 +173,15 @@ function openPhoto(wineId, side, back) {
   const current = file ? el('div', { className: 'photos whole' }, showPhoto(file)) : null;
   const status = el('p', { className: 'help' });
   status.setAttribute('role', 'status');
-  const read = button(t('back.read'), async () => {
+  const read = button(t('label.complete'), async () => {
     read.disabled = true;
     status.textContent = t('label.reading');
     try {
       const bytes = await album.get(file ?? '');
-      const found = bytes && missing(wine, readBackLabel(await readBack(bytes), wine));
+      const found = bytes && missing(wine, readDetails(await readBack(bytes), wine));
       if (!read.isConnected) return;
       if (found && Object.keys(found).length) openWineEdit(wine, found);
-      else status.textContent = bytes ? t('back.nothing') : t('photo.missing');
+      else status.textContent = bytes ? t('label.nothingNew') : t('photo.missing');
     } catch (error) {
       status.textContent = errorText(error);
     } finally {
@@ -191,8 +193,8 @@ function openPhoto(wineId, side, back) {
     current,
     choice.node,
     confirm,
-    side === 'back' && file && read,
-    side === 'back' && file && status,
+    file && read,
+    file && status,
     buttons,
     el('div', { className: 'actions' },
       file && button(t('common.delete'), () => ask(t('photo.confirmDelete'), t('common.delete'), () => {
@@ -288,29 +290,31 @@ async function savePhoto(cellar, wineId, side, bytes) {
   store.changeIn(cellar, (state) => cave.setPhoto(state, wineId, side, file));
 }
 
-// What a back label adds to a wine: nothing that is already known is replaced.
+// What a label adds to a wine: nothing that is already known is replaced.
 /**
- * @param {{ grapes?: unknown, drinkFrom: number | null, drinkTo: number | null }} wine
- * @param {ReturnType<typeof readBackLabel>} found
+ * @param {{ grapes?: unknown, drinkFrom: number | null, drinkTo: number | null, town?: string | null, pairings?: string | null }} wine
+ * @param {ReturnType<typeof readDetails>} found
  */
-const missing = (wine, { grapes, drinkFrom, drinkTo }) => ({
+const missing = (wine, { grapes, drinkFrom, drinkTo, town, pairings }) => ({
   ...(grapes.length && !cave.grapesOf(wine).length && { grapes }),
   ...((drinkFrom || drinkTo) && !wine.drinkFrom && !wine.drinkTo && { drinkFrom, drinkTo }),
+  ...(town && !wine.town && { town }),
+  ...(pairings && !wine.pairings && { pairings }),
 });
 
 /**
  * @param {Wine} wine
- * @param {ReturnType<typeof missing>} found read on its back label, to be checked
+ * @param {ReturnType<typeof missing>} found read on one of its labels, to be checked
  */
 function openWineEdit(wine, found = {}) {
   openWineForm({
     title: t('wine.edit'),
     current: { ...wine, ...found },
-    before: [Object.keys(found).length ? el('p', { className: 'help', textContent: t('back.filled') }) : null],
+    before: [Object.keys(found).length ? el('p', { className: 'help', textContent: t('label.completed') }) : null],
     quantity: false,
     notesText: t('wine.notes'),
-    more: (input, grapes) => [grapes, windowFields(input)],
-    details: ['grapes', 'drinkFrom', 'drinkTo'],
+    more: wineFields,
+    details: ['grapes', ...COMPLETED],
     save: (fields) => attempt((state) => cave.updateWine(state, wine.id, fields)),
   });
 }
@@ -351,6 +355,8 @@ export function openBottle(bottle) {
     [t('bottle.color'), t(`color.${bottle.color}`)],
     [t('bottle.window'), drinkingWindow(bottle)],
     [t('bottle.grapes'), formatGrapes(bottle)],
+    [t('bottle.pairings'), bottle.pairings],
+    [t('bottle.town'), bottle.town],
     [t('bottle.price'), bottle.price != null && formatPrice(bottle.price)],
     [t('bottle.notes'), bottle.notes],
     [t('wine.notes'), bottle.wineNotes],
@@ -470,31 +476,37 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
   const choice = photoChoice();
   const kept = el('input', { type: 'checkbox', onchange: () => { choice.node.hidden = !kept.checked; } });
   const keeping = el('label', { className: 'check', hidden: true }, kept, el('span', { textContent: t('photo.keep') }));
-  // What the back label says fills in what is empty. Another photo, or another vintage, takes it back first.
-  /** @type {{ lines: LabelLine[], grapes: string, drinkFrom: string, drinkTo: string }} */
-  const behind = { lines: [], grapes: '', drinkFrom: '', drinkTo: '' };
-  const complete = (lines = behind.lines) => {
-    behind.lines = lines;
-    if (JSON.stringify(grapes.read()) === behind.grapes) grapes.show({});
-    if (field('drinkFrom').value === behind.drinkFrom && field('drinkTo').value === behind.drinkTo) set({ drinkFrom: '', drinkTo: '' });
-    Object.assign(behind, { grapes: '', drinkFrom: '', drinkTo: '' });
-    if (!lines.length) return '';
-    const [vintage, drinkFrom, drinkTo] = ['vintage', 'drinkFrom', 'drinkTo'].map((name) => Number(field(name).value) || null);
-    const found = readBackLabel(lines, { vintage, color: field('color').value });
-    const values = missing({ grapes: grapes.read(), drinkFrom, drinkTo }, found);
-    if (values.grapes) {
-      grapes.show(values);
-      behind.grapes = JSON.stringify(grapes.read());
-      hidden.open = true;
+  // What the labels say fills in what is empty. Another photo, or another vintage, takes it back first.
+  const read = { front: /** @type {LabelLine[]} */ ([]), back: /** @type {LabelLine[]} */ ([]) };
+  /** @type {Record<string, string>} what was filled in, to know whether it was changed by hand since */
+  let completed = {};
+  const complete = (/** @type {Partial<typeof read>} */ lines = {}) => {
+    Object.assign(read, lines);
+    if (JSON.stringify(grapes.read()) === completed.grapes) grapes.show({});
+    if (field('drinkFrom').value === completed.drinkFrom && field('drinkTo').value === completed.drinkTo) set({ drinkFrom: '', drinkTo: '' });
+    for (const name of /** @type {const} */ (['town', 'pairings'])) if (field(name).value === completed[name]) set({ [name]: '' });
+    completed = {};
+    let undated = false;
+    // The back label first: it says more. The front one fills in what is left.
+    for (const side of [read.back, read.front]) {
+      const [drinkFrom, drinkTo] = ['drinkFrom', 'drinkTo'].map((name) => Number(field(name).value) || null);
+      const found = readDetails(side, { vintage: Number(field('vintage').value) || null, color: field('color').value });
+      const { grapes: varieties, ...values } = missing({ grapes: grapes.read(), drinkFrom, drinkTo, town: field('town').value, pairings: field('pairings').value }, found);
+      undated ||= found.undated;
+      if (varieties) {
+        grapes.show({ grapes: varieties });
+        completed.grapes = JSON.stringify(grapes.read());
+        hidden.open = true;
+      }
+      set(Object.fromEntries(Object.entries(values).map(([name, value]) => [name, value ?? ''])));
+      for (const name of Object.keys(values)) completed[name] = field(name).value;
     }
-    if (values.drinkFrom || values.drinkTo) {
-      set({ drinkFrom: values.drinkFrom ?? '', drinkTo: values.drinkTo ?? '' });
-      Object.assign(behind, { drinkFrom: field('drinkFrom').value, drinkTo: field('drinkTo').value });
-    }
-    if (found.undated) return t('back.undated');
-    return Object.keys(values).length ? t('back.filled') : t('back.nothing');
+    return { filled: Object.keys(completed).length > 0, undated };
   };
-  const back = backPhoto(complete);
+  const back = backPhoto((lines) => {
+    const result = complete({ back: lines });
+    return result.undated ? t('label.undated') : result.filled ? t('label.completed') : t('label.nothingNew');
+  });
   const again = searchList(t('filter.search'), (typed) => {
     const wanted = cave.fold(typed);
     return known.filter((wine) => cave.isNamed(wine, typed))
@@ -545,9 +557,9 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
     filled.clear();
     for (const [name, value] of Object.entries(found)) filled.set(name, { previous: field(name).value, value: String(value) });
     set(found);
-    if (keep) complete();
+    const completion = keep && complete({ front: lines });
     propose(lines);
-    say(filled.size ? t('label.filled') : t('label.nothing'));
+    say(filled.size || (completion && completion.filled) ? t('label.filled') : t('label.nothing'));
   }),
   scan && keep && keeping,
   scan && keep && choice.node,
@@ -576,7 +588,7 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
   /** @param {Partial<Record<keyof WineDetails, any>>} values */
   const set = (values) => {
     for (const [name, value] of Object.entries(values)) field(name).value = value;
-    if (values.producer || values.appellation || values.drinkFrom || values.drinkTo) hidden.open = true;
+    if (values.producer || values.appellation || COMPLETED.some((name) => values[name])) hidden.open = true;
   };
   // Wines of the reference list, close to what was read or typed. Only a tap fills in the form.
   let latest = 0;
@@ -612,7 +624,7 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
     });
   }
   // A duration is counted from the vintage.
-  form.addEventListener('change', ({ target }) => { if (/** @type {HTMLInputElement} */ (target).name === 'vintage' && behind.lines.length) complete(); });
+  form.addEventListener('change', ({ target }) => { if (/** @type {HTMLInputElement} */ (target).name === 'vintage' && (read.front.length || read.back.length)) complete(); });
   // An invalid field must be visible for the browser to explain the problem.
   form.addEventListener('invalid', (e) => { if (hidden.contains(/** @type {Node} */ (e.target))) hidden.open = true; }, true);
   showDialog(form);
@@ -656,7 +668,9 @@ function photoButtons(work) {
 }
 
 /** @type {(keyof WineDetails)[]} */
-const WINE_FIELDS = ['name', 'color', 'vintage', 'producer', 'appellation', 'drinkFrom', 'drinkTo'];
+const COMPLETED = ['drinkFrom', 'drinkTo', 'town', 'pairings']; // from a label, besides the grape varieties
+/** @type {(keyof WineDetails)[]} */
+const WINE_FIELDS = ['name', 'color', 'vintage', 'producer', 'appellation', ...COMPLETED];
 const YEAR = { min: 1800, max: 2200, inputMode: 'numeric' };
 const PRICE = { min: 0, step: '0.01', inputMode: 'decimal' };
 
@@ -758,9 +772,13 @@ function grapePicker(wine) {
  * @param {ReturnType<typeof inputs>} input
  * @param {Node} grapes
  */
+const wineFields = (input, grapes) => [grapes, windowFields(input), input('pairings', t('bottle.pairings')), input('town', t('bottle.town'))];
+/**
+ * @param {ReturnType<typeof inputs>} input
+ * @param {Node} grapes
+ */
 const bottleDetails = (input, grapes) => [
-  grapes,
-  windowFields(input),
+  ...wineFields(input, grapes),
   input('price', t('bottle.priceInput'), 'number', PRICE),
 ];
 
@@ -782,7 +800,7 @@ export function openForm(bottle, position = null) {
     keep: !bottle,
     quantity: !bottle,
     more: bottleDetails,
-    details: ['grapes', 'price', 'drinkFrom', 'drinkTo'],
+    details: ['grapes', 'price', ...COMPLETED],
     after: others.length ? el('label', { className: 'check' },
       el('input', { type: 'checkbox', name: 'all', checked: true, onchange: onlyThisBottle }),
       el('span', { textContent: t('form.identical', others.length, others.filter((b) => b.consumedAt).length) })) : null,
@@ -816,10 +834,10 @@ async function keepPhotos(wineId, photos) {
   if (already.length) toast(t('photo.already', already.join(', ')));
 }
 
-// The grape varieties and the drinking window belong to the wine: they cannot be changed for one bottle.
+// These details belong to the wine: they cannot be changed for one bottle.
 /** @param {any} event */
 function onlyThisBottle({ target }) {
-  for (const name of ['grapes', 'drinkFrom', 'drinkTo']) target.form.elements[name].disabled = !target.checked;
+  for (const name of ['grapes', ...COMPLETED]) target.form.elements[name].disabled = !target.checked;
 }
 
 /** @param {Wish} wish */

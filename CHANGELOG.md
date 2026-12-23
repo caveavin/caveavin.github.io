@@ -16,6 +16,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 - The photo of the back label is read too: it fills in the grape varieties and the drinking window. That of a wine already in the
   cellar can be read as well.
   ([#99](https://github.com/caveavin/caveavin.github.io/issues/99))
+- Food pairings and town of the estate, read on the front or back label, and found by the search.
+  ([#102](https://github.com/caveavin/caveavin.github.io/issues/102))
 
 ### Changed
 

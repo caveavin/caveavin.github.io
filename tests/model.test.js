@@ -92,6 +92,23 @@ await test('grape varieties: the main one first, kept with the wine', () => {
   equal([c.wines[0].grapes, cave.grapesInStock(c)], [null, []]);
   equal(cave.parseBackup(JSON.stringify(c)).wines.length, 2);
 });
+await test('town and food pairings: optional, shared by the bottles of a wine, and searched', () => {
+  const c = cave.createCellar(1, 8);
+  const [plain] = cave.addBottles(c, { ...wine, town: ' ', pairings: '' });
+  equal(['town' in c.wines[0], 'pairings' in c.wines[0]], [false, false]);
+  const { updatedAt } = c.wines[0];
+  cave.updateBottle(c, plain.id, { price: 3 });
+  equal(c.wines[0].updatedAt, updatedAt);
+  // They do not make another wine, and complete the known one without erasing anything.
+  cave.addBottles(c, { ...wine, town: ' Ville Fictive ' });
+  cave.addBottles(c, { ...wine, pairings: 'Fromages affinés' });
+  equal([c.wines.length, c.wines[0].town, c.wines[0].pairings], [1, 'Ville Fictive', 'Fromages affinés']);
+  equal(cave.stock(c).map((b) => [b.town, 'town' in c.bottles[0]]), Array(3).fill(['Ville Fictive', false]));
+  equal(['fromage', 'ville fictive', 'poisson'].map((query) => cave.stock(c).filter((b) => cave.matches(b, query)).length), [3, 3, 0]);
+  equal(cave.parseBackup(JSON.stringify(cave.backup(c))).wines[0].town, 'Ville Fictive');
+  cave.updateWine(c, c.wines[0].id, { ...wine, town: '', pairings: 'Gibier' });
+  equal([c.wines[0].town, c.wines[0].pairings], [null, 'Gibier']);
+});
 await test('grape varieties: filter and search, whatever the capitals and accents', () => {
   const c = cave.createCellar(1, 8);
   const [a] = cave.addBottles(c, { ...wine, grapes: [{ name: 'Mourvèdre', percent: 10 }, { name: 'Syrah' }] });

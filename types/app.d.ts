@@ -11,6 +11,8 @@ interface BottleDetails {
   name: string; producer: string; appellation: string; notes: string;
   vintage: number | null; price: number | null; drinkFrom: number | null; drinkTo: number | null;
   color: string; grapes?: Grape[] | null;
+  /** The town of the estate, and what the wine goes with. */
+  town?: string | null; pairings?: string | null;
 }
 
 /** What the bottles of a wine have in common. */
@@ -31,7 +33,7 @@ interface BottleView extends Bottle, WineDetails { wineNotes: string }
 interface WineView { wine: Wine; stock: BottleView[]; drunk: BottleView[]; given: BottleView[] }
 
 /** A wine to buy. "price" is the maximum price. */
-interface Wish extends Omit<BottleDetails, 'drinkFrom' | 'drinkTo' | 'grapes'> {
+interface Wish extends Omit<BottleDetails, 'drinkFrom' | 'drinkTo' | 'grapes' | 'town' | 'pairings'> {
   id: string; where: string; quantity: number; updatedAt: string; deletedAt?: string;
 }
 
