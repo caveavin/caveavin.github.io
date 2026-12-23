@@ -23,7 +23,7 @@ const now = () => new Date().toISOString();
 // Always later than the previous change, even if a phone's clock is behind.
 /** @param {string} previous */
 const after = (previous) => new Date(Date.parse(previous) + 1).toISOString();
-/** @param {Shelf | Wine | Bottle | CellarInfo | Wish} item */
+/** @param {Shelf | Wine | Bottle | CellarInfo | Wish | LabelPhoto} item */
 const stamp = (item) => {
   const next = item.updatedAt ? after(item.updatedAt) : '';
   item.updatedAt = now() > next ? now() : next;
@@ -277,6 +277,10 @@ export function updateWine(state, id, fields) {
     notes: [...new Set([twin.notes, data.notes])].filter(Boolean).join('\n'),
   });
   for (const bottle of bottlesOf(state, id)) assign(bottle, { wineId: twin.id });
+  for (const side of SIDES) {
+    const file = photoOf(state, id, side);
+    if (file && !photoOf(state, twin.id, side)) setPhoto(state, twin.id, side, file);
+  }
 }
 
 // The other bottles of the same wine, consumed or not.
@@ -458,6 +462,7 @@ export function merge(a, b) {
   // The name of the cellar follows the same rule as records.
   if (a.cellar && b.cellar) state.cellar = structuredClone(latest([a.cellar], [b.cellar])[0]);
   if (a.wishes || b.wishes) state.wishes = structuredClone(latest(a.wishes ?? [], b.wishes ?? []));
+  if (a.photos || b.photos) state.photos = structuredClone(latest(a.photos ?? [], b.photos ?? []));
   repair(state);
   state.shelves.sort((x, y) => x.name.localeCompare(y.name, 'fr') || compare(x.id, y.id));
   return state;
@@ -470,7 +475,7 @@ export function merge(a, b) {
 export const compare = (x, y) => (x < y ? -1 : Number(x > y));
 
 /**
- * @template {Shelf | Wine | Bottle | CellarInfo | Wish} T
+ * @template {Shelf | Wine | Bottle | CellarInfo | Wish | LabelPhoto} T
  * @param {T[]} a
  * @param {T[]} b
  */
@@ -570,6 +575,55 @@ function cleanWish(fields) {
   return { name, producer, appellation, notes, vintage, price, color, where: String(fields.where ?? '').trim(), quantity };
 }
 
+// Photos of the labels: one record for each side of a wine, in an optional section. It is not in the record of the wine, so that a
+// change of the wine on another device cannot bring back a deleted photo. The files themselves are elsewhere: see album.js.
+export const SIDES = ['front', 'back'];
+
+// A file name also becomes an address: only what the app writes is accepted.
+/** @param {LabelPhoto} photo */
+const hasFile = ({ file, deletedAt }) => !deletedAt && typeof file === 'string' && /^[0-9a-f]{64}$/.test(file);
+
+/** @type {(state: Cellar, id: string, side: string) => LabelPhoto | undefined} */
+const photoRecord = (state, id, side) => state.photos?.find((p) => p.id === `${side}/${id}`);
+
+/**
+ * @param {Cellar} state
+ * @param {string} id of the wine
+ * @param {string} side
+ */
+export function photoOf(state, id, side) {
+  const photo = photoRecord(state, id, side);
+  return photo && hasFile(photo) ? /** @type {string} */ (photo.file) : null;
+}
+
+// Adds, replaces or, without a file, deletes a photo.
+/**
+ * @param {Cellar} state
+ * @param {string} id of the wine
+ * @param {string} side
+ * @param {string | null} file
+ */
+export function setPhoto(state, id, side, file) {
+  findWine(state, id);
+  if (photoOf(state, id, side) === file) return;
+  let photo = photoRecord(state, id, side);
+  if (!photo) {
+    photo = { id: `${side}/${id}`, wineId: id, side, updatedAt: '' };
+    state.photos = [...(state.photos ?? []), photo];
+  }
+  delete photo.file;
+  delete photo.deletedAt;
+  Object.assign(photo, file ? { file } : { deletedAt: now() });
+  stamp(photo);
+}
+
+// The files still needed. Those of a wine without any bottle left are not: nothing shows them.
+/** @param {Cellar} state */
+export function usedPhotos(state) {
+  const wineIds = new Set(state.bottles.filter((b) => !b.deletedAt).map((b) => b.wineId));
+  return new Set((state.photos ?? []).filter((p) => hasFile(p) && wineIds.has(p.wineId)).map((p) => /** @type {string} */ (p.file)));
+}
+
 // Named cellars. The first cellar of a device needs no "cellar" section until it is renamed.
 /** @param {string} name */
 export function cellarName(name) {
@@ -621,6 +675,8 @@ export function adopt(backup, current) {
   delete content.wishes;
   const wishlist = isFirst(current) ? backup.wishes ?? current.wishes : undefined;
   if (wishlist) content.wishes = wishlist;
+  // Nor does it erase the photos of the wines it brings back.
+  if (!content.photos && current.photos) content.photos = current.photos;
   return current.cellar ? { ...content, cellar: current.cellar } : content;
 }
 
@@ -635,6 +691,7 @@ export const backup = (state) => ({
   wines: state.wines.filter((w) => bottlesOf(state, w.id).length),
   bottles: state.bottles.filter((b) => !b.deletedAt),
   ...(state.wishes && { wishes: wishes(state) }),
+  ...(state.photos && { photos: state.photos.filter((p) => hasFile(p) && bottlesOf(state, p.wineId).length) }),
 });
 
 // The name of a cellar as part of a branch name.
@@ -687,6 +744,8 @@ export function parseBackup(text) {
     if (!isId(w?.id) || !isDate(w.updatedAt) || typeof w.name !== 'string' || !COLORS.includes(w.color)) fail();
     if (!hasNumbers(w, ['vintage', 'price', 'quantity'])) fail();
   }
+  if (data.photos !== undefined && !Array.isArray(data.photos)) fail();
+  if (data.photos?.some((/** @type {any} */ p) => !isId(p?.id) || !isDate(p.updatedAt) || !isId(p.wineId))) fail();
   if (info !== undefined && !(isId(info?.id) && isDate(info.updatedAt) && typeof info.name === 'string')) fail();
   return data;
 }

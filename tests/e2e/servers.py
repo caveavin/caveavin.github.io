@@ -42,6 +42,7 @@ class FakeGitHub:
     def __init__(self):
         self.private, self.content, self.sha, self.uploads, self.tokens = True, None, 0, 0, set()
         self.port = 0
+        self.photos = {}  # path of a photo, with its branch -> content
         self.branches, self.trees, self.commits = {}, {}, {}  # other branches: name -> (content, sha)
         self.start()
 
@@ -57,7 +58,7 @@ class FakeGitHub:
                 self.send_response(status)
                 self.send_header('Access-Control-Allow-Origin', '*')
                 self.send_header('Access-Control-Allow-Headers', 'authorization, content-type')
-                self.send_header('Access-Control-Allow-Methods', 'GET, PUT, POST')
+                self.send_header('Access-Control-Allow-Methods', 'GET, PUT, POST, DELETE')
                 self.send_header('Content-Length', str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
@@ -68,7 +69,16 @@ class FakeGitHub:
             def do_GET(self):
                 hub.tokens.add(self.headers['Authorization'])
                 path, _, ref = self.path.partition('?ref=')
-                if '/git/matching-refs/' in path:
+                if '/contents/photos' in path:
+                    name = path.partition('/contents/photos')[2].removeprefix('/')
+                    found = [{'name': n, 'sha': n[:8]} for b, n in hub.photos if b == ref]
+                    if name and (ref, name) in hub.photos:
+                        self.reply(200, {'content': hub.photos[ref, name]})
+                    elif found and not name:
+                        self.reply(200, found)
+                    else:
+                        self.reply(404)
+                elif '/git/matching-refs/' in path:
                     self.reply(200, [{'ref': f'refs/heads/{name}'} for name in hub.branches])
                 elif '/contents/' not in path:
                     self.reply(200, {'private': hub.private})
@@ -102,8 +112,18 @@ class FakeGitHub:
                     sha = body['sha']
                 self.reply(201, {'sha': sha})
 
+            def do_DELETE(self):
+                body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                name = self.path.rpartition('/')[2]
+                assert body['sha'] == name[:8]
+                self.reply(200 if hub.photos.pop((body.get('branch', ''), name), None) else 404)
+
             def do_PUT(self):
                 body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                if '/contents/photos/' in self.path:
+                    hub.photos[body.get('branch', ''), self.path.rpartition('/')[2]] = body['content']
+                    self.reply(201)
+                    return
                 if branch := body.get('branch'):
                     if branch not in hub.branches:
                         self.reply(404)

@@ -1,9 +1,10 @@
 // Synchronization with a JSON file stored in a private GitHub repository.
 import { AppError, codeOf } from './errors.js';
-import { canonical, merge, parseBackup, slug } from './model.js';
+import { canonical, merge, parseBackup, slug, usedPhotos } from './model.js';
 
 const API = 'https://api.github.com';
 const FILE = 'cave.json';
+const PHOTOS = 'photos';
 const ATTEMPTS = 4;
 
 /** @param {string} repo */
@@ -131,6 +132,73 @@ export async function synchronize(state, config, request = send, parse = parseBa
   throw new AppError('busy');
 }
 
+// Sends the photos that the repository does not have, receives those missing here, then erases those that nothing uses any more.
+// "stop" is asked before each photo: a change of the cellar must not wait for all of them.
+/**
+ * @param {Cellar} state already synchronized
+ * @param {Album} album
+ * @param {SyncConfig} config
+ * @param {string | null} branch
+ * @param {() => boolean} stop
+ * @param {Request} request
+ */
+export async function synchronizePhotos(state, album, config, branch = null, stop = () => false, request = send) {
+  if (!state.photos?.length) return;
+  const call = await connect(config, request);
+  const folder = await call(`/contents/${PHOTOS}${reference(branch)}`);
+  if (!folder.ok && folder.status !== 404) throw failure(folder.status);
+  /** @type {{ name: string, sha: string }[]} */
+  const files = folder.ok ? await folder.json() : [];
+  /** @type {Map<string, string>} */
+  const shared = new Map();
+  for (const { name, sha } of files) if (/^[0-9a-f]{64}\.jpg$/.test(name)) shared.set(name.slice(0, 64), sha);
+
+  const pathOf = (/** @type {string} */ id) => `/contents/${PHOTOS}/${id}.jpg`;
+  const write = (/** @type {string} */ method, /** @type {string} */ id, /** @type {object} */ body) => call(pathOf(id), {
+    method, body: JSON.stringify({ ...body, branch: branch ?? undefined }),
+  });
+  /** @param {string} id */
+  const upload = async (id) => {
+    const bytes = await album.get(id);
+    if (!bytes) return;
+    for (let i = 0; i < ATTEMPTS; i++) {
+      const saved = await write('PUT', id, { message: 'Add a photo', content: toBase64(new Uint8Array(bytes)) });
+      if (saved.ok || saved.status === 422) return; // 422: another device sent the same photo in the meantime
+      if (saved.status !== 409) throw failure(saved.status, true);
+    }
+    throw new AppError('busy');
+  };
+  /** @param {string} id */
+  const receive = async (id) => {
+    const response = await call(pathOf(id) + reference(branch));
+    if (response.status === 404) return;
+    if (!response.ok) throw failure(response.status);
+    await album.add(fromBase64((await response.json()).content).buffer, id);
+  };
+
+  const used = usedPhotos(state);
+  const here = new Set(await album.ids());
+  for (const id of used) {
+    if (stop()) return;
+    if (!shared.has(id)) { if (here.has(id)) await upload(id); } else if (!here.has(id)) await receive(id);
+  }
+
+  // A photo is sent after the cellar that uses it. So a file that was listed above, but that the cellar read from now on does not
+  // use, was deleted: it is not a new one. If its use comes back at the same moment, a device that has the photo sends it again.
+  const unused = [...shared.keys()].filter((id) => !used.has(id));
+  if (!unused.length || stop()) return;
+  const latest = await readFile(call, branch, parseBackup);
+  if (!latest) return;
+  const needed = usedPhotos(latest.state);
+  for (const id of unused) {
+    if (needed.has(id)) continue;
+    if (stop()) return;
+    const erased = await write('DELETE', id, { message: 'Delete a photo', sha: shared.get(id) });
+    // Already erased by another device, or busy: seen again next time.
+    if (!erased.ok && ![404, 409, 422].includes(erased.status)) throw failure(erased.status, true);
+  }
+}
+
 // Creates the branch of a new cellar, with no history of the other cellars. Returns its name.
 /**
  * @param {Cellar} state
@@ -200,11 +268,17 @@ function failure(status, writing = false) {
 }
 
 /** @param {string} text */
-function encode(text) {
+const encode = (text) => toBase64(new TextEncoder().encode(text));
+
+/** @param {Uint8Array} bytes */
+function toBase64(bytes) {
   let binary = '';
-  for (const byte of new TextEncoder().encode(text)) binary += String.fromCharCode(byte);
+  for (const byte of bytes) binary += String.fromCharCode(byte);
   return btoa(binary);
 }
 
 /** @param {string} base64 */
-const decode = (base64) => new TextDecoder().decode(Uint8Array.from(atob(base64.replace(/\s/g, '')), (c) => c.charCodeAt(0)));
+const fromBase64 = (base64) => Uint8Array.from(atob(base64.replace(/\s/g, '')), (c) => c.charCodeAt(0));
+
+/** @param {string} base64 */
+const decode = (base64) => new TextDecoder().decode(fromBase64(base64));

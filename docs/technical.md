@@ -32,7 +32,7 @@ Modules are layered, and each one only uses the layers below it.
 | Screens | `views.js`, `dialogs.js` | What each screen and dialog displays |
 | Shared by the screens | `context.js` | Creates the store and the syncer, state of the interface, common texts |
 | Interface tools | `components.js`, `dom.js`, `i18n.js`, `photo.js` | Icons and list rows, building elements, displayed text in each language, reading a photo |
-| Services | `store.js`, `syncer.js` | Saving on the device; when to synchronize |
+| Services | `store.js`, `album.js`, `syncer.js` | Saving the cellars and the photos on the device; when to synchronize |
 | Logic | `model.js`, `label.js`, `wines.js`, `sync.js` | Cellar rules, validation, migration and merging; sorting the lines read on a label; suggesting wines from a list; exchanges with the GitHub API |
 | Base | `errors.js`, `version.js`, `appellations.js`, `grapes.js` | Expected errors, generated version number, generated list of the French appellations, common grape varieties |
 
@@ -59,6 +59,9 @@ Rules, checked by `tests/architecture.test.js`:
 | `cave-a-vin-illisible` | Copy of data the app could not read |
 
 The last two also exist for the other cellars, starting with `cave-a-vin:<id>`.
+
+The photos of the labels are in IndexedDB, in the database `cave-a-vin-photos`, as `localStorage` is too small. When the app
+starts, those that no cellar of the device uses any more are erased.
 
 ## Data format
 
@@ -105,6 +108,8 @@ The local copy, the exports and the shared `cave.json` file use the same format,
   gets this section when it is renamed.
 - The first cellar can have a `wishes` section, the wishlist for all the cellars. Each wine has `id`, `updatedAt`, the
   fields of the add form except the drinking window, `where` and `quantity`. `price` is the maximum price.
+- A cellar can have a `photos` section. Each record is a side of a wine: `id`, `wineId`, `side` (`front` or `back`), `updatedAt`, and
+  `file`, the SHA-256 fingerprint of the photo, or `deletedAt`. Versions before 0.14 keep it without showing it.
 
 `version` is the format number, not the app version. The rules for changing it are in
 [AGENTS.md](../AGENTS.md#changing-the-data-format).
@@ -236,6 +241,29 @@ token is enough to create a branch.
   once every device has synchronized.
 - A branch that disappeared is not created again: the device keeps its copy and reports the problem.
 
+### Photos of the labels
+
+Each photo is a file `photos/<fingerprint>.jpg`, on the branch of its cellar. It is reduced to 1200 pixels and drawn again, which
+removes the place and date recorded by the phone. A name always means the same content: a photo is never changed, and what is
+received is checked against its name.
+
+The photos come after all the cellars, one by one: a slow connection never holds the cellar back, and a change of the cellar goes
+before the remaining photos.
+
+Deleting relies on two separate rules, so that it works with several devices:
+
+1. **The record decides.** A deleted photo keeps its record with `deletedAt`, like a bottle. It is not in the record of the wine: a
+   later change of the wine on another device would bring the photo back.
+2. **The file follows.** A photo is sent after the cellar that uses it. So the app lists the files, then reads the cellar again: a
+   file that neither this device nor that cellar uses was deleted, and can be erased. A photo that another device has just added
+   cannot be mistaken for a deleted one.
+
+If the use of a photo comes back while its file is being erased, a device that still has it sends it again. A photo is used as long
+as its wine has a bottle, even consumed.
+
+This does not replace the deletion mark of bottles. A file can go because `cave.json` still tells what is used; nothing else tells
+whether a bottle missing from `cave.json` was deleted or is still unknown to it. So these records stay, for about 200 to 300 bytes each.
+
 ### Merge rules
 
 - Records are matched by `id`. The one with the latest `updatedAt` wins as a whole.
@@ -245,7 +273,7 @@ token is enough to create a branch.
 - Two bottles in the same slot: the most recently changed one keeps it, the other becomes unplaced.
 - A bottle on a shelf or slot that no longer exists becomes unplaced.
 - Two shelves with the same name: one of them is renamed.
-- Wines, and those of the wishlist, are merged one by one, like bottles.
+- Wines, those of the wishlist, and the photos are merged one by one, like bottles.
 
 ### Known limits
 
@@ -255,6 +283,9 @@ token is enough to create a branch.
   Beyond that, the app would stop synchronizing without overwriting anything.
 - Two devices giving the same details to two different wines, at the same time: both are listed. Saving one of them again
   brings them together.
+- An erased photo stays in the history of the data repository. Removing it for good means rewriting this history.
+- The API lists up to 1000 files per folder, enough for 500 wines with two photos. Beyond that, some photos would no longer be
+  received or erased.
 - Deleted and drunk records are never purged. A bottle cannot be moved to another cellar.
 
 ## Scope
@@ -275,6 +306,7 @@ token is enough to create a branch.
 | Private GitHub repository as the shared store | Free, private, with history, no server to maintain | One token per device, no real-time updates |
 | A record for each wine, and one for each bottle | Common details are typed once and stay consistent | Older versions cannot read the data |
 | Label read on the device, by a library kept in a sandbox | Works with any photo, no service, key or cost, nothing leaves the device | 32 MB to publish and download, handwriting is often misread, the only third-party code of the app |
+| Photos in files of their own, named after their content | No size limit for the cellar, nothing to merge, a deleted file can be told from a new one | Every device downloads all of them |
 | One JSON file per cellar | Enough for a household cellar, readable and easy to back up | Size limit, whole file sent each time |
 
 ## Continuous integration

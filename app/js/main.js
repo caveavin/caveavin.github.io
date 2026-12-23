@@ -1,11 +1,11 @@
 // Starts the app: language, redrawing and events.
 import { icon } from './components.js';
-import { cellarLabel, errorText, formatTime, label, store, syncer, ui } from './context.js';
+import { album, cellarLabel, errorText, formatTime, label, store, syncer, ui } from './context.js';
 import { ask, openCellars, openForm, openMessage, openWishForm } from './dialogs.js';
 import { $, $$, closeDialog, el, toast } from './dom.js';
 import { codeOf } from './errors.js';
 import { isLanguage, language, preferredLanguage, setLanguage, t } from './i18n.js';
-import { COLORS, grapesInStock, isDue, stock } from './model.js';
+import { COLORS, grapesInStock, isDue, stock, usedPhotos } from './model.js';
 import { refreshReader } from './photo.js';
 import { VERSION } from './version.js';
 import { views } from './views.js';
@@ -236,3 +236,12 @@ window.visualViewport?.addEventListener('scroll', followKeyboard);
 navigator.serviceWorker?.register('sw.js');
 refreshReader();
 navigator.storage?.persist?.();
+
+// Erases from this device the photos that no cellar uses any more. If a cellar cannot be read, nothing is erased.
+async function tidyAlbum() {
+  const kept = await album.ids();
+  if (store.problem) return;
+  const used = new Set(store.ids().flatMap((id) => [...usedPhotos(store.stateOf(id))]));
+  for (const id of kept) if (!used.has(id)) await album.remove(id);
+}
+tidyAlbum().catch(() => {}); // tried again next time

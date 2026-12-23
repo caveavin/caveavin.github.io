@@ -514,3 +514,71 @@ await test('format 1 to 2: devices migrating separately agree, and a later chang
   // An old backup imported later finds its wine too.
   equal(cave.wines(cave.merge(cave.parseBackup(v1({}, {}, {})), phone)).length, 1);
 });
+
+const [FILE_A, FILE_B] = ['a'.repeat(64), 'b'.repeat(64)];
+const withPhoto = () => {
+  const state = cave.createCellar(1, 8);
+  const [{ id, wineId }] = cave.addBottles(state, { name: 'Vin fictif', color: 'rouge' }, 1);
+  cave.setPhoto(state, wineId, 'front', FILE_A);
+  return { state, id, wineId };
+};
+await test('photos: added, replaced and deleted, one by side', () => {
+  const { state, wineId } = withPhoto();
+  cave.setPhoto(state, wineId, 'back', FILE_B);
+  equal(cave.SIDES.map((side) => cave.photoOf(state, wineId, side)), [FILE_A, FILE_B]);
+  const { updatedAt } = state.photos[0];
+  cave.setPhoto(state, wineId, 'front', FILE_A); // nothing changes, nothing to send
+  equal(state.photos[0].updatedAt, updatedAt);
+  cave.setPhoto(state, wineId, 'front', FILE_B);
+  equal([cave.photoOf(state, wineId, 'front'), state.photos[0].updatedAt > updatedAt, state.photos.length], [FILE_B, true, 2]);
+  cave.setPhoto(state, wineId, 'front', null);
+  equal([cave.photoOf(state, wineId, 'front'), 'file' in state.photos[0], Boolean(state.photos[0].deletedAt)], [null, false, true]);
+  cave.setPhoto(state, wineId, 'front', FILE_A);
+  equal([cave.photoOf(state, wineId, 'front'), 'deletedAt' in state.photos[0]], [FILE_A, false]);
+  throws(() => cave.setPhoto(state, 'unknown', 'front', FILE_A), 'noBottle');
+});
+await test('photos: a later change of the wine elsewhere does not bring back a deleted one', () => {
+  const { state, wineId } = withPhoto();
+  const other = structuredClone(state);
+  cave.setPhoto(state, wineId, 'front', null);
+  cave.setPhoto(other, wineId, 'back', FILE_B);
+  cave.updateWine(other, wineId, { name: 'Vin fictif', color: 'rouge', notes: 'Later' });
+  for (const merged of [cave.merge(state, other), cave.merge(other, state)]) {
+    equal([cave.photoOf(merged, wineId, 'front'), cave.photoOf(merged, wineId, 'back'), merged.wines[0].notes], [null, FILE_B, 'Later']);
+  }
+  equal('photos' in cave.merge(cave.createCellar(1, 8), cave.createCellar(1, 8)), false);
+});
+await test('photos: used as long as the wine has a bottle, even consumed', () => {
+  const { state, id } = withPhoto();
+  equal([...cave.usedPhotos(state)], [FILE_A]);
+  cave.drinkBottle(state, id, 0, '');
+  equal([...cave.usedPhotos(state)], [FILE_A]);
+  cave.deleteBottle(state, id);
+  equal([[...cave.usedPhotos(state)], cave.backup(state).photos], [[], []]);
+  equal([...cave.usedPhotos(cave.createCellar(1, 8))], []);
+});
+await test('photos: two wines brought together keep one of each side', () => {
+  const { state, id, wineId } = withPhoto();
+  const twin = cave.addBottles(state, { name: 'Autre', color: 'rouge' }, 1)[0].wineId;
+  cave.setPhoto(state, wineId, 'back', FILE_A);
+  cave.setPhoto(state, twin, 'back', FILE_B);
+  cave.updateWine(state, wineId, { name: 'Autre', color: 'rouge' });
+  equal([state.bottles.find((b) => b.id === id).wineId, cave.photoOf(state, twin, 'front'), cave.photoOf(state, twin, 'back')], [twin, FILE_A, FILE_B]);
+});
+await test('photos: a file name that is not one is ignored, a damaged section is refused', () => {
+  const { state, wineId } = withPhoto();
+  for (const file of ['../cave', `${FILE_A}/x`, 5, null]) {
+    state.photos[0].file = file;
+    equal([cave.photoOf(state, wineId, 'front'), cave.usedPhotos(state).size], [null, 0]);
+  }
+  equal(cave.parseBackup(JSON.stringify(state)).photos.length, 1);
+  for (const photos of ['x', [null], [{ id: 'a' }], [{ ...state.photos[0], updatedAt: 'x' }], [{ ...state.photos[0], wineId: 1 }]]) {
+    throws(() => cave.parseBackup(JSON.stringify({ ...state, photos })), 'invalidBackup');
+  }
+});
+await test('photos: an earlier backup, without any, does not lose those of its wines', () => {
+  const { state } = withPhoto();
+  const { photos, ...earlier } = cave.backup(state);
+  equal([photos.length, [...cave.usedPhotos(cave.adopt(earlier, state))]], [1, [FILE_A]]);
+  equal(cave.adopt({ ...earlier, photos: [] }, state).photos, []);
+});

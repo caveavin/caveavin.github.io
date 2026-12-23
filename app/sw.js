@@ -2,7 +2,7 @@
 const CACHE = 'cave-a-vin-v1';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png',
-  ...['appellations', 'context', 'components', 'dialogs', 'dom', 'errors', 'grapes', 'i18n', 'label', 'main', 'model', 'photo', 'store', 'sync', 'syncer', 'version', 'views', 'wines'].map((name) => `js/${name}.js`),
+  ...['album', 'appellations', 'context', 'components', 'dialogs', 'dom', 'errors', 'grapes', 'i18n', 'label', 'main', 'model', 'photo', 'store', 'sync', 'syncer', 'version', 'views', 'wines'].map((name) => `js/${name}.js`),
 ];
 
 // The only frame of the app runs the reader of photos. A frame with a "sandbox" attribute never comes here: this one has none, and

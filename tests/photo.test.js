@@ -1,5 +1,6 @@
 // The photo reader: its published files, its sandbox and what is accepted from it.
-import { checkLines, FILES, fingerprint } from '../app/js/photo.js';
+import { fingerprint } from '../app/js/album.js';
+import { checkLines, FILES } from '../app/js/photo.js';
 import { decode, findLines } from '../app/ocr/reader.js';
 import { equal, read, readBytes, test, throws } from './harness.js';
 

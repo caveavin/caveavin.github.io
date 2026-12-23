@@ -1,6 +1,7 @@
 // Synchronization against an in-memory fake GitHub: no network access.
 import * as cave from '../app/js/model.js';
-import { branches, download, isRepo, publish, synchronize } from '../app/js/sync.js';
+import { fingerprint } from '../app/js/album.js';
+import { branches, download, isRepo, publish, synchronize, synchronizePhotos } from '../app/js/sync.js';
 import { equal, rejects, test } from './harness.js';
 
 const config = { repo: 'exemple/cave-data', token: 'fake-token' };
@@ -227,4 +228,147 @@ await test('publish: a read-only token is reported', async () => {
     const request = async (url, options) => (url.endsWith(refused) ? { ok: false, status: 403, json: async () => ({}) } : hub.request(url, options));
     await rejects(publish(cave.createNamedCellar('Chalet'), config, request), 'readOnly');
   }
+});
+
+// Photos: a repository with a folder, and albums in memory.
+const bytesOf = (text) => new TextEncoder().encode(text).buffer;
+const [PHOTO_A, PHOTO_B] = [await fingerprint(bytesOf('photo A')), await fingerprint(bytesOf('photo B'))];
+function memoryAlbum(...texts) {
+  const photos = new Map();
+  const album = {
+    photos,
+    ids: async () => [...photos.keys()],
+    get: async (id) => photos.get(id),
+    add: async (bytes, expected) => {
+      const id = await fingerprint(bytes);
+      if (expected && id !== expected) return null;
+      photos.set(id, bytes);
+      return id;
+    },
+  };
+  return Promise.all(texts.map((text) => album.add(bytesOf(text)))).then(() => album);
+}
+function photoHub(state) {
+  const hub = { state, files: new Map(), log: [], status: null, isPrivate: true, onList: null };
+  const reply = (status, body = {}) => ({ ok: status < 300, status, json: async () => body });
+  hub.request = async (url, { method = 'GET', body }) => {
+    const path = url.split('/contents/')[1]?.split('?')[0];
+    if (!path) return reply(200, { private: hub.isPrivate });
+    if (path === 'cave.json') return reply(200, { content: btoa(unescape(encodeURIComponent(JSON.stringify(hub.state)))), sha: '1' });
+    if (path === 'photos') {
+      const list = [...hub.files.keys()].map((name) => ({ name, sha: `sha-${name}` }));
+      await hub.onList?.();
+      return hub.files.size ? reply(200, list) : reply(404);
+    }
+    const name = path.replace('photos/', '');
+    if (method === 'GET') return hub.files.has(name) ? reply(200, { content: hub.files.get(name) }) : reply(404);
+    hub.log.push(`${method} ${name.slice(0, 64) === PHOTO_A ? 'A' : 'B'}`);
+    const status = hub.status?.();
+    if (status) return reply(status);
+    const sent = JSON.parse(body);
+    if (method === 'PUT') {
+      if (hub.files.has(name)) return reply(422);
+      hub.files.set(name, sent.content);
+    } else {
+      equal(sent.sha, `sha-${name}`);
+      hub.files.delete(name);
+    }
+    return reply(200);
+  };
+  hub.exchange = (own, album, stop) => synchronizePhotos(own, album, config, null, stop, hub.request);
+  return hub;
+}
+function photographed(...files) {
+  const state = cellarWith(1);
+  files.forEach((file, i) => cave.setPhoto(state, state.wines[0].id, cave.SIDES[i], file));
+  return state;
+}
+
+await test('photos: sent once, received by the other device', async () => {
+  const state = photographed(PHOTO_A, PHOTO_B);
+  const hub = photoHub(state);
+  const [first, second] = [await memoryAlbum('photo A', 'photo B'), await memoryAlbum()];
+  await hub.exchange(state, first);
+  await hub.exchange(state, first);
+  await hub.exchange(state, second);
+  equal(hub.log, ['PUT A', 'PUT B']);
+  equal([...second.photos].map(([id, bytes]) => [id, new TextDecoder().decode(bytes)]), [[PHOTO_A, 'photo A'], [PHOTO_B, 'photo B']]);
+});
+await test('photos: nothing is asked without any, nothing is sent to a public repository', async () => {
+  let asked = 0;
+  await synchronizePhotos(cellarWith(1), await memoryAlbum(), config, null, () => false, async () => { asked++; });
+  equal(asked, 0);
+  const hub = photoHub(photographed(PHOTO_A));
+  hub.isPrivate = false;
+  await rejects(hub.exchange(hub.state, await memoryAlbum('photo A')), 'publicRepo');
+  equal(hub.log, []);
+});
+await test('photos: a deleted or replaced one is erased from the repository', async () => {
+  const state = photographed(PHOTO_A);
+  const hub = photoHub(state);
+  const album = await memoryAlbum('photo A', 'photo B');
+  await hub.exchange(state, album);
+  hub.files.set('README.md', ''); // not a photo of the app: left alone
+  cave.setPhoto(state, state.wines[0].id, 'front', PHOTO_B);
+  await hub.exchange(state, album);
+  cave.setPhoto(state, state.wines[0].id, 'front', null);
+  await hub.exchange(state, album);
+  equal([hub.log, [...hub.files.keys()]], [['PUT A', 'PUT B', 'DELETE A', 'DELETE B'], ['README.md']]);
+});
+await test('photos: one that another device has just added is never taken for a deleted one', async () => {
+  const old = photographed(PHOTO_A);
+  cave.setPhoto(old, old.wines[0].id, 'front', null);
+  const hub = photoHub(old);
+  hub.files.set(`${PHOTO_B}.jpg`, btoa('photo B'));
+  // The cellar of the other device arrived after this one was synchronized.
+  hub.state = structuredClone(old);
+  cave.setPhoto(hub.state, old.wines[0].id, 'back', PHOTO_B);
+  await hub.exchange(old, await memoryAlbum());
+  equal([hub.log, hub.files.size], [[], 1]);
+});
+await test('photos: erased while its use comes back, it is sent again by a device that has it', async () => {
+  const state = photographed(PHOTO_A);
+  const hub = photoHub(state);
+  await hub.exchange(state, await memoryAlbum('photo A'));
+  hub.files.clear();
+  await hub.exchange(state, await memoryAlbum()); // this one never had it: no failure
+  await hub.exchange(state, await memoryAlbum('photo A'));
+  equal([hub.log, hub.files.size], [['PUT A', 'PUT A'], 1]);
+});
+await test('photos: an altered file is refused', async () => {
+  const hub = photoHub(photographed(PHOTO_A));
+  hub.files.set(`${PHOTO_A}.jpg`, btoa('something else'));
+  const album = await memoryAlbum();
+  await hub.exchange(hub.state, album);
+  equal(album.photos.size, 0);
+});
+await test('photos: a change of the cellar interrupts them, the rest follows', async () => {
+  const state = photographed(PHOTO_A, PHOTO_B);
+  const hub = photoHub(state);
+  const album = await memoryAlbum('photo A', 'photo B');
+  await hub.exchange(state, album, () => hub.log.length > 0);
+  equal(hub.log, ['PUT A']);
+  await hub.exchange(state, album);
+  equal(hub.log, ['PUT A', 'PUT B']);
+});
+await test('photos: a busy repository is tried again, a refusal is reported', async () => {
+  const state = photographed(PHOTO_A);
+  const hub = photoHub(state);
+  const album = await memoryAlbum('photo A');
+  const answers = [409, 409];
+  hub.status = () => answers.shift();
+  await hub.exchange(state, album);
+  equal([hub.log.length, hub.files.size], [3, 1]);
+  hub.files.clear();
+  hub.status = () => 409;
+  await rejects(hub.exchange(state, album), 'busy');
+  hub.status = () => 403;
+  await rejects(hub.exchange(state, album), 'readOnly');
+  hub.status = null;
+  await hub.exchange(state, album);
+  cave.setPhoto(state, state.wines[0].id, 'front', null);
+  hub.status = () => 409; // erasing can wait
+  await hub.exchange(state, album);
+  hub.status = () => 403;
+  await rejects(hub.exchange(state, album), 'readOnly');
 });

@@ -15,6 +15,7 @@ await test('every message used exists, and every message is used', async () => {
   const used = new Set([...sources.matchAll(/\bt\('([^']+)'|data-i18n(?:-label)?="([^"]+)"/g)].map((m) => m[1] ?? m[2]));
   for (const [, code] of sources.matchAll(/new AppError\('(\w+)'/g)) used.add(`error.${code}`);
   for (const color of cave.COLORS) used.add(`color.${color}`);
+  for (const side of cave.SIDES) used.add(`photo.${side}`);
   equal([...used].sort(), Object.keys(MESSAGES.en).sort());
 });
 await test('language chosen from the preferences, English by default', () => {

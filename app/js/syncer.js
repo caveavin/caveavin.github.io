@@ -10,10 +10,11 @@ const DELAY_AFTER_CHANGE = 3000;
  * @param {DeviceStorage} options.storage
  * @param {(state: Cellar, config: SyncConfig, request?: undefined, parse?: undefined, branch?: string | null) => Promise<Cellar>} options.synchronize
  * @param {Remote} [options.remote] what is needed for several cellars
+ * @param {(state: Cellar, config: SyncConfig, branch: string | null, stop: () => boolean) => Promise<void>} [options.photos]
  * @param {number} [options.delay]
  * @returns {Syncer}
  */
-export function createSyncer({ store, storage, synchronize, remote, delay = DELAY_AFTER_CHANGE }) {
+export function createSyncer({ store, storage, synchronize, remote, photos, delay = DELAY_AFTER_CHANGE }) {
   /** @type {(() => void)[]} */
   const listeners = [];
   const notify = () => listeners.forEach((listener) => listener());
@@ -56,12 +57,20 @@ export function createSyncer({ store, storage, synchronize, remote, delay = DELA
       /** @type {any} */
       let error = null;
       const keep = (/** @type {unknown} */ caught) => { error ??= caught; };
+      /** @type {string[]} */
+      const done = [];
       // One cellar that fails does not hold back the others.
       for (const id of store.ids()) {
         if (!syncer.config || ['unreachable', 'token'].includes(error?.code)) break;
-        await exchange(id, config).catch(keep);
+        await exchange(id, config).then(() => done.push(id), keep);
       }
       if (remote && syncer.config && !error) await discover(config).catch(keep);
+      // The photos come last, as they are long to send. A change made meanwhile goes first: the rest follows it.
+      for (const id of photos ? done : []) {
+        const stop = () => again || !syncer.config || !store.ids().includes(id);
+        if (stop() || error?.code === 'unreachable') continue;
+        await photos?.(store.stateOf(id), config, store.entry(id)?.branch ?? null, stop).catch(keep);
+      }
       syncer.running = false;
       if (syncer.config) Object.assign(syncer, { error, last: error ? syncer.last : new Date() });
       notify();

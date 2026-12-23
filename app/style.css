@@ -171,6 +171,13 @@ hgroup:focus { outline: none; }
 .tools { display: flex; margin-top: .75rem; }
 .tools button { flex: 1; display: grid; justify-items: center; align-content: start; gap: .25rem; min-height: 4rem; padding: .5rem .1rem 0; font-size: .85rem; text-align: center; font-weight: 400; border-radius: 1rem; }
 .tools .danger:not(.row) { min-height: 4rem; padding: .5rem .1rem 0; border-radius: 1rem; font-weight: 400; color: var(--bad); }
+.photos { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin-bottom: 1.1rem; text-align: center; color: var(--soft); }
+.photos button { text-align: center; }
+.photo { display: grid; place-items: center; height: 11rem; margin-bottom: .25rem; padding: .25rem; border-radius: 1rem; background: var(--bg); }
+.photo canvas { display: block; max-width: 100%; max-height: 10.5rem; border-radius: .75rem; }
+.photos.whole { display: block; }
+.whole .photo { height: auto; min-height: 11rem; }
+.whole canvas { max-height: 48dvh; }
 dl { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; margin: 0 0 1.1rem; }
 dt { font-size: .85rem; color: var(--soft); }
 dd { margin: 0; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }

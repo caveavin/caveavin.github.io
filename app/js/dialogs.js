@@ -1,12 +1,12 @@
 // Bottom sheets: records, forms, choices and confirmations.
 import { cap, group, icon, iconButton, row, rowText, starRating } from './components.js';
-import { attempt, cellarLabel, compareNames, errorText, FIRST, formatDate, formatGrapes, formatPrice, formatRating, label, place, store, syncer, tried, ui } from './context.js';
-import { button, closeDialog, compact, el, showDialog, toast } from './dom.js';
+import { album, attempt, cellarLabel, compareNames, errorText, FIRST, formatDate, formatGrapes, formatPrice, formatRating, label, place, store, syncer, tried, ui } from './context.js';
+import { $, button, closeDialog, compact, el, showDialog, toast } from './dom.js';
 import { t } from './i18n.js';
 import { GRAPES } from './grapes.js';
 import { mend, readLabel } from './label.js';
 import * as cave from './model.js';
-import { readPhoto } from './photo.js';
+import { picture, readPhoto, reduce } from './photo.js';
 import { readWines, suggest } from './wines.js';
 import { isRepo } from './sync.js';
 
@@ -89,6 +89,7 @@ export function openWine(id) {
   const placed = stock.filter((b) => b.position).length;
   showDialog(...compact([
     heading(label(wine), origin(wine)),
+    labelPhotos(wine.id, () => openWine(id), true),
     terms([
       [t('bottle.color'), t(`color.${wine.color}`)],
       [t('bottle.window'), drinkingWindow(wine)],
@@ -106,6 +107,74 @@ export function openWine(id) {
       cap(b), rowText(formatDate(b.consumedAt ?? '', true), b.comment ?? ''), starRating(b)))),
     el('div', { className: 'tools' }, iconButton('edit', t('common.edit'), () => openWineEdit(wine))),
   ]));
+}
+
+// The two sides of the label. With "all", those without a photo are shown too, to add one.
+/**
+ * @param {string} wineId
+ * @param {() => void} back
+ */
+function labelPhotos(wineId, back, all = false) {
+  const sides = cave.SIDES.filter((side) => all || cave.photoOf(store.state, wineId, side));
+  return sides.length > 0 && el('div', { className: 'photos' }, ...sides.map((side) => {
+    const file = cave.photoOf(store.state, wineId, side);
+    return el('button', { type: 'button', onclick: () => openPhoto(wineId, side, back) },
+      file ? showPhoto(file) : el('span', { className: 'photo' }, icon('add')), el('small', { textContent: t(`photo.${side}`) }));
+  }));
+}
+
+// Filled in once the photo is read on this device, or received from another one.
+/** @param {string} file */
+function showPhoto(file) {
+  const node = el('span', { className: 'photo' });
+  const draw = async () => {
+    const canvas = await album.get(file).then((bytes) => bytes && picture(bytes)).catch(() => null);
+    node.replaceChildren(canvas || el('small', { textContent: t('photo.missing') }));
+  };
+  const forget = album.subscribe((id) => {
+    if (!node.isConnected) forget();
+    else if (id === file) draw();
+  });
+  draw();
+  return node;
+}
+
+/**
+ * @param {string} wineId
+ * @param {string} side
+ * @param {() => void} back
+ */
+function openPhoto(wineId, side, back) {
+  const wine = store.state.wines.find((w) => w.id === wineId);
+  if (!wine) return; // removed on another device
+  const file = cave.photoOf(store.state, wineId, side);
+  const cellar = store.current;
+  const buttons = photoButtons(async (chosen) => {
+    await savePhoto(cellar, wineId, side, await reduce(chosen));
+    if (buttons.isConnected && $('dialog').open) back();
+  });
+  showDialog(...compact([
+    heading(t(`photo.${side}`), label(wine)),
+    file && el('div', { className: 'photos whole' }, showPhoto(file)),
+    buttons,
+    el('div', { className: 'actions' },
+      file && button(t('common.delete'), () => ask(t('photo.confirmDelete'), t('common.delete'), () => {
+        if (attempt((state) => cave.setPhoto(state, wineId, side, null))) back();
+      }, 'danger'), 'quiet'),
+      button(t('common.back'), back, 'primary')),
+  ]));
+}
+
+// The photo is kept first: the cellar never names a photo that could not be kept.
+/**
+ * @param {string} cellar
+ * @param {string} wineId
+ * @param {string} side
+ * @param {ArrayBuffer} bytes
+ */
+async function savePhoto(cellar, wineId, side, bytes) {
+  const file = await album.add(bytes);
+  store.changeIn(cellar, (state) => cave.setPhoto(state, wineId, side, file));
 }
 
 /** @param {Wine} wine */
@@ -127,8 +196,9 @@ const wineButton = (bottle) => button(t('wine.show'), () => openWine(bottle.wine
 /** @param {BottleView} bottle */
 export function openDrunk(bottle) {
   const stars = cave.stars(bottle);
-  showDialog(
+  showDialog(...compact([
     heading(label(bottle), origin(bottle)),
+    labelPhotos(bottle.wineId, () => openDrunk(bottle)),
     terms([
       [t('drink.date'), formatDate(bottle.consumedAt ?? '', true)],
       [t('drink.rating'), stars && t('drink.stars', stars)],
@@ -139,7 +209,7 @@ export function openDrunk(bottle) {
     button(t('wish.add'), () => openWishForm(null, bottle), 'primary wide'),
     wineButton(bottle),
     button(t('drink.changeDate'), () => openDrinkDate(bottle), 'tonal wide'),
-  );
+  ]));
 }
 
 /** @param {BottleView} bottle */
@@ -157,6 +227,7 @@ export function openBottle(bottle) {
   ]);
   showDialog(...compact([
     heading(label(bottle), origin(bottle)),
+    labelPhotos(bottle.wineId, () => openBottle(bottle)),
     details,
     !position && button(t('bottle.place'), move, 'tonal wide'),
     button(t('bottle.drink'), () => openDrink(bottle), 'primary wide'),
@@ -222,6 +293,7 @@ function openDrinkDate(bottle) {
  * @param {(Node | null)[]} [options.before] fields placed before the name
  * @param {Wine[]} [options.known] wines that can be chosen to fill in the form
  * @param {boolean} [options.scan] whether a photo of the label can fill in the form
+ * @param {boolean} [options.keep] whether this photo can be kept with the wine. It is then in "fields.photo"
  * @param {boolean} [options.quantity] whether to ask for a number of bottles
  * @param {string} [options.quantityText]
  * @param {string} [options.notesText]
@@ -231,7 +303,7 @@ function openDrinkDate(bottle) {
  * @param {Node | null} [options.after] shown just before the buttons
  * @param {(fields: Fields) => boolean} options.save returns true to close the form
  */
-function openWineForm({ title, current, before = [], known = [], scan = false, quantity = true, quantityText = t('bottle.quantity'), notesText = t('bottle.notes'), main = () => [], more, details, after = null, save }) {
+function openWineForm({ title, current, before = [], known = [], scan = false, keep = false, quantity = true, quantityText = t('bottle.quantity'), notesText = t('bottle.notes'), main = () => [], more, details, after = null, save }) {
   const input = inputs(current);
   const grapes = grapePicker(current);
   /** @type {Map<string, { previous: string, value: string }>} */
@@ -244,6 +316,10 @@ function openWineForm({ title, current, before = [], known = [], scan = false, q
     input('appellation', t('bottle.appellation')),
     ...more(input, grapes.node),
     el('label', { className: 'field', textContent: notesText }, el('textarea', { name: 'notes', rows: 3, value: current.notes ?? '' })));
+  /** @type {ArrayBuffer | null} */
+  let photo = null;
+  const kept = el('input', { type: 'checkbox' });
+  const keeping = el('label', { className: 'check', hidden: true }, kept, el('span', { textContent: t('photo.keep') }));
   const suggestions = el('fieldset', { className: 'suggestions', hidden: true });
   const top = heading(title);
   if (known.length) {
@@ -255,7 +331,9 @@ function openWineForm({ title, current, before = [], known = [], scan = false, q
   const form = el('form', {
     onsubmit: (e) => {
       e.preventDefault();
+      /** @type {Fields} */
       const fields = Object.fromEntries(new FormData(form));
+      if (photo && kept.checked) fields.photo = photo;
       if (save(grapes.node.isConnected && !grapes.node.disabled ? { ...fields, grapes: grapes.read() } : fields)) closeDialog();
     },
   },
@@ -263,8 +341,17 @@ function openWineForm({ title, current, before = [], known = [], scan = false, q
   ...before,
   known.length > 0 && el('label', { className: 'field', textContent: t('form.known') }, el('select', { onchange: (e) => fill(known[Number(e.target.value)]) },
     el('option', { value: '', textContent: t('form.choose') }), ...known.map((wine, i) => el('option', { value: i, textContent: [label(wine), origin(wine)].filter(Boolean).join(' · ') })))),
-  scan && photoButtons((photo) => {
-    const lines = mend(photo);
+  scan && photoButtons(async (file, say) => {
+    say(t('label.reading'));
+    photo = null;
+    keeping.hidden = true;
+    if (keep) {
+      photo = await reduce(file);
+      kept.checked = true;
+      keeping.hidden = false;
+    }
+    const lines = mend(await readPhoto(file));
+    if (!form.isConnected) return;
     const found = readLabel(lines);
     // Another photo takes back what the previous one filled in, unless it was corrected by hand.
     for (const [name, { previous, value }] of filled) if (field(name).value === value) field(name).value = previous;
@@ -272,8 +359,9 @@ function openWineForm({ title, current, before = [], known = [], scan = false, q
     for (const [name, value] of Object.entries(found)) filled.set(name, { previous: field(name).value, value: String(value) });
     set(found);
     propose(lines);
-    return filled.size > 0;
+    say(filled.size ? t('label.filled') : t('label.nothing'));
   }),
+  scan && keep && keeping,
   input('name', t('bottle.name'), 'text', { required: true, autofocus: !known.length }),
   suggestions,
   el('fieldset', { className: 'choices' },
@@ -348,8 +436,8 @@ function knownWines() {
 }
 
 // Two buttons, because a phone that offers to choose a photo does not always offer to take one.
-/** @param {(lines: LabelLine[]) => boolean} fill returns false if nothing was recognized */
-function photoButtons(fill) {
+/** @param {(file: File, say: (text: string) => void) => Promise<void>} work what to do with the photo. "say" shows how it goes */
+function photoButtons(work) {
   const status = el('p', { className: 'help' });
   status.setAttribute('role', 'status');
   /** @param {any} event */
@@ -359,10 +447,9 @@ function photoButtons(fill) {
     if (!file) return;
     const say = (/** @type {string} */ text) => { status.textContent = text; };
     buttons.forEach((b) => { b.disabled = true; });
-    say(t('label.reading'));
+    say('');
     try {
-      const lines = await readPhoto(file);
-      if (status.isConnected) say(fill(lines) ? t('label.filled') : t('label.nothing'));
+      await work(file, say);
     } catch (error) {
       say(errorText(error));
     } finally {
@@ -484,16 +571,35 @@ export function openForm(bottle, position = null) {
     }, el('option', { value: '', textContent: t('form.choose') }), ...loose.map((b) => el('option', { value: b.id, textContent: label(b) })))) : null],
     known: bottle ? [] : cave.wines(store.state).map(({ wine }) => wine).sort(compareNames),
     scan: !bottle,
+    keep: !bottle,
     quantity: !bottle,
     more: bottleDetails,
     details: ['grapes', 'price', 'drinkFrom', 'drinkTo'],
     after: others.length ? el('label', { className: 'check' },
       el('input', { type: 'checkbox', name: 'all', checked: true, onchange: onlyThisBottle }),
       el('span', { textContent: t('form.identical', others.length, others.filter((b) => b.consumedAt).length) })) : null,
-    save: (fields) => attempt((state) => (bottle
-      ? cave.updateBottle(state, bottle.id, fields, Boolean(fields.all))
-      : cave.addBottles(state, fields, Number(fields.quantity), position))),
+    save: (fields) => {
+      let wineId = '';
+      const saved = attempt((state) => {
+        if (bottle) cave.updateBottle(state, bottle.id, fields, Boolean(fields.all));
+        else [{ wineId }] = cave.addBottles(state, fields, Number(fields.quantity), position);
+      });
+      if (saved && fields.photo instanceof ArrayBuffer) keepFront(wineId, fields.photo);
+      return saved;
+    },
   });
+}
+
+// The photo read to fill in the form becomes the front photo of the wine, unless it already has one.
+/**
+ * @param {string} wineId
+ * @param {ArrayBuffer} bytes
+ */
+async function keepFront(wineId, bytes) {
+  const cellar = store.current;
+  await null; // the form closes first: a message shown in it would go away with it
+  if (cave.photoOf(store.stateOf(cellar), wineId, 'front')) toast(t('photo.already'));
+  else await savePhoto(cellar, wineId, 'front', bytes).catch((error) => toast(errorText(error)));
 }
 
 // The grape varieties and the drinking window belong to the wine: they cannot be changed for one bottle.
