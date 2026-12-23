@@ -76,7 +76,8 @@ Update every device before creating a cellar: an older version of the app only s
   appellations are known, even with a misread letter. Frame the label closely and straight. Printed letters are read
   best, handwriting and very curved lines are often misread. The labels of the bottles
   beside it are ignored when the edge of the photo cuts them. The photo is read on the device,
-  and not sent anywhere to be read. A box, ticked at first, keeps it as the front label of the wine. The first time, about 32 MB are downloaded: prefer Wi-Fi. Afterwards, photos
+  and not sent anywhere to be read. A box, ticked at first, keeps it as the front label of the wine.
+  "Add the back label" then takes a second photo, which is kept but does not fill in the form. The first time, about 32 MB are downloaded: prefer Wi-Fi. Afterwards, photos
   are also read without a connection: read a first one before going down to the cellar, and
   another one if the app asks for it after an update.
 - **Suggested wines**: after a photo, or while you type the name or the estate, the app offers up to three French wines from

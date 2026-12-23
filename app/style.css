@@ -182,6 +182,7 @@ hgroup:focus { outline: none; }
 .choice [aria-pressed="false"] canvas { opacity: .45; }
 .choice [aria-pressed="true"] { border-color: var(--wine); color: var(--ink); }
 .choice [aria-pressed="true"] small::before { content: "✓ "; }
+.back { margin-bottom: 1.1rem; }
 .photos + .wide { margin-bottom: .75rem; }
 dl { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; margin: 0 0 1.1rem; }
 dt { font-size: .85rem; color: var(--soft); }

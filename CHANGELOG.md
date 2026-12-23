@@ -8,7 +8,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 ### Added
 
 - Two photos per wine, the front and back labels, synchronized with the cellar. The photo read to fill in the add form can be
-  kept as the front one. A deleted photo is erased from every device and from the files of the data repository, but stays in
+  kept as the front one, and a photo of the back label added there. A deleted photo is erased from every device and from the files of the data repository, but stays in
   its history. Exports do not contain the photos.
   ([#12](https://github.com/caveavin/caveavin.github.io/issues/12))
 

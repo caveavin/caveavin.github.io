@@ -855,6 +855,15 @@ def label_photo(browser):
         equal(page.js('return window.attack'), {'origin': 'null', 'passed': []})
 
         # The photo that was read becomes the front label of the wine, unless the box is unticked or the wine has one.
+        # The back label is kept too, unless it is given up.
+        back = PHOTO.replace('[1], data', '[3], data') + "press(\"Ajouter l'étiquette arrière\"); photo([['MIS EN BOUTEILLE', 60]])"
+        chosen = "[...document.querySelectorAll('dialog .choice')].filter((c) => c.checkVisibility()).length"
+        save = "[...document.querySelectorAll('dialog form .actions button')].find((b) => title(b) === 'Enregistrer').disabled"
+        page.js(back + f"; window.early = null; const until = setInterval(() => {{ if ({save}) {{ window.early = true; clearInterval(until); }} }}, 1)")
+        browser.wait(f"{chosen} === 2", 'the back label to be shown')
+        equal(page.js(f"return [window.early, {save}]"), [True, False])  # saving waits for the photo
+        page.js("press(\"Sans l'étiquette arrière\")")
+        equal(page.js(f"return {chosen}"), 1)
         page.js("press('Enregistrer')")
         browser.wait("JSON.parse(localStorage.getItem('cave-a-vin')).photos?.length === 1", 'the photo to be saved')
         page.js("$('[data-view=list]').click(); $('main .row').click()")
@@ -866,8 +875,11 @@ def label_photo(browser):
         browser.wait("document.querySelector('#toast')?.textContent.includes('déjà une photo')", 'the first photo to be kept')
         page.js(PHOTO + "slot(2).click(); photo([['TAVEL', 90]])")
         browser.wait("document.querySelector('dialog [name=name]').value === 'Tavel'", 'the last photo to be read', 60)
+        page.js(back)
+        browser.wait(f"{chosen} === 2", 'the back label to be shown again')
         page.js("[...document.querySelectorAll('dialog .check input')].find((box) => box.checked).click(); press('Enregistrer')")
-        equal(page.js("return JSON.parse(localStorage.getItem('cave-a-vin')).photos.length"), 1)
+        browser.wait("JSON.parse(localStorage.getItem('cave-a-vin')).photos.length === 2", 'the back label to be saved')
+        equal(page.js("return JSON.parse(localStorage.getItem('cave-a-vin')).photos.map((p) => p.side)"), ['front', 'back'])
 
         # A large file kept before an update of the app: a connection is needed, nothing was tampered with.
         page.js("caches.open('cave-a-vin-v1').then((c) => c.put('ocr/vendor/ort.js', new Response('// old'))).then(() => { window.old = true; })")
