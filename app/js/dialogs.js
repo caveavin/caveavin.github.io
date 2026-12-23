@@ -1,6 +1,6 @@
 // Bottom sheets: records, forms, choices and confirmations.
 import { cap, group, icon, iconButton, row, rowText, starRating } from './components.js';
-import { attempt, cellarLabel, compareNames, errorText, FIRST, formatDate, formatPrice, formatRating, label, place, store, syncer, tried, ui } from './context.js';
+import { attempt, cellarLabel, compareNames, errorText, FIRST, formatDate, formatGrapes, formatPrice, formatRating, label, place, store, syncer, tried, ui } from './context.js';
 import { button, closeDialog, compact, el, showDialog, toast } from './dom.js';
 import { t } from './i18n.js';
 import { readLabel } from './label.js';
@@ -90,6 +90,7 @@ export function openWine(id) {
     terms([
       [t('bottle.color'), t(`color.${wine.color}`)],
       [t('bottle.window'), drinkingWindow(wine)],
+      [t('bottle.grapes'), formatGrapes(wine)],
       [t('wine.average'), average && t('wine.averageValue', formatRating(average.value), average.count)],
       [t('wine.notes'), wine.notes],
     ]),
@@ -112,8 +113,8 @@ function openWineEdit(wine) {
     current: wine,
     quantity: false,
     notesText: t('wine.notes'),
-    more: (input) => [windowFields(input)],
-    details: ['drinkFrom', 'drinkTo'],
+    more: (input) => [grapesField(input), windowFields(input)],
+    details: ['grapes', 'drinkFrom', 'drinkTo'],
     save: (fields) => attempt((state) => cave.updateWine(state, wine.id, fields)),
   });
 }
@@ -147,6 +148,7 @@ export function openBottle(bottle) {
     [t('bottle.location'), place(bottle.position)],
     [t('bottle.color'), t(`color.${bottle.color}`)],
     [t('bottle.window'), drinkingWindow(bottle)],
+    [t('bottle.grapes'), formatGrapes(bottle)],
     [t('bottle.price'), bottle.price != null && formatPrice(bottle.price)],
     [t('bottle.notes'), bottle.notes],
     [t('wine.notes'), bottle.wineNotes],
@@ -228,7 +230,7 @@ function openDrinkDate(bottle) {
  * @param {(fields: Fields) => boolean} options.save returns true to close the form
  */
 function openWineForm({ title, current, before = [], known = [], scan = false, quantity = true, quantityText = t('bottle.quantity'), notesText = t('bottle.notes'), main = () => [], more, details, after = null, save }) {
-  const input = inputs(current);
+  const input = inputs({ ...current, grapes: formatGrapes(current) });
   /** @type {Map<string, { previous: string, value: string }>} */
   const filled = new Map();
   /** @type {(name: string) => any} */
@@ -280,12 +282,12 @@ function openWineForm({ title, current, before = [], known = [], scan = false, q
   actions(t('common.save')));
   /** @param {Wine | undefined} wine */
   const fill = (wine) => {
-    if (wine) set(Object.fromEntries(WINE_FIELDS.map((name) => [name, wine[name] ?? ''])));
+    if (wine) set({ ...Object.fromEntries(WINE_FIELDS.map((name) => [name, wine[name] ?? ''])), grapes: formatGrapes(wine) });
   };
-  /** @param {Partial<Record<keyof WineDetails, string | number | null>>} values */
+  /** @param {Partial<Record<keyof WineDetails, any>>} values */
   const set = (values) => {
     for (const [name, value] of Object.entries(values)) field(name).value = value;
-    if (values.producer || values.appellation || values.drinkFrom || values.drinkTo) hidden.open = true;
+    if (values.producer || values.appellation || values.grapes || values.drinkFrom || values.drinkTo) hidden.open = true;
   };
   // An invalid field must be visible for the browser to explain the problem.
   form.addEventListener('invalid', (e) => { if (hidden.contains(/** @type {Node} */ (e.target))) hidden.open = true; }, true);
@@ -341,7 +343,10 @@ function inputs(current) {
 /** @param {ReturnType<typeof inputs>} input */
 const windowFields = (input) => el('div', { className: 'pair' }, input('drinkFrom', t('bottle.drinkFrom'), 'number', YEAR), input('drinkTo', t('bottle.drinkTo'), 'number', YEAR));
 /** @param {ReturnType<typeof inputs>} input */
+const grapesField = (input) => input('grapes', t('bottle.grapes'), 'text', { placeholder: t('bottle.grapesExample') });
+/** @param {ReturnType<typeof inputs>} input */
 const bottleDetails = (input) => [
+  grapesField(input),
   windowFields(input),
   input('price', t('bottle.priceInput'), 'number', PRICE),
 ];
@@ -363,7 +368,7 @@ export function openForm(bottle, position = null) {
     scan: !bottle,
     quantity: !bottle,
     more: bottleDetails,
-    details: ['price', 'drinkFrom', 'drinkTo'],
+    details: ['grapes', 'price', 'drinkFrom', 'drinkTo'],
     after: others.length ? el('label', { className: 'check' },
       el('input', { type: 'checkbox', name: 'all', checked: true, onchange: onlyThisBottle }),
       el('span', { textContent: t('form.identical', others.length, others.filter((b) => b.consumedAt).length) })) : null,
@@ -373,10 +378,10 @@ export function openForm(bottle, position = null) {
   });
 }
 
-// The drinking window belongs to the wine: it cannot be changed for one bottle.
+// The grape varieties and the drinking window belong to the wine: they cannot be changed for one bottle.
 /** @param {any} event */
 function onlyThisBottle({ target }) {
-  for (const name of ['drinkFrom', 'drinkTo']) target.form.elements[name].disabled = !target.checked;
+  for (const name of ['grapes', 'drinkFrom', 'drinkTo']) target.form.elements[name].disabled = !target.checked;
 }
 
 /** @param {Wish} wish */

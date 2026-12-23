@@ -1,7 +1,7 @@
 // What the screens share: the cellar, synchronization, the state of the interface and common texts.
 import { AppError } from './errors.js';
 import { language, locale, t } from './i18n.js';
-import { address } from './model.js';
+import { address, grapesOf } from './model.js';
 import { createStore } from './store.js';
 import { branches, download, publish, synchronize } from './sync.js';
 import { createSyncer } from './syncer.js';
@@ -15,7 +15,7 @@ export const ui = {
   view: 'plan',
   moving: null, // id of the bottle being moved
   highlight: null, // id of the bottle or wine to point out on the map
-  filters: { query: '', color: '', due: false },
+  filters: { query: '', color: '', due: false, grape: '' },
   // All are set by main.js.
   go: () => {},
   refresh: () => {},
@@ -54,6 +54,9 @@ export const cellarLabel = (name) => name ?? t('cellar.main');
 export const label = (bottle) => [bottle.name, bottle.vintage].filter(Boolean).join(' ');
 /** @param {Position | null} position */
 export const place = (position) => address(store.state, position) ?? t('plan.unplacedOne');
+// Such as "Merlot 60 %, Cabernet franc", which the form reads back.
+/** @param {{ grapes?: unknown }} wine */
+export const formatGrapes = (wine) => grapesOf(wine).map(({ name, percent }) => (percent === null ? name : `${name} ${percent.toLocaleString(locale())} %`)).join(', ');
 /** @param {number} price */
 export const formatPrice = (price) => price.toLocaleString(locale(), { style: 'currency', currency: 'EUR' });
 /** @param {number} rating */

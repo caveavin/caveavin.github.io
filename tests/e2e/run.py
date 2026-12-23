@@ -169,6 +169,18 @@ def everyday_use(browser):
         equal(page.js("return [$('#due-count strong').textContent, document.querySelectorAll('.found').length]"), ['5', 0])
         page.js("$('#due-count').click(); $('[data-color=blanc]').click()")
 
+        # Grape varieties are typed with the wine, shown in its record, and filter the bottles.
+        equal(page.js("return $('#grapes').checkVisibility()"), False)
+        page.js("slot(12).click(); press('Modifier'); $('dialog [name=grapes]').value = 'Chenin 70 %, sauvignon'; press('Enregistrer'); slot(13).click()")
+        equal(page.js("return $('dialog dl').textContent.includes('Chenin 70 %, sauvignon')"), True)
+        page.js("$('dialog').close(); typed('#grapes', 'chenin', 'change')")
+        equal(page.js("return [[...$('#grapes').options].map((o) => o.textContent), document.querySelectorAll('.found').length, document.querySelectorAll('.dimmed').length]"),
+              [['Cépage', 'Chenin', 'sauvignon'], 3, 5])
+        equal(page.js("tab('list'); return document.querySelectorAll('main .row').length"), 1)
+        page.js("tab('plan'); typed('#grapes', '', 'change'); slot(12).click(); press('Modifier'); $('dialog [name=grapes]').value = 'Chenin 101 %'; press('Enregistrer')")
+        equal(page.js("return [$('dialog').open, $('#toast').textContent.includes('100 %'), document.querySelectorAll('.found').length]"), [True, True, 0])
+        page.js("press('Annuler')")
+
         # From a bottle of the list to its place on the map.
         page.js("tab('list'); $('main .row').click(); press('Voir dans la cave')")
         equal(page.js("return [document.querySelectorAll('.target').length, $('.target').title.includes('Imaginaire'), $('dialog').open]"), [3, True, False])

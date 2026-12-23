@@ -93,6 +93,8 @@ The local copy, the exports and the shared `cave.json` file use the same format,
 - The app displays a shelf as a "wine shelf" (*casier à vin*) and a level as a "row" (*clayette*).
 - `level` and `slot` start at 0. `position` is `null` for an unplaced bottle.
 - `color` is `rouge`, `blanc`, `rose`, `bulles` or `autre`.
+- A wine can have `grapes`, a list of `{ "name", "percent" }` where `percent` may be `null`. It is optional: versions before 0.13
+  keep it without showing it. What is not valid in it is ignored.
 - A drunk bottle has `consumedAt`, and optionally `rating` (1 to 5) and `comment`. A day chosen by the person, other than today,
   is saved at noon in UTC: devices show the same day from UTC-12 to UTC+11.
 - A deleted record is kept with `deletedAt`, so that another device cannot bring it back. Exports leave these records out:
