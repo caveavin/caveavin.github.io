@@ -72,8 +72,8 @@ Update every device before creating a cellar: an older version of the app only s
 - **Buy a wine again**: in the add form, choose it under "Use a wine already known", even if it is finished. Its details are
   filled in: complete the quantity and price. For another vintage, change it in the form.
 - **Photo of the label**: in the add form, tap "Take a photo of the label" or "Choose a photo". The name, estate,
-  appellation, vintage and color are filled in when they are recognized: always check them. Frame the label closely and
-  straight. Printed letters are read best, handwriting and very curved lines are often misread. The photo is read on the
+  appellation, vintage and color are filled in when they are recognized: always check them. The official French
+  appellations are known, even with a misread letter. Frame the label closely and straight. Printed letters are read best, handwriting and very curved lines are often misread. The photo is read on the
   device: it is neither sent nor saved. The first time, about 32 MB are downloaded: prefer Wi-Fi. Afterwards, reading
   may still need a connection to start, depending on the browser.
 - **View or edit**: tap a bottle, then "Edit". The less common fields are under "More details".

@@ -22,6 +22,22 @@ await test('appellation on several lines, unknown, or with a qualifier', () => {
   reads(['Domaine Imaginaire', 'SAINT EMILION GRAND CRU'], { name: 'Domaine Imaginaire', appellation: 'Saint-Émilion Grand Cru', color: 'rouge' });
   reads(['Chablis 1er Cru AOC'], { name: 'Chablis 1er Cru', appellation: 'Chablis 1er Cru', color: 'blanc' });
 });
+await test('official French appellations', () => {
+  const found = (...texts) => { const { appellation, color } = readLabel(lines(texts.join('\n'))); return [appellation, color]; };
+  equal(found('IROULEGUY'), ['Irouléguy', undefined]);
+  equal(found('Vin de Savoie', 'APREMONT'), ['Vin de Savoie Apremont', undefined]);
+  equal(found('COTE DE NUITS VILLAGES'), ['Côte de Nuits-Villages', undefined]);
+  equal(found('Côtes du Rhône Villages', 'Séguret'), ['Côtes du Rhône Villages Séguret', undefined]);
+  equal(found('Mâcon Loché'), ['Mâcon Loché', 'blanc']);
+  equal(found('MOULIS EN MEDOC'), ['Moulis-en-Médoc', 'rouge']);
+  // The name of a region is only used without an appellation, even misread.
+  equal(found("PAYS D'OC", 'Indication Géographique Protégée')[0], "Pays d'Oc");
+  equal(found('VAL DE LOIRE', 'Sancerre')[0], 'Sancerre');
+  equal(found('VAUCLUSE', 'Vacqueyros')[0], 'Vacqueyras');
+  equal(found('LOT', '12345')[0], undefined);
+  // As close to "Mâcon Azé" as to "Mâcon Igé".
+  equal(found('Mâcon Agé')[0], undefined);
+});
 await test('an estate named after an appellation or a color is not mistaken for it', () => {
   reads(['Château Margaux Fictif'], { name: 'Château Margaux Fictif' });
   reads(['Château Cheval Rouge', 'Bordeaux'], { name: 'Château Cheval Rouge', appellation: 'Bordeaux' });

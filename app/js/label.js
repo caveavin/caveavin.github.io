@@ -1,10 +1,12 @@
 // Finds the details of a wine in the lines read on its label. Nothing is certain, letters may even be wrong: the person
 // checks the form afterwards. What is not recognized is left out of the result.
 
+import { AOP, IGP } from './appellations.js';
 import { fold } from './model.js';
 
-// Common appellations. The color is only given when the appellation has a single one.
-const APPELLATIONS = {
+// The official French list rarely tells the color. This one gives it when an appellation has a single one, or nearly, and adds
+// other countries and usual spellings. It comes first.
+const COMMON = {
   rouge: ['Barbaresco', 'Barolo', 'Brouilly', 'Brunello di Montalcino', 'Cahors', 'Canon-Fronsac', 'Chambolle-Musigny',
     'Chénas', 'Chianti', 'Chianti Classico', 'Chiroubles', 'Cornas', 'Côte de Brouilly', 'Côte-Rôtie', 'Fleurie', 'Fronsac',
     'Gevrey-Chambertin', 'Haut-Médoc', 'Juliénas', 'Lalande-de-Pomerol', 'Madiran', 'Margaux', 'Morgon', 'Moulin-à-Vent',
@@ -15,22 +17,30 @@ const APPELLATIONS = {
   rose: ['Tavel'],
   bulles: ['Cava', 'Champagne', 'Clairette de Die', "Crémant d'Alsace", 'Crémant de Bordeaux', 'Crémant de Bourgogne',
     'Crémant de Limoux', 'Crémant de Loire', 'Crémant du Jura', 'Prosecco'],
-  '': ['Aloxe-Corton', 'Alsace', 'Anjou', 'Arbois', 'Bandol', 'Beaujolais', 'Beaune', 'Bergerac', 'Bordeaux', 'Bourgogne',
-    'Bourgueil', 'Chassagne-Montrachet', 'Châteauneuf-du-Pape', 'Chinon', 'Corbières', 'Coteaux du Layon', 'Côtes de Bourg',
-    'Côtes de Provence', 'Côtes du Jura', 'Côtes du Rhône', 'Côtes du Roussillon', 'Crozes-Hermitage', 'Entre-Deux-Mers',
-    'Faugères', 'Fitou', 'Gaillac', 'Gigondas', 'Givry', 'Graves', 'Hermitage', 'Irouléguy', 'Languedoc', 'Lirac',
-    'Listrac-Médoc', 'Mâcon', 'Médoc', 'Menetou-Salon', 'Mercurey', 'Meursault', 'Minervois', 'Montagny', 'Montlouis-sur-Loire',
-    'Nuits-Saint-Georges', 'Patrimonio', 'Pessac-Léognan', 'Puligny-Montrachet', 'Rioja', 'Rully', 'Saint-Chinian',
-    'Saint-Joseph', 'Saint-Nicolas-de-Bourgueil', 'Sancerre', 'Santenay', 'Saumur', 'Saumur-Champigny',
-    'Savigny-lès-Beaune', 'Touraine', 'Vacqueyras', 'Ventoux', 'Vin de France', 'Vouvray'],
+  '': ['Rioja', 'Vin de France'],
 };
 
 // Without accents, capitals, hyphens or apostrophes.
 /** @param {string} text */
 const plain = (text) => fold(text).replace(/[-'’._]/g, ' ').replace(/\s+/g, ' ').trim();
 
-/** @type {Map<string, { name: string, color: string }>} */
-const KNOWN = new Map(Object.entries(APPELLATIONS).flatMap(([color, names]) => names.map((name) => [plain(name), { name, color }])));
+// "Vin de Savoie" is looked for as "Savoie", but "Vin de France" is a name of its own.
+/** @param {string} text */
+const place = (text) => plain(text).replace(/^(grand )?vin (de|du) (?!france)/, '');
+
+/** @param {Record<string, string[]>[]} lists */
+const byPlace = (...lists) => {
+  /** @type {Map<string, { name: string, color: string }>} */
+  const known = new Map();
+  for (const [color, names] of lists.flatMap((list) => Object.entries(list))) {
+    for (const name of names) if (!known.has(place(name))) known.set(place(name), { name, color });
+  }
+  return known;
+};
+const KNOWN = byPlace(COMMON, AOP);
+// Many are the name of a region or a department, also found in an address: they are only used without anything better.
+// "Lot" is left out, as it announces the number of a batch.
+const REGIONS = byPlace({ '': IGP.filter((name) => name !== 'Lot') });
 
 const QUALIFIER = /^(.+?)( (?:(?:premier|1er|grand) cru|villages|superieure?)(?: classe)?)?$/;
 const FOUNDED = /\b(depuis|since|fondee?|founded|established|est|anno)\b/;
@@ -63,31 +73,45 @@ function tidy(text) {
     .replace(/\bChateau\b/, 'Château');
 }
 
-// Whether two words differ by a few letters at most.
+// The number of letters to add, remove or change to go from one word to the other. Stops early above "most".
 /**
  * @param {string} a
  * @param {string} b
  * @param {number} most
  */
-function near(a, b, most) {
-  if (Math.abs(a.length - b.length) > most) return false;
+function distance(a, b, most) {
+  if (Math.abs(a.length - b.length) > most) return Infinity;
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
     const next = [i];
     for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + Number(a[i - 1] !== b[j - 1]));
     row = next;
   }
-  return row[b.length] <= most;
+  return row[b.length] <= most ? row[b.length] : Infinity;
+}
+
+// The known appellation a misread text is the closest to. None if two are as close: it would be a guess.
+/** @param {string} text */
+function closest(text) {
+  const found = [...KNOWN].filter(([key]) => key.length >= 7)
+    .map(([key, value]) => ({ value, gap: distance(text, key, key.length >= 12 ? 2 : 1) }))
+    .filter(({ gap }) => gap < Infinity).sort((a, b) => a.gap - b.gap);
+  return found[0]?.gap === found[1]?.gap ? undefined : found[0]?.value;
 }
 
 // "SAINT EMILION GRAND CRU" gives "Saint-Émilion Grand Cru". Null if the text is anything else than an appellation.
 // "loose" accepts a wrong letter or two in a long name.
-/** @param {string} text */
-function appellation(text, loose = false) {
-  const [, base = '', qualifier = ''] = plain(text).replace(/^(grand )?vin (de|du) (?!france)/, '').match(QUALIFIER) ?? [];
-  const close = () => [...KNOWN].find(([key]) => key.length >= 7 && near(base, key, key.length >= 12 ? 2 : 1))?.[1];
-  const found = KNOWN.get(base) ?? (loose ? close() : undefined);
-  return found ? { name: found.name + tidy(qualifier.toUpperCase()).replace('1Er', '1er'), color: found.color } : null;
+/**
+ * @param {string} text
+ * @param {boolean} loose
+ */
+function appellation(text, loose = false, known = KNOWN) {
+  const whole = place(text);
+  const [, base = '', qualifier = ''] = whole.match(QUALIFIER) ?? [];
+  const named = known.get(base) ?? (loose ? closest(base) : undefined);
+  if (named) return { name: named.name + tidy(qualifier.toUpperCase()).replace('1Er', '1er'), color: named.color };
+  // "Côte de Nuits-Villages" does not exist without its last word.
+  return known.get(whole) ?? (loose ? closest(whole) : undefined) ?? null;
 }
 
 /** @param {string[]} lines */
@@ -98,9 +122,11 @@ function findAppellation(lines) {
   // Two lines first: "Crémant de / Bourgogne" is not a Bourgogne.
   const texts = [...short.slice(1).map((line, i) => ({ text: `${short[i]} ${line}`, from: [i, i + 1] })), ...short.map((text, i) => ({ text, from: [i] }))];
   if (legal) texts.unshift({ text: legal, from: [] });
-  for (const loose of [false, true]) {
+  /** @type {[boolean, typeof KNOWN][]} */
+  const attempts = [[false, KNOWN], [true, KNOWN], [false, REGIONS]];
+  for (const [loose, known] of attempts) {
     for (const { text, from } of texts) {
-      const found = appellation(text, loose);
+      const found = appellation(text, loose, known);
       if (found) return { ...found, lines: from.map((i) => lines[i]) };
     }
   }
@@ -132,23 +158,23 @@ export function readLabel(label) {
   const read = label.map(({ text, size }) => ({ text: text.normalize('NFC').replace(/\s+/g, ' ').trim(), size })).filter(({ text }) => text);
   const lines = read.map(({ text }) => text);
   const vintage = findVintage(lines);
-  const place = findAppellation(lines);
-  const color = place?.color || findColor(lines);
+  const origin = findAppellation(lines);
+  const color = origin?.color || findColor(lines);
   const names = read
-    .filter(({ text }) => !place?.lines.includes(text))
+    .filter(({ text }) => !origin?.lines.includes(text))
     .map(({ text, size }) => ({ text: text.replace(String(vintage), '').replace(/^[\s,;:.·•*|–-]+|[\s,;:·•*|–-]+$/g, '').replace(/\s+/g, ' '), size }))
     // A line that starts with a small letter is the end of a word cut by the edge of the bottle.
     .filter(({ text }) => (text.match(/\p{L}/gu) ?? []).length >= 3 && !/^\p{Ll}/u.test(text))
-    .filter(({ text }) => !NOISE.test(plain(text)) && !FOUNDED.test(plain(text)) && !appellation(text, true) && plain(text) !== plain(place?.name ?? ''))
+    .filter(({ text }) => !NOISE.test(plain(text)) && !FOUNDED.test(plain(text)) && !appellation(text, true) && !appellation(text, false, REGIONS) && plain(text) !== plain(origin?.name ?? ''))
     .sort((a, b) => b.size - a.size); // the name of the wine is usually written large
   const producer = names.find(({ text }) => ESTATE.test(plain(text)))?.text;
   const cuvee = names.find(({ text }) => !ESTATE.test(plain(text)))?.text;
   // Without a name of its own, a wine is known by its estate, or else by its appellation.
-  const name = cuvee ?? producer ?? place?.name;
+  const name = cuvee ?? producer ?? origin?.name;
   return {
     ...(name && { name: tidy(name) }),
     ...(cuvee && producer && { producer: tidy(producer) }),
-    ...(place && { appellation: place.name }),
+    ...(origin && { appellation: origin.name }),
     ...(vintage && { vintage }),
     ...(color && { color }),
   };

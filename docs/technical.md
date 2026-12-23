@@ -15,6 +15,7 @@ Before deploying, `scripts/vendor.py` downloads the files of this dependency. Th
 | `tests/` | Unit tests, run in the browser or with Node.js |
 | `tests/e2e/` | End-to-end tests in the real Chrome, Firefox and Safari. `browsers.py` drives them |
 | `scripts/vendor.py` | Downloads the third-party files of `app/ocr/vendor/`, and refuses any that is not the expected one |
+| `scripts/appellations.py` | Writes `app/js/appellations.js` again from the official list of INAO |
 | `scripts/mutate.py` | Measures which errors the unit tests detect |
 | `types/app.d.ts` | Types of the data and services, used for checking only |
 | `eslint.config.js`, `tsconfig.json` | Configuration of the development tools |
@@ -31,7 +32,7 @@ Modules are layered, and each one only uses the layers below it.
 | Interface tools | `components.js`, `dom.js`, `i18n.js`, `photo.js` | Icons and list rows, building elements, displayed text in each language, reading a photo |
 | Services | `store.js`, `syncer.js` | Saving on the device; when to synchronize |
 | Logic | `model.js`, `label.js`, `sync.js` | Cellar rules, validation, migration and merging; sorting the lines read on a label; exchanges with the GitHub API |
-| Base | `errors.js`, `version.js` | Expected errors, generated version number |
+| Base | `errors.js`, `version.js`, `appellations.js` | Expected errors, generated version number, generated list of the French appellations |
 
 Rules, checked by `tests/architecture.test.js`:
 
@@ -165,6 +166,17 @@ The models were converted by the [ppu-paddle-ocr-models](https://github.com/PT-P
 project, commit `60c7c79`. These files, about 32 MB, are not in the repository: `scripts/vendor.py` downloads them for the tests and the deployment.
 If a source disappears, nothing can be deployed until another one is found, but the published app keeps working. To update
 a file, change its address in the script and its fingerprint in `photo.js`, then try real photos again.
+
+### Appellations
+
+`appellations.js` holds the French wine appellations of INAO, from
+[Aires et produits AOC/AOP et IGP](https://www.data.gouv.fr/datasets/aires-et-produits-aoc-aop-et-igp) (Licence Ouverte, March 2025).
+`scripts/appellations.py` writes it from a pinned version, without the other products or the named places of the crus: a place such
+as "Les Teurons" is more useful as the name of the wine.
+
+- `label.js` adds other countries, usual spellings, and the color when an appellation has a single one, or nearly.
+- A misread name gives the closest appellation, unless two are as close.
+- The IGP often bear the name of a region, also found in addresses: they are only used without any other appellation.
 
 ## Languages
 
