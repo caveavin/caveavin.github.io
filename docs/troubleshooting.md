@@ -71,6 +71,11 @@ stopping synchronization:
 
 A deleted cellar is recovered the same way: its branch is still there.
 
+### A photo of a label
+
+`cave.json` only names the photos: they are files of the `photos` folder, next to it. A restored cellar finds those that are still
+there. For one that was erased, open the history of the `photos` folder on GitHub, download the file, and add it again in the wine.
+
 If the app has migrated the data to a new format, the previous file is also kept as `cave-vN.json`, on the same branch.
 
 ## Reporting a problem

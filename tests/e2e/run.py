@@ -659,6 +659,83 @@ PHOTO = """const photo = (lines) => {
 STATUS = "document.querySelector('dialog [role=status]').textContent"
 
 
+def two_photos(browser):
+    """The photos of a wine: added, received by another phone, replaced and deleted everywhere."""
+    page = Page(browser)
+    shown = "document.querySelectorAll('dialog .photo canvas').length"
+    listed = "$('[data-view=list]').click(); $('main .row').click();"
+    pixel = "const c = $('dialog .photo canvas'), [r, , b] = c.getContext('2d').getImageData(c.width / 2, 5, 1, 1).data; return [c.width, c.height, r > b]"
+
+    def shared(count, what):
+        deadline = time.time() + 12
+        while len(hub.photos) != count:
+            if time.time() > deadline:
+                raise AssertionError(f'{what}: {len(hub.photos)} photos instead of {count}')
+            time.sleep(.1)
+
+    choose = """const send = (color, width) => {
+      const canvas = Object.assign(document.createElement('canvas'), { width, height: width * 2 }), c = canvas.getContext('2d');
+      c.fillStyle = color; c.fillRect(0, 0, width, width * 2);
+      canvas.toBlob((blob) => { const input = document.querySelectorAll('dialog input[type=file]')[1], data = new DataTransfer();
+        data.items.add(new File([blob], 'label.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change')); });
+    };"""
+    with two_devices() as (hub, first, second):
+        page.open(first)
+        page.js("add(0, { name: 'Vin A' });" + SET_UP)
+        page.status('Synchronisé', 'the first upload')
+        page.js(choose + listed + "press('Étiquette avant'); send('#c00', 900)")
+        browser.wait(f"{shown} === 1", 'the photo to be shown')
+        equal(page.js(pixel), [600, 1200, True])
+        page.js(choose + "press('Étiquette arrière'); send('#00c', 300)")
+        browser.wait(f"{shown} === 2", 'both photos to be shown')
+        shared(2, 'both photos to be sent')
+        for content in hub.photos.values():
+            data = base64.b64decode(content)
+            equal([data[:3], b'Exif' in data], [b'\xff\xd8\xff', False])
+        equal([sorted(p['side'] for p in hub.data['photos']), 'photos' in hub.data['wines'][0]], [['back', 'front'], False])
+
+        page.open(second)
+        page.js(SET_UP)
+        page.count(1, 'the bottle of the other phone')
+        page.js(listed)
+        browser.wait(f"{shown} === 2", 'both photos to be received')
+
+        # Replaced, then deleted: the files go away too.
+        before = set(hub.photos)
+        page.js(choose + "press('Étiquette avant'); send('#0a0', 200)")
+        browser.wait(f"{shown} === 2", 'the new photo to be shown')
+        deadline = time.time() + 12
+        while len(before & set(hub.photos)) != 1 or len(hub.photos) != 2:
+            if time.time() > deadline:
+                raise AssertionError('the replaced photo was not erased')
+            time.sleep(.1)
+        page.js("press('Étiquette arrière'); press('Supprimer')")
+        page.confirm('Supprimer')
+        browser.wait(f"{shown} === 1", 'the photo to go away')
+        shared(1, 'the photo to be erased')
+
+        # The first phone, without a connection, still shows what it has, then follows.
+        page.open(first)
+        page.status('Synchronisé', 'the changes of the other phone')
+        page.js(listed)
+        browser.wait(f"{shown} === 1", 'the new photo to be received')
+        equal(page.js(pixel)[:2], [200, 400])
+        page.open(first)  # what is no longer used is erased from the phone too
+        browser.wait("""(() => { if (window.kept === 1) return true;
+          const q = indexedDB.open('cave-a-vin-photos'); q.onsuccess = () => { const r = q.result.transaction('photos').objectStore('photos').count(); r.onsuccess = () => { window.kept = r.result; q.result.close(); }; };
+          return false; })()""", 'the old photos to be erased from the phone')
+        hub.stop()
+        page.open(first)
+        page.js(listed)
+        browser.wait(f"{shown} === 1", 'the photo to be shown without a connection')
+        hub.start()
+
+        # The wine leaves with its last bottle, and so does its photo.
+        page.js("$('dialog .row.bottle').click(); press('Supprimer')")
+        page.confirm('Supprimer')
+        shared(0, 'the photo of the deleted wine to be erased')
+
+
 def label_photo(browser):
     folder = Path(tempfile.mkdtemp(prefix='cave-e2e-photo-'))
     shutil.copytree(ROOT / 'app', folder / 'app')
@@ -739,10 +816,26 @@ def label_photo(browser):
         page.js(attack.replace('SEALED', 'false'))
         browser.wait('window.attack', 'the answer of the sandbox offline')
         equal(page.js('return window.attack'), {'origin': 'null', 'passed': []})
+
+        # The photo that was read becomes the front label of the wine, unless the box is unticked or the wine has one.
+        page.js("press('Enregistrer')")
+        browser.wait("JSON.parse(localStorage.getItem('cave-a-vin')).photos?.length === 1", 'the photo to be saved')
+        page.js("$('[data-view=list]').click(); $('main .row').click()")
+        browser.wait("document.querySelectorAll('dialog .photo canvas').length === 1", 'the photo to be kept with the wine')
+        page.js("$('dialog').close(); tab('plan')")
+        page.js(PHOTO + "slot(1).click(); photo([['CHABLIS', 90]])")
+        browser.wait("document.querySelector('dialog [name=name]').value === 'Chablis'", 'the photo to be read again', 60)
+        page.js("press('Enregistrer')")
+        browser.wait("document.querySelector('#toast')?.textContent.includes('déjà une photo')", 'the first photo to be kept')
+        page.js(PHOTO + "slot(2).click(); photo([['TAVEL', 90]])")
+        browser.wait("document.querySelector('dialog [name=name]').value === 'Tavel'", 'the last photo to be read', 60)
+        page.js("$('dialog .check:not([hidden]) input').click(); press('Enregistrer')")
+        equal(page.js("return JSON.parse(localStorage.getItem('cave-a-vin')).photos.length"), 1)
+
         # A large file kept before an update of the app: a connection is needed, nothing was tampered with.
         page.js("caches.open('cave-a-vin-v1').then((c) => c.put('ocr/vendor/ort.js', new Response('// old'))).then(() => { window.old = true; })")
         browser.wait('window.old', 'the old file to be kept')
-        page.js(PHOTO + "$('dialog').close(); slot(0).click(); photo([['TAVEL', 90]])")
+        page.js(PHOTO + "$('dialog').close(); slot(3).click(); photo([['TAVEL', 90]])")
         browser.wait(f"{STATUS}.startsWith('Sans connexion')", 'a connection to be asked for')
     finally:
         if site:
@@ -766,7 +859,7 @@ def run(browser_class, scenario):
     return text if ok else f'{text}\n{reason}', ok
 
 
-SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, wishlist, wines)
+SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, wishlist, wines, two_photos)
 
 
 def main(names):

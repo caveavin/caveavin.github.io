@@ -74,7 +74,8 @@ Update every device before creating a cellar: an older version of the app only s
 - **Photo of the label**: in the add form, tap "Take a photo of the label" or "Choose a photo". The name, estate,
   appellation, vintage and color are filled in when they are recognized: always check them. The official French
   appellations are known, even with a misread letter. Frame the label closely and straight. Printed letters are read
-  best, handwriting and very curved lines are often misread. The photo is read on the device: it is neither sent nor saved. The first time, about 32 MB are downloaded: prefer Wi-Fi. Afterwards, photos
+  best, handwriting and very curved lines are often misread. The photo is read on the device,
+  and not sent anywhere to be read. A box, ticked at first, keeps it as the front label of the wine. The first time, about 32 MB are downloaded: prefer Wi-Fi. Afterwards, photos
   are also read without a connection: read a first one before going down to the cellar, and
   another one if the app asks for it after an update.
 - **Suggested wines**: after a photo, or while you type the name or the estate, the app offers up to three French wines from
@@ -103,6 +104,11 @@ its bottles, in the cellar and consumed, and its average rating. From a bottle, 
   Tap "Edit" in the wine to change them everywhere.
 - **Specific to each bottle**: the slot, price, notes, rating and impressions.
 - **Bring two wines together**: if the same wine was typed in two ways, edit one of them to match the other.
+- **Photos of the labels**: tap "Front label" or "Back label" in the wine to add a photo, see it larger, replace it or delete
+  it. The app keeps a smaller copy, without the place and date recorded by the phone.
+- **Photos on the other devices**: with synchronization, each device downloads all the photos, about 0.1 to 0.2 MB each, after
+  the cellar itself. They then show without a connection. A deleted photo goes away everywhere, but stays in the history of the
+  private repository. Devices with an earlier version of the app do not show photos, and lose nothing.
 - **Finished wines**: those with only consumed bottles are at the end of the list. "Put back in the wishes" adds one to
   the wishlist.
 
@@ -156,7 +162,7 @@ Never share a token by email or text message: use a password manager. Note its e
 Backups are in "Settings" and only concern the cellar shown: with several cellars, export each of them.
 
 "Export the cellar" saves a JSON file with your wine shelves and bottles, including the consumed ones but not the deleted
-ones. The token is never included. An older version of the app cannot read a file exported by a newer one if the data
+ones. The token and the photos of the labels are never included. An older version of the app cannot read a file exported by a newer one if the data
 format has changed.
 
 "Import a backup" **replaces** the cellar when synchronization is off, and **merges** with it when synchronization is on:

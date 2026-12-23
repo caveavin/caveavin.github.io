@@ -217,3 +217,41 @@ await test('several cellars: without network, the other cellars are not tried', 
 });
 
 timers.forEach((syncer) => syncer.stop());
+
+await test('syncer: the photos follow the cellar, and give way to a new change', async () => {
+  const items = new Map();
+  const storage = { getItem: (k) => items.get(k) ?? null, setItem: (k, v) => items.set(k, v), removeItem: (k) => items.delete(k) };
+  const store = createStore(storage);
+  const steps = [];
+  const syncer = createSyncer({
+    store, storage, delay: 1,
+    synchronize: async (state) => { steps.push('cellar'); return state; },
+    photos: async (state, _config, branch, stop) => {
+      equal(branch, null);
+      steps.push(`photos ${stock(state).length} ${stop()}`);
+      if (steps.length > 2) return;
+      store.change((s) => addBottles(s, wine));
+      await wait(20);
+      steps.push(`stop ${stop()}`);
+    },
+  });
+  await syncer.configure(config);
+  await wait(30);
+  equal(steps, ['cellar', 'photos 0 false', 'stop true', 'cellar', 'photos 1 false']);
+});
+await test('syncer: the photos of a cellar that failed are left alone, their own failure is reported', async () => {
+  let failing = true;
+  let calls = 0;
+  const items = new Map();
+  const storage = { getItem: (k) => items.get(k) ?? null, setItem: (k, v) => items.set(k, v), removeItem: (k) => items.delete(k) };
+  const syncer = createSyncer({
+    store: createStore(storage), storage, delay: 1,
+    synchronize: async (state) => { if (failing) throw new AppError('busy'); return state; },
+    photos: async () => { calls++; throw new AppError('readOnly'); },
+  });
+  await syncer.configure(config);
+  equal([calls, syncer.error.code], [0, 'busy']);
+  failing = false;
+  await syncer.run();
+  equal([calls, syncer.error.code], [1, 'readOnly']);
+});

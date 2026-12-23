@@ -1,5 +1,6 @@
 // Reads the text of a photo on this device. The library that does it is not trusted: it runs in a sandboxed frame without
 // network, storage or access to the page, and only receives the pixels of the photo. See docs/technical.md.
+import { fingerprint } from './album.js';
 import { AppError } from './errors.js';
 
 const FOLDER = new URL('../ocr/', import.meta.url);
@@ -13,12 +14,11 @@ export const FILES = {
   characters: ['characters.txt', '7274e68c7675355e45dd75c360c83faa0d0624de33a704c799a7da8897662201'],
 };
 const MAX_SIDE = 1600;
+const KEPT_SIDE = 1200;
+const KEPT_SIZE = 700_000; // bytes. The GitHub API used gives files up to 1 MB
 const REACH = 3000;
 const START = 15000;
 const READ = 120000;
-
-/** @param {BufferSource} data */
-export const fingerprint = async (data) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
 /** @param {string} name */
 async function download(name) {
@@ -43,18 +43,46 @@ async function verified([name, expected]) {
 }
 
 // Only the pixels are kept: neither the place nor the date recorded in the photo.
-/** @param {Blob} file */
-async function pixels(file) {
+/**
+ * @param {Blob} file
+ * @param {number} side
+ */
+async function draw(file, side) {
   const bitmap = await createImageBitmap(file).catch(() => { throw new AppError('photo'); });
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
   const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(bitmap.width * scale)), height: Math.max(1, Math.round(bitmap.height * scale)) });
   const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
   context.imageSmoothingQuality = 'high';
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
+  return { canvas, context };
+}
+
+/** @param {Blob} file */
+async function pixels(file) {
+  const { canvas, context } = await draw(file, MAX_SIDE);
   const { data, width, height } = context.getImageData(0, 0, canvas.width, canvas.height);
   return { data, width, height };
 }
+
+// The photo to keep: smaller, and drawn again for the same reason.
+/**
+ * @param {Blob} file
+ * @returns {Promise<ArrayBuffer>}
+ */
+export async function reduce(file) {
+  const { canvas } = await draw(file, KEPT_SIDE);
+  for (const quality of [0.8, 0.6, 0.4]) {
+    /** @type {Blob | null} */
+    const blob = await new Promise((resolve) => { canvas.toBlob(resolve, 'image/jpeg', quality); });
+    if (blob && blob.size <= KEPT_SIZE) return blob.arrayBuffer();
+  }
+  throw new AppError('photo');
+}
+
+// A kept photo, ready to show. The security policy allows no image coming from the memory of the page, but allows a canvas.
+/** @param {ArrayBuffer} bytes */
+export const picture = async (bytes) => (await draw(new Blob([bytes]), KEPT_SIDE)).canvas;
 
 // The small files of the reader follow each update of the app, like its modules: offline, two versions must not be mixed.
 export function refreshReader() {

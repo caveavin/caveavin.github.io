@@ -39,6 +39,7 @@ consumed bottles. It works offline, with no mandatory account.
 
 Data stays in the browser. Without synchronization, it is not sent anywhere. With synchronization, it only goes to the
 private GitHub repository you choose. Clearing the browser's data erases the local copy, so export your cellar regularly.
+Exports do not contain the photos of the labels: only synchronization keeps a second copy of them.
 
 ## Project layout
 

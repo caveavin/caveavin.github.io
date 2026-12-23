@@ -34,9 +34,21 @@ interface Wish extends Omit<BottleDetails, 'drinkFrom' | 'drinkTo' | 'grapes'> {
   id: string; where: string; quantity: number; updatedAt: string; deletedAt?: string;
 }
 
+/** A photo of the label of a wine. "file" is its name in the album, absent once the photo is deleted. */
+interface LabelPhoto { id: string; wineId: string; side: string; file?: string; updatedAt: string; deletedAt?: string }
+
+/** The photos kept on this device. */
+interface Album {
+  ids(): Promise<string[]>;
+  get(id: string): Promise<ArrayBuffer | undefined>;
+  add(bytes: ArrayBuffer, expected?: string): Promise<string | null>;
+  remove(id: string): Promise<void>;
+  subscribe(listener: (id: string) => void): () => void;
+}
+
 interface CellarInfo { id: string; name: string; updatedAt: string; deletedAt?: string }
 
-interface Cellar { version: number; shelves: Shelf[]; wines: Wine[]; bottles: Bottle[]; cellar?: CellarInfo; wishes?: Wish[] }
+interface Cellar { version: number; shelves: Shelf[]; wines: Wine[]; bottles: Bottle[]; cellar?: CellarInfo; wishes?: Wish[]; photos?: LabelPhoto[] }
 
 /** Where another cellar than the first one is shared. */
 interface CellarEntry { id: string; repo?: string; branch?: string }

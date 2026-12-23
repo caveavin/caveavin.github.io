@@ -1,14 +1,19 @@
 // What the screens share: the cellar, synchronization, the state of the interface and common texts.
+import { createAlbum } from './album.js';
 import { AppError } from './errors.js';
 import { language, locale, t } from './i18n.js';
 import { address, grapesOf } from './model.js';
 import { createStore } from './store.js';
-import { branches, download, publish, synchronize } from './sync.js';
+import { branches, download, publish, synchronize, synchronizePhotos } from './sync.js';
 import { createSyncer } from './syncer.js';
 import { toast } from './dom.js';
 
 export const store = createStore(localStorage);
-export const syncer = createSyncer({ store, storage: localStorage, synchronize, remote: { publish, branches, download } });
+export const album = createAlbum(() => indexedDB);
+export const syncer = createSyncer({
+  store, storage: localStorage, synchronize, remote: { publish, branches, download },
+  photos: (state, config, branch, stop) => synchronizePhotos(state, album, config, branch, stop),
+});
 
 /** @type {Interface} */
 export const ui = {
