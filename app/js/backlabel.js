@@ -47,12 +47,12 @@ function findGrapes(text, color) {
     }
   }
   const shares = found.map(({ from, to }) => ({
-    before: text.slice(0, from).match(new RegExp(`${PERCENT}(?: de| d'| of|,| -)? ?$`))?.[1],
+    before: text.slice(0, from).match(new RegExp(`${PERCENT}(?: de| d'| of| -)? ?$`))?.[1],
     after: text.slice(to).match(new RegExp(`^[ :(=./-]*${PERCENT}(?! ?(?:vol|alc))`))?.[1],
   }));
   // "60% Merlot, 40% Syrah" or "Merlot 60%, Syrah 40%": the same way for the whole label.
   const count = (/** @type {'before' | 'after'} */ side) => shares.filter((share) => share[side]).length;
-  const side = count('after') > count('before') ? 'after' : 'before';
+  const side = count('after') > count('before') || (count('after') === count('before') && !shares[0]?.before) ? 'after' : 'before';
   /** @type {Map<string, Grape>} */
   const grapes = new Map();
   found.forEach(({ key, name, from }, i) => {
@@ -104,7 +104,8 @@ const RANGE = String.raw`(\d{1,2}) ?(?:a|et|ou|to|and|or|-|–|/) ?(\d{1,2})`;
 function findWindow(text, vintage) {
   const sentence = text.replace(/[a-z]+/g, (word) => String(NUMBERS[word] ?? word)).replace(/(\d) d'(?=annees)/g, '$1 ');
   const match = (/** @type {string} */ pattern) => sentence.match(new RegExp(pattern))?.slice(1);
-  const any = String.raw`\b(?:${DRINK}|${KEEP})\b`;
+  // "À apprécier" is often read as a single word.
+  const any = String.raw`\ba?(?:${DRINK}|${KEEP})\b`;
   const window = (/** @type {number | null} */ from, /** @type {number | null} */ to) => (from && to && from > to ? { from: null, to: null, undated: false } : { from, to, undated: false });
 
   let found = match(`${any}${GAP}${YEAR},? ?(?:(?:et |and )?(?:a|to|jusqu'en|until|avant|before)|et|and|-|–|/) ?${YEAR}`);
