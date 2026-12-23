@@ -21,7 +21,7 @@ function bottle({ label = 235, glass = 25, wall = 60, reach = 0.985, drop = 25, 
         value = stripe % 1 < 0.3 && y > top + 30 && y < bottom - 30 ? label - 60 : label;
       }
       value = extra(x, y) ?? value;
-      data.set([value, value, value], (py * width + px) * 4);
+      data.set(Array.isArray(value) ? value : [value, value, value], (py * width + px) * 4);
     }
   }
   return { data, width, height };
@@ -64,12 +64,32 @@ await test('the next bottles, a medal and a reflection do not change the label',
   for (const s of [-0.8, 0, 0.8]) equal([s, Math.abs(label.top(s) - plain.top(s)) < 3 * ZOOM, Math.abs(label.bottom(s) - plain.bottom(s)) < 3 * ZOOM], [s, true, true]);
   equal([Math.abs(label.left(600) - plain.left(600)) < 2 * ZOOM, Math.abs(label.right(600) - plain.right(600)) < 2 * ZOOM], [true, true]);
 });
+await test('a dark photo, a light wall and a red label', () => {
+  const red = (x, y) => (Math.abs(x - 150) < 90 && y > 100 && y < 290 ? [110, 30, 35] : null);
+  for (const [name, image] of Object.entries({ dark: bottle({ label: 75, glass: 12, wall: 20 }), wall: bottle({ wall: 180 }), red: bottle({ wall: 100, extra: red }) })) {
+    const label = findLabel(image);
+    equal([name, Boolean(label)], [name, true]);
+    equal([name, Math.abs(label.left(600) - 180) < 9, Math.abs(label.right(600) - 720) < 9], [name, true, true]);
+  }
+});
+await test('the label of a lying bottle is unrolled the other way, and stays lying', () => {
+  const { data, width, height } = bottle();
+  const lying = { data: new Uint8ClampedArray(data.length), width: height, height: width };
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) lying.data.set(data.subarray((y * width + x) * 4, (y * width + x) * 4 + 4), (x * height + y) * 4);
+  const label = findLabel(lying);
+  equal(label.lying, true);
+  const flat = unroll(lying, label);
+  const starts = Array.from({ length: flat.height }, (_, y) => flat.data[(y * flat.width + Math.floor(flat.width / 2)) * 4] < 205)
+    .flatMap((dark, y, all) => (y && dark && !all[y - 1] ? [y / flat.height] : []));
+  equal([starts.length >= 10, even(starts)], [true, true]);
+});
 await test('without a clear label, nothing is guessed', () => {
   const refused = {
     'a single color': bottle({ label: 60, glass: 60 }),
     'a light wall that touches the label': bottle({ wall: 235, glass: 235 }),
     'a label larger than the photo': bottle({ half: 160 }),
-    'a dark label': bottle({ label: 65 }),
+    'a label as dark as the glass': bottle({ label: 35 }),
+    'a band of light on a label that merges with the wall': bottle({ label: 170, glass: 170, wall: 170, extra: (x, y) => (x > 110 && x < 190 && y > 100 && y < 280 ? 195 : null) }),
     'a drawing of any shape': bottle({ glass: 25, label: 25, extra: (x, y) => (Math.abs(x - 150) + Math.abs(y - 200) < 90 ? 230 : null) }),
   };
   for (const [name, image] of Object.entries(refused)) equal([name, findLabel(image)], [name, null]);

@@ -221,14 +221,18 @@ typed or photographed, then kept by the service worker.
 
 `flatten.js` works on the pixels only, with no model:
 
-1. On a copy of 400 pixels, separate the light from the dark, and take the light area that covers the most of the middle.
+1. On a copy of 400 pixels, take the areas that cover the most of the middle, above many limits of lightness, whiteness and color:
+   the right limit depends on the light, the glass and the paper. The next steps tell which area is the best label.
 2. Fit a straight line on each side, and an arc of ellipse at the top and at the bottom. 40 % of the points can be off: a medal or a
    reflection often hides a part of an edge. Edges are placed between two pixels, as the shape of the arc tells how far around the
    bottle the label goes.
 3. Unroll this part of a cylinder.
 
-The label is refused, and the whole photo kept, if the contrast is low, if a side is cut by the photo or merges with a light
-background, if the edges are not lines and arcs, or if the shape is unlikely. A wrong label would be worse than none.
+If no label is found, the same is tried with rows and columns swapped, for a lying bottle. The result stays lying: which way to turn
+it is unknown.
+
+The label is refused, and the whole photo kept, if a side is cut by the photo, if the edges are not lines and arcs, if they are not
+sharp, if paper seems to go on beyond them (a reflection), or if the shape is unlikely. A wrong label would be worse than none.
 
 The sides are less sharp: the photo shows them at an angle. Only one image is saved, the one shown.
 

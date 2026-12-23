@@ -1,24 +1,27 @@
-// Finds the label on the photo of a bottle and unrolls it, as if it were flat. Only for a light label between the dark edges of a
-// bottle: anything else is refused rather than guessed. See docs/technical.md.
+// Finds the label on the photo of a bottle and unrolls it, as if it were flat. Only for a label with clear edges:
+// anything else is refused rather than guessed. See docs/technical.md.
 
 const SIDE = 400; // the label is looked for in a small copy
 const MAX_WIDTH = 1200;
 const INSIDE = 0.98; // the very edge of the label is dark or blurred
+const SHARP = 15; // the least difference of lightness along each edge, out of 255
+const CLEAR = 35; // enough for an edge, even next to another light thing
 /** How far around the bottle the edges of the label can be, as the sine of the angle. */
 const REACHES = [0.985, 0.9, 0.8, 0.7, 0.6, 0.5];
 
 /** @typedef {{ data: Uint8ClampedArray, width: number, height: number }} Pixels RGBA */
 /** @typedef {(at: number) => number} Curve */
-/** @typedef {{ left: Curve, right: Curve, top: Curve, bottom: Curve, reach: number }} Label left and right for each row, top and bottom from -1 to 1 across the label, in pixels of the photo */
+/** @typedef {{ left: Curve, right: Curve, top: Curve, bottom: Curve, reach: number, lying: boolean }} Label left and right for each row, top and bottom from -1 to 1 across the label, in pixels of the photo. For a lying bottle, rows and columns are swapped */
 
-// The lightness of a smaller copy, each point being the average of an area.
+// Three views of a smaller copy, each point being the average of an area: the lightness, the whiteness, which is lower for skin,
+// wood or gold than for paper, and the color, for a red label on dark glass.
 /**
  * @param {Pixels} image
  * @param {number} scale
  */
-function lightness({ data, width, height }, scale) {
+function views({ data, width, height }, scale) {
   const w = Math.max(1, Math.floor(width / scale)), h = Math.max(1, Math.floor(height / scale));
-  const values = new Uint8Array(w * h);
+  const light = new Uint8Array(w * h), white = new Uint8Array(w * h), color = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const sum = [0, 0, 0];
@@ -26,30 +29,15 @@ function lightness({ data, width, height }, scale) {
       for (let py = Math.floor(y * scale); py < Math.floor((y + 1) * scale); py++) {
         for (let px = Math.floor(x * scale); px < Math.floor((x + 1) * scale); px++, count++) for (let c = 0; c < 3; c++) sum[c] += data[(py * width + px) * 4 + c];
       }
-      values[y * w + x] = Math.max(...sum) / count;
+      light[y * w + x] = Math.max(...sum) / count;
+      white[y * w + x] = Math.min(...sum) / count;
+      color[y * w + x] = light[y * w + x] - white[y * w + x];
     }
   }
-  return { values, w, h };
+  return { maps: [light, white, color], w, h };
 }
 
-// The value that best separates the light from the dark (Otsu), and how far apart they are on average.
-/** @param {number[]} values */
-function threshold(values) {
-  const counts = new Array(256).fill(0);
-  for (const value of values) counts[value]++;
-  const total = values.reduce((sum, value) => sum + value, 0);
-  let below = 0, sum = 0, best = { score: 0, at: 128, contrast: 0 };
-  for (let at = 0; at < 256; at++) {
-    below += counts[at];
-    sum += at * counts[at];
-    if (!below || below === values.length) continue;
-    const contrast = (total - sum) / (values.length - below) - sum / below, score = below * (values.length - below) * contrast ** 2;
-    if (score > best.score) best = { score, at, contrast };
-  }
-  return best;
-}
-
-// The light area that covers the most of the middle of the photo.
+// The light areas that cover the most of the middle of the photo.
 /**
  * @param {Uint8Array} values
  * @param {number} w
@@ -58,9 +46,8 @@ function threshold(values) {
  */
 function largest(values, w, h, limit) {
   const seen = new Uint8Array(w * h);
-  /** @type {number[]} */
-  let best = [];
-  let most = 0;
+  /** @type {{ middle: number, area: number[] }[]} */
+  const found = [];
   for (let start = 0; start < seen.length; start++) {
     if (seen[start] || values[start] <= limit) continue;
     seen[start] = 1;
@@ -73,9 +60,9 @@ function largest(values, w, h, limit) {
         if (next >= 0 && next < seen.length && !seen[next] && values[next] > limit) { seen[next] = 1; area.push(next); }
       }
     }
-    if (middle > most) [most, best] = [middle, area];
+    if (area.length > w * h * 0.03 && middle) found.push({ middle, area });
   }
-  return best;
+  return found.sort((a, b) => b.middle - a.middle).slice(0, 2).map(({ area }) => area);
 }
 
 /**
@@ -96,7 +83,7 @@ function solve(rows, values) {
 /**
  * @param {[number, number][]} points
  * @param {(at: number) => number[]} terms
- * @returns {{ curve: Curve, error: number }}
+ * @returns {{ curve: Curve, error: number, share: number }} "share" is the part of the points that are on the curve
  */
 function fit(points, terms) {
   let used = points;
@@ -110,21 +97,20 @@ function fit(points, terms) {
     const { length } = points;
     used = points.map((point) => ({ point, gap: Math.abs(curve(point[0]) - point[1]) })).sort((a, b) => a.gap - b.gap).slice(0, Math.ceil(length * 0.6)).map(({ point }) => point);
   }
-  return { curve, error: used.reduce((sum, [at, value]) => sum + Math.abs(curve(at) - value), 0) / used.length };
+  return { curve, error: used.reduce((sum, [at, value]) => sum + Math.abs(curve(at) - value), 0) / used.length,
+    share: points.filter(([at, value]) => Math.abs(curve(at) - value) < 1.5).length / points.length };
 }
 
+// How much an area looks like a label, and its edges in the small copy. Null if it does not.
 /**
- * @param {Pixels} image
- * @returns {Label | null}
+ * @param {number[]} area
+ * @param {Uint8Array} values
+ * @param {number} w
+ * @param {number} h
+ * @param {number} limit
+ * @param {number} least the part of each edge that has to be found
  */
-export function findLabel(image) {
-  const scale = Math.max(1, Math.max(image.width, image.height) / SIDE);
-  const { values, w, h } = lightness(image, scale);
-  const { at: limit, contrast } = threshold([...values].filter((_, i) => i % w >= w / 4 && i % w < w * 3 / 4));
-  if (contrast < 50) return null;
-  const area = largest(values, w, h, limit);
-  if (area.length < w * h * 0.05) return null;
-
+function measure(area, values, w, h, limit, least) {
   /** @type {Map<number, [number, number]>} */
   const rows = new Map();
   /** @type {Map<number, [number, number]>} */
@@ -155,27 +141,86 @@ export function findLabel(image) {
   }).filter(([s]) => Math.abs(s) < 0.95);
   const [above, below] = [edge(0), edge(1)];
   if (above.length < 20) return null;
-  // The edges of a label that goes far around the bottle drop faster at the ends.
-  const tries = REACHES.map((reach) => {
+  const arcs = (/** @type {number} */ reach) => {
     const terms = (/** @type {number} */ s) => [1, s, Math.sqrt(Math.max(0, 1 - (reach * s) ** 2))];
     const [top, bottom] = [fit(above, terms), fit(below, terms)];
     return { reach, top, bottom, error: top.error + bottom.error };
-  });
-  const { top, bottom, reach } = tries.reduce((a, b) => (b.error < a.error ? b : a));
-  if (Math.max(left.error, right.error, top.error, bottom.error) > 1.5) return null;
+  };
+  const { top, bottom } = arcs(REACHES[0]);
+  const shares = [left, right, top, bottom].map(({ share }) => share);
+  if (Math.min(...shares) < least) return null;
   const heights = [-0.9, 0, 0.9].map((s) => bottom.curve(s) - top.curve(s));
   if (Math.min(...heights) < width * 0.25 || Math.max(...heights) > Math.min(...heights) * 1.3) return null;
-
-  const enlarged = (/** @type {Curve} */ curve, by = 1) => (/** @type {number} */ at) => curve(at / by) * scale;
-  return { left: enlarged(left.curve, scale), right: enlarged(right.curve, scale), top: enlarged(top.curve), bottom: enlarged(bottom.curve), reach };
+  // The edge of a label is sharp, all along. That of a reflection or of a shadow is not.
+  /** @type {(x: number, y: number) => number} */
+  const at = (x, y) => values[Math.max(0, Math.min(h - 1, Math.floor(y))) * w + Math.max(0, Math.min(w - 1, Math.floor(x)))];
+  /** @type {(points: [number, number, number, number][]) => number} */
+  const sharpness = (points) => {
+    const steps = points.map(([x, y, dx, dy]) => at(x + 2 * dx, y + 2 * dy) - at(x - 2 * dx, y - 2 * dy)).sort((a, b) => a - b);
+    return steps[Math.floor(steps.length / 4)];
+  };
+  const ys = body.map(([y]) => y + 0.5), ss = Array.from({ length: 41 }, (_, i) => (i - 20) / 22);
+  const xOf = (/** @type {number} */ s, /** @type {number} */ y) => (left.curve(y) + right.curve(y)) / 2 + s * (right.curve(y) - left.curve(y)) / 2;
+  /** @type {[number, number, number, number][][]} the points of each edge, and the way to the inside */
+  const edges = [ys.map((y) => [left.curve(y), y, 1, 0]), ys.map((y) => [right.curve(y), y, -1, 0]),
+    ss.map((s) => [xOf(s, top.curve(s)), top.curve(s), 0, 1]), ss.map((s) => [xOf(s, bottom.curve(s)), bottom.curve(s), 0, -1])];
+  const sharp = edges.map(sharpness);
+  if (Math.min(...sharp) < SHARP) return null;
+  // The largest shape, among those that fit as well: a label can be made of several light parts.
+  // Beyond the edge is something else than paper: around a reflection, it is only a bit darker.
+  const beyond = (/** @type {[number, number, number, number][]} */ points) => {
+    const parts = points.map(([x, y, dx, dy]) => at(x - 5 * dx, y - 5 * dy) / Math.max(1, at(x + 5 * dx, y + 5 * dy))).sort((a, b) => a - b);
+    return parts[Math.floor(parts.length / 2)];
+  };
+  if (edges.some((points, i) => sharp[i] < CLEAR && beyond(points) > 0.5)) return null;
+  return { left, right, arcs, score: shares.reduce((sum, share) => sum + share, 0) + 3 * (width * heights[1]) / (w * h) };
 }
 
+/**
+ * @param {Pixels} image
+ * @returns {Label | null}
+ */
+export function findLabel(image) {
+  const scale = Math.max(1, Math.max(image.width, image.height) / SIDE);
+  const { maps, w, h } = views(image, scale);
+  // The right limit between the label and what surrounds it depends on the photo: the one that gives the best shape is kept.
+  let best = null;
+  for (const lying of [false, true]) {
+    if (best) break; // most bottles stand
+    const [across, down] = lying ? [h, w] : [w, h];
+    for (const map of maps) {
+      const values = lying ? map.map((_, i) => map[(i % h) * w + Math.floor(i / h)]) : map;
+      for (let limit = 225; limit >= 30; limit /= 1.12) { // smaller steps in the dark
+        for (const area of largest(values, across, down, limit)) {
+          const found = measure(area, values, across, down, limit, lying ? 0.7 : 0.5);
+          if (found && found.score > (best?.score ?? 0) + 0.1) best = { ...found, lying };
+        }
+      }
+    }
+  }
+  if (!best) return null;
+  // The edges of a label that goes far around the bottle drop faster at the ends.
+  const { reach, top, bottom } = REACHES.map(best.arcs).reduce((a, b) => (b.error < a.error ? b : a));
+  const enlarged = (/** @type {Curve} */ curve, by = 1) => (/** @type {number} */ at) => curve(at / by) * scale;
+  return { left: enlarged(best.left.curve, scale), right: enlarged(best.right.curve, scale), top: enlarged(top.curve), bottom: enlarged(bottom.curve), reach, lying: best.lying };
+}
+
+/** @param {Pixels} image */
+function swap({ data, width, height }) {
+  const from = new Uint32Array(data.buffer, data.byteOffset, width * height), to = new Uint32Array(from.length);
+  for (let i = 0; i < from.length; i++) to[(i % width) * height + Math.floor(i / width)] = from[i];
+  return { data: new Uint8ClampedArray(to.buffer), width: height, height: width };
+}
+
+// A lying bottle stays so: which way to turn it is unknown.
 /**
  * @param {Pixels} image
  * @param {Label} label
  * @returns {Pixels}
  */
-export function unroll(image, { left, right, top, bottom, reach }) {
+export function unroll(image, label) {
+  if (label.lying) return swap(unroll(swap(image), { ...label, lying: false }));
+  const { left, right, top, bottom, reach } = label;
   const center = (top(0) + bottom(0)) / 2, half = (right(center) - left(center)) / 2, angle = Math.asin(reach) * INSIDE;
   const wide = 2 * angle * half / reach, tall = (bottom(0) - top(0)) * INSIDE, shrink = Math.min(1, MAX_WIDTH / Math.max(wide, tall));
   const width = Math.round(wide * shrink), height = Math.round(tall * shrink);
