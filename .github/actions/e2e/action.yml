@@ -1,0 +1,24 @@
+name: End-to-end tests
+description: Runs the end-to-end tests in one browser. Used by chrome.yml, firefox.yml and safari.yml.
+
+inputs:
+  browser:
+    description: chrome, firefox or safari
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - run: python3 scripts/vendor.py
+      shell: bash
+    # Safari has no option for these: the tests expect the app in French.
+    - if: inputs.browser == 'safari'
+      run: |
+        safaridriver --version
+        sudo safaridriver --enable
+        defaults write -g AppleLanguages -array fr-FR
+      shell: bash
+    - run: python3 tests/e2e/run.py "$BROWSER"
+      shell: bash
+      env:
+        BROWSER: ${{ inputs.browser }}

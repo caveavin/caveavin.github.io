@@ -2,13 +2,21 @@
 import base64
 import functools
 import json
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 
+class QuietServer(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        # A browser that leaves a page drops its downloads. Anything else is still shown.
+        if not isinstance(sys.exception(), ConnectionError):
+            super().handle_error(request, client_address)
+
+
 class Server:
     def __init__(self, handler, port=0):
-        self.http = ThreadingHTTPServer(('127.0.0.1', port), handler)
+        self.http = QuietServer(('127.0.0.1', port), handler)
         self.port = self.http.server_address[1]
         threading.Thread(target=self.http.serve_forever, daemon=True).start()
 

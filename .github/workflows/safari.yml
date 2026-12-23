@@ -1,0 +1,22 @@
+name: Safari
+
+# Required by main, and gives the Safari badge of the README: GitHub makes one badge per workflow.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  safari:
+    # Not macos-latest, which had no machine available, nor macos-26-intel, where Safari does not start:
+    # https://github.com/actions/runner-images/issues/15262
+    runs-on: macos-15-intel
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/e2e
+        with:
+          browser: safari

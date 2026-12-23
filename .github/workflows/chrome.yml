@@ -1,0 +1,20 @@
+name: Chrome
+
+# Required by main, and gives the Chrome badge of the README: GitHub makes one badge per workflow.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  chrome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/e2e
+        with:
+          browser: chrome

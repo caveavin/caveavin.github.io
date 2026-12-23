@@ -240,13 +240,14 @@ token is enough to create a branch.
 
 | Workflow | Trigger | Role |
 |---|---|---|
-| `ci.yml` | Push to `main`, pull request | Checks versions, code (ESLint and types), unit tests, and end-to-end tests in Chrome, Firefox (Linux) and Safari (macOS) |
+| `ci.yml` | Push to `main`, pull request | Checks versions, code (ESLint and types) and unit tests |
+| `chrome.yml`, `firefox.yml`, `safari.yml` | Push to `main`, pull request | Run the end-to-end tests in one browser, on Linux or macOS (Safari), with the steps of `.github/actions/e2e`. GitHub gives one badge per workflow, and the README shows these three |
 | `release.yml` | `v*` tag | Checks versions, code and unit tests, then creates the GitHub release |
 | `pages.yml` | Manual | Runs the tests, then deploys to GitHub Pages |
 
 CodeQL also analyzes the code on each pull request and every week. It is set up in the repository settings, without a file.
 
-The required check `e2e` passes only if the three browsers do. Since `main` only accepts tested changes and the app is only
+The three browsers are required checks. Since `main` only accepts tested changes and the app is only
 deployed from `main`, a failure in one browser also blocks the deployment.
 
 Safari runs on an Intel Mac, because GitHub had no Apple silicon machine available. The version of Safari is the same, but a
@@ -270,7 +271,7 @@ These settings are not visible in the files. Changing them requires the maintain
 
 | Setting | Value |
 |---|---|
-| Ruleset on `main` | Pull request required, no approval needed, conversations resolved. `test`, `e2e` and `lint` must pass on an up-to-date branch. No deletion, no force-push, no bypass |
+| Ruleset on `main` | Pull request required, no approval needed, conversations resolved. `test`, `lint`, `chrome`, `firefox` and `safari` must pass on an up-to-date branch. No deletion, no force-push, no bypass |
 | Ruleset on `v*` tags | No deletion, no move, no bypass |
 | Security | Secret scanning with push protection, Dependabot alerts and fixes, CodeQL, private vulnerability reporting |
 | Workflows | Read-only by default. Each job asks for the extra rights it needs |
