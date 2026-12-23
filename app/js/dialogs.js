@@ -495,6 +495,16 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
     return Object.keys(values).length ? t('back.filled') : t('back.nothing');
   };
   const back = backPhoto(complete);
+  const again = searchList(t('filter.search'), (typed) => {
+    const wanted = cave.fold(typed);
+    return known.filter((wine) => cave.isNamed(wine, typed))
+      .sort((a, b) => Number(cave.fold(b.name).startsWith(wanted)) - Number(cave.fold(a.name).startsWith(wanted)))
+      .map((wine) => ({ text: [label(wine), origin(wine)].filter(Boolean).join(' · '), choose: () => {
+        fill(wine);
+        again.close(label(wine));
+        top.focus({ preventScroll: true }); // the keyboard of the phone goes away
+      } }));
+  });
   const suggestions = el('fieldset', { className: 'suggestions', hidden: true });
   const top = heading(title);
   if (known.length) {
@@ -516,8 +526,8 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
   },
   top,
   ...before,
-  known.length > 0 && el('label', { className: 'field', textContent: t('form.known') }, el('select', { onchange: (e) => fill(known[Number(e.target.value)]) },
-    el('option', { value: '', textContent: t('form.choose') }), ...known.map((wine, i) => el('option', { value: i, textContent: [label(wine), origin(wine)].filter(Boolean).join(' · ') })))),
+  known.length > 0 && el('label', { className: 'field', textContent: t('form.known') }, again.search),
+  known.length > 0 && again.choices,
   scan && photoButtons(async (file, say) => {
     say(t('label.reading'));
     keeping.hidden = true;
@@ -664,13 +674,43 @@ function inputs(current) {
 
 /** @param {ReturnType<typeof inputs>} input */
 const windowFields = (input) => el('div', { className: 'pair' }, input('drinkFrom', t('bottle.drinkFrom'), 'number', YEAR), input('drinkTo', t('bottle.drinkTo'), 'number', YEAR));
+// A field above a list, which only shows what matches the text.
+/**
+ * @param {string} placeholder
+ * @param {(typed: string) => { text: string, choose: () => void }[]} find what to offer, the best first. All of it for an empty text
+ */
+function searchList(placeholder, find) {
+  let shown = ''; // the last choice, if it stays in the field: it is not a search
+  const search = el('input', { type: 'text', autocomplete: 'off', placeholder });
+  const choices = el('div', { className: 'options', hidden: true });
+  const offer = () => {
+    choices.replaceChildren(...find(search.value === shown ? '' : search.value.trim().replace(/\s+/g, ' ')).map((option) => button(option.text, option.choose)));
+    choices.hidden = !choices.children.length;
+    choices.scrollTop = 0;
+  };
+  search.onfocus = () => { search.select(); offer(); };
+  search.oninput = offer;
+  // "Enter" chooses the first one instead of saving the wine.
+  search.onkeydown = (/** @type {KeyboardEvent} */ e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (search.value.trim() && search.value !== shown) /** @type {HTMLElement | null} */ (choices.firstElementChild)?.click();
+  };
+  // A tap on a choice must not take the focus first: the list would close before the tap counts.
+  choices.onmousedown = (/** @type {MouseEvent} */ e) => e.preventDefault();
+  search.onblur = () => { choices.hidden = true; };
+  const close = (value = '') => {
+    search.value = shown = value;
+    choices.hidden = true;
+  };
+  return { search, choices, close };
+}
+
 // The varieties of a wine, chosen one by one from a list, each with its percentage if it is known.
 /** @param {{ grapes?: unknown }} wine */
 function grapePicker(wine) {
   const rows = el('div', { className: 'grapes' });
   let drawing = false;
-  const search = el('input', { type: 'text', autocomplete: 'off', placeholder: t('grapes.add'), ariaLabel: t('grapes.add') });
-  const choices = el('div', { className: 'options', hidden: true });
   /** @returns {Grape[]} */
   const read = () => [...rows.children].map((line) => {
     const percent = /** @type {HTMLInputElement} */ (line.querySelector('input')).valueAsNumber;
@@ -692,39 +732,25 @@ function grapePicker(wine) {
   /** @param {string} name */
   const add = (name) => {
     show({ grapes: [...read(), { name, percent: null }] });
-    search.value = '';
-    choices.hidden = true;
+    list.close();
     // Next, its percentage.
     /** @type {HTMLElement | null | undefined} */ ([...rows.children].find((line) => /** @type {HTMLElement} */ (line).dataset.name === name)?.querySelector('input'))?.focus();
   };
   // What matches the text: first the names that start with it. An unknown name can be added as it is.
-  const offer = () => {
+  const list = searchList(t('grapes.add'), (typed) => {
     const chosen = new Set(read().map(({ name }) => cave.fold(name)));
     // Those of the cellar that are not in the usual list are offered too.
     const names = new Map([...cave.grapesInStock(store.state).map(({ name }) => name), ...GRAPES].map((name) => [cave.fold(name), name]));
-    const typed = search.value.trim().replace(/\s+/g, ' ');
     const wanted = cave.fold(typed);
     const found = [...names].filter(([key]) => key.includes(wanted) && !chosen.has(key))
       .sort(([x], [y]) => Number(y.startsWith(wanted)) - Number(x.startsWith(wanted)) || cave.compare(x, y)).map(([, name]) => name);
     const unknown = /\p{L}/u.test(typed) && !names.has(wanted) && !chosen.has(wanted);
-    choices.replaceChildren(...found.map((name) => button(name, () => add(name))), ...(unknown ? [button(t('grapes.other', typed), () => add(typed))] : []));
-    choices.hidden = !choices.children.length;
-    choices.scrollTop = 0;
-  };
-  search.onfocus = offer;
-  search.oninput = offer;
-  // "Enter" chooses the first one instead of saving the wine.
-  search.onkeydown = (/** @type {KeyboardEvent} */ e) => {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    if (search.value.trim()) /** @type {HTMLElement | null} */ (choices.firstElementChild)?.click();
-  };
-  // A tap on a name must not take the focus first: the list would close before the tap counts.
-  choices.onmousedown = (/** @type {MouseEvent} */ e) => e.preventDefault();
-  search.onblur = () => { choices.hidden = true; };
+    return [...found.map((name) => ({ text: name, choose: () => add(name) })), ...(unknown ? [{ text: t('grapes.other', typed), choose: () => add(typed) }] : [])];
+  });
   // Sorted again once every percentage is typed: a row must not move under the finger.
   rows.addEventListener('focusout', ({ relatedTarget }) => { if (!drawing && !rows.contains(/** @type {Node | null} */ (relatedTarget)) && rows.isConnected) show({ grapes: read() }); });
-  const node = el('fieldset', { name: 'grapes' }, el('legend', { textContent: t('bottle.grapes') }), rows, el('div', { className: 'field' }, search), choices);
+  const node = el('fieldset', { name: 'grapes' }, el('legend', { textContent: t('bottle.grapes') }), rows, el('div', { className: 'field' }, list.search), list.choices);
+  list.search.ariaLabel = t('grapes.add');
   show(wine);
   return { node, read, show };
 }

@@ -193,7 +193,7 @@ def everyday_use(browser):
         # Grape varieties are chosen from a list, sorted by percentage, shown in the record of the wine, and filter the bottles.
         equal(page.js("return $('#grapes').checkVisibility()"), False)
         grapes = """const search = $('dialog fieldset[name=grapes] .field input');
-          const offered = (text) => { search.value = text; search.dispatchEvent(new Event('input')); return [...document.querySelectorAll('.options button')].map((n) => n.textContent); };
+          const offered = (text) => { search.value = text; search.dispatchEvent(new Event('input')); return [...document.querySelectorAll('[name=grapes] .options button')].map((n) => n.textContent); };
           const choose = (text) => { offered(text); search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); };
           const rows = () => [...document.querySelectorAll('.grapes > div')].map((n) => [n.dataset.name, n.querySelector('input').value]);
           const percent = (n, value) => { document.querySelectorAll('.grapes input')[n].value = value; };
@@ -201,15 +201,15 @@ def everyday_use(browser):
         equal(page.js("slot(12).click(); press('Modifier'); $('dialog details').open = true;" + grapes + """
           const lists = [offered('MOURV'), offered('blanc').slice(0, 2), offered('semi'), offered('Cépage rare')];
           choose('semil'); choose('chenin'); choose('Cépage rare'); percent(0, 12.5); percent(2, 70); const before = rows(); leave();
-          return [lists, before, rows(), offered('chenin'), $('.options').hidden, search.value = '']"""),
+          return [lists, before, rows(), offered('chenin'), $('[name=grapes] .options').hidden, search.value = '']"""),
               [[['Mourvèdre', 'Ajouter « MOURV »'], ['Folle blanche', 'Grenache blanc'], ['Sémillon', 'Ajouter « semi »'], ['Ajouter « Cépage rare »']],
                [['Cépage rare', '12.5'], ['Chenin', ''], ['Sémillon', '70']], [['Sémillon', '70'], ['Cépage rare', '12.5'], ['Chenin', '']], [], True, ''])
         # With a real mouse, the list opens on the field and a tap on a name counts.
         page.js("document.getAnimations().forEach((a) => a.finish())")  # the opening of the dialog moves the field
         browser.click('dialog fieldset[name=grapes] .field input')
-        browser.wait("document.querySelectorAll('.options button').length > 80", 'the whole list')
-        browser.click('.options button:nth-child(2)')
-        equal(page.js("return [$('.options').hidden, document.querySelectorAll('.grapes > div').length, document.activeElement.closest('.grapes > div')?.dataset.name]"), [True, 4, 'Aligoté'])
+        browser.wait("document.querySelectorAll('[name=grapes] .options button').length > 80", 'the whole list')
+        browser.click('[name=grapes] .options button:nth-child(2)')
+        equal(page.js("return [$('[name=grapes] .options').hidden, document.querySelectorAll('.grapes > div').length, document.activeElement.closest('.grapes > div')?.dataset.name]"), [True, 4, 'Aligoté'])
         page.js("$('[data-name=Aligoté] button').click()")
         page.js("$('.grapes > div:nth-child(2) button').click(); press('Enregistrer'); slot(13).click()")
         equal(page.js("return [...document.querySelectorAll('dialog dd')].some((n) => n.textContent === 'Sémillon 70 %\\nChenin')"), True)
@@ -275,7 +275,7 @@ def everyday_use(browser):
 
         # With known wines, the form opens on its title: neither the list nor the keyboard opens by itself.
         page.js("slot(0).click()")
-        equal(page.js("return [$('dialog select') !== null, document.activeElement.tagName]"), [True, 'HGROUP'])
+        equal(page.js("return [$('dialog .options').hidden, document.activeElement.tagName]"), [True, 'HGROUP'])
         # A keyboard that covers the page, as on an iPhone, leaves the buttons and the field being typed in visible.
         equal(page.js("""const visible = Math.round(innerHeight / 2); $('dialog').getAnimations().forEach((a) => a.finish());
           Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => visible });
@@ -581,7 +581,18 @@ def wines(browser):
         equal(page.names(), ['Vin corrigé 2015'] * 2)
 
         # Bought again: a known wine fills in the form, even a finished one, and gets the new bottles.
-        page.js("tab('plan'); slot(5).click(); const s = $('dialog select'); s.value = [...s.options].find((o) => o.textContent.startsWith('Vin corrigé')).value; s.dispatchEvent(new Event('change'))")
+        page.js("tab('plan'); slot(5).click(); document.getAnimations().forEach((a) => a.finish())")
+        known = "[...document.querySelectorAll('dialog .options')[0].querySelectorAll('button')].map((b) => b.textContent)"
+        browser.click('dialog .field input')
+        equal(page.js(f"return [{known}, document.activeElement.placeholder]"), [['Vin bu 2015', 'Vin corrigé 2015'], 'Rechercher un vin'])
+        page.js("typed('dialog .field input', '2015 CORRIGE', 'input')")
+        equal(page.js(f"return {known}"), ['Vin corrigé 2015'])
+        browser.click('dialog .options button')
+        # The choice stays in the field, and the whole list comes back with it.
+        equal(page.js("return [$('dialog .field input').value, $('dialog .options').hidden, document.activeElement.tagName]"), ['Vin corrigé 2015', True, 'HGROUP'])
+        browser.click('dialog .field input')
+        equal(page.js(f"return {known}.length"), 2)
+        page.js("$('dialog .field input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true })); $('dialog .field input').blur()")
         equal(page.js("const f = $('dialog form').elements; return [f.name.value, f.vintage.value, f.color.value, f.price.value, f.quantity.value]"), ['Vin corrigé', '2015', 'rouge', '', '1'])
         page.js("$('dialog [name=price]').value = '20'; press('Enregistrer'); tab('list')")
         equal(page.js("return [document.querySelectorAll('main .row').length, $('main .row .amount').textContent]"), [2, '3 en cave1 consommée★ 4'])

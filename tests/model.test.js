@@ -337,6 +337,11 @@ await test('limits: quantity, capacity and slots', () => {
   equal(cave.address(c, c.bottles[0].position), 'A-1-08');
   equal(cave.address(c, { ...first(c), shelfId: 'x' }), null);
 });
+await test('a wine is found by the words of its name, estate, appellation or vintage', () => {
+  const known = { name: 'Côte Fictive', producer: 'Domaine Imaginaire', appellation: 'Sancerre', vintage: 2019 };
+  equal(['', 'cote', 'IMAGINAIRE 2019', 'sancerre fict', 'cote 2020', 'merlot'].map((query) => cave.isNamed(known, query)), [true, true, true, true, false, false]);
+  equal(cave.isNamed({ ...known, vintage: null }, 'null'), false);
+});
 await test('drink soon: until the end of next year', () => {
   equal([2029, 2030, 2031, 2032, null].map((drinkTo) => cave.isDue({ drinkTo }, 2030)), [true, true, true, false, false]);
   const b = { ...wine, drinkTo: null };

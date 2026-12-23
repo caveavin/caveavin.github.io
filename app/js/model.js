@@ -447,8 +447,21 @@ export function matches(bottle, query, color = '', dueOnly = false, grape = '') 
   const grapes = grapesOf(bottle);
   if (grape && !grapes.some(({ name }) => fold(name) === grape)) return false;
   const haystack = fold([bottle.name, bottle.producer, bottle.appellation, bottle.vintage, bottle.notes, bottle.wineNotes, ...grapes.map(({ name }) => name)].join(' '));
-  return fold(query).split(/\s+/).every((word) => haystack.includes(word));
+  return hasWords(haystack, query);
 }
+
+/**
+ * @param {string} haystack
+ * @param {string} query
+ */
+const hasWords = (haystack, query) => fold(query).split(/\s+/).every((word) => haystack.includes(word));
+
+// Whether the words are in what identifies a wine.
+/**
+ * @param {Pick<Wine, 'name' | 'producer' | 'appellation' | 'vintage'>} wine
+ * @param {string} query
+ */
+export const isNamed = ({ name, producer, appellation, vintage }, query) => hasWords(fold([name, producer, appellation, vintage].join(' ')), query);
 
 // Grape varieties. A file can contain any value: what is not valid is ignored, but left as is in the data.
 /**

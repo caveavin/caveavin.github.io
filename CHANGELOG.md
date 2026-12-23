@@ -19,6 +19,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ### Changed
 
+- In the add form, a known wine is found by typing a few letters, instead of going through a long list.
+  ([#101](https://github.com/caveavin/caveavin.github.io/issues/101))
 - "Consumed" is now "Journal": it lists the bottles drunk and those given away.
   ([#96](https://github.com/caveavin/caveavin.github.io/issues/96))
 

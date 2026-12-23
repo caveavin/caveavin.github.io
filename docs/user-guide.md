@@ -69,7 +69,8 @@ Update every device before creating a cellar: an older version of the app only s
 
 - **Add**: tap an empty slot in "Cellar". With a quantity above 1, the bottles fill the next free slots. The
   "Add" button adds bottles without a slot: they appear under "Unplaced".
-- **Buy a wine again**: in the add form, choose it under "Use a wine already known", even if it is finished. Its details are
+- **Buy a wine again**: in the add form, search for it under "Use a wine already known", by name, estate,
+  appellation or vintage, even if it is finished. Its details are
   filled in: complete the quantity and price. For another vintage, change it in the form.
 - **Photo of the label**: in the add form, tap "Take a photo of the label" or "Choose a photo". The name, estate,
   appellation, vintage and color are filled in when they are recognized: always check them. The official French
