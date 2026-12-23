@@ -14,6 +14,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ### Changed
 
+- The photo of a label fills in the estate even when the wine bears its name, and prefers a precise appellation to "Grand vin de
+  Bordeaux". ([#69](https://github.com/caveavin/caveavin.github.io/issues/69))
 - The photo of a label recognizes the French appellations of the official list of INAO, about 700.
   ([#69](https://github.com/caveavin/caveavin.github.io/issues/69))
 - The day a bottle was drunk can be chosen, then corrected from its record.

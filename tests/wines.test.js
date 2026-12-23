@@ -15,17 +15,23 @@ Domaine de la Chouette
 Domaine Remy Inventé
 \tVin de France\tCuvee Fictive\t
 `);
-const found = (lines, color) => suggest(list, lines, color).map(({ name, producer, appellation, color: c }) => [name, producer, appellation, c].join('|'));
+const label = (lines) => lines.map((line) => (typeof line === 'string' ? { text: line, size: 20 } : { text: line[0], size: line[1] }));
+const found = (lines, color) => suggest(list, label(lines), color).map(({ name, producer, appellation, color: c }) => [name, producer, appellation, c].join('|'));
 
 await test('suggestions: the wine of the estate first, then its others', () => {
-  equal(found(['CHATEAU IMAGINAIRE', 'MARGAUX', '2015']), ['Château Imaginaire||Margaux|rouge', "Le Second d'Imaginaire|Château Imaginaire|Margaux|rouge"]);
+  equal(found(['CHATEAU IMAGINAIRE', 'MARGAUX', '2015']), ['Château Imaginaire|Château Imaginaire|Margaux|rouge', "Le Second d'Imaginaire|Château Imaginaire|Margaux|rouge"]);
   equal(found(['Domaine de la Chouette', 'Les Trois Hiboux'])[0], 'Les Trois Hiboux|Domaine de la Chouette|Sancerre 1er Cru|blanc');
-  equal(found(['Domaine de la Chouette', 'Sancerre'], 'rouge')[0], 'Domaine de la Chouette||Sancerre|rouge');
+  equal(found(['Domaine de la Chouette', 'Sancerre'], 'rouge')[0], 'Domaine de la Chouette|Domaine de la Chouette|Sancerre|rouge');
 });
 await test('suggestions: misread letters, and an estate inside a longer line', () => {
-  equal(found(['CHATEAU IMAGIMAIRE'])[0], 'Château Imaginaire||Margaux|rouge');
+  equal(found(['CHATEAU IMAGIMAIRE'])[0], 'Château Imaginaire|Château Imaginaire|Margaux|rouge');
   equal(found(['Domaine de la Chouettc', 'Los Trois Hiboux'])[0], 'Les Trois Hiboux|Domaine de la Chouette|Sancerre 1er Cru|blanc');
-  equal(found(['Vignobles Dupont propriétaire au Château Imaginaire'])[0], 'Château Imaginaire||Margaux|rouge');
+  equal(found(['Vignobles Dupont propriétaire au Château Imaginaire'])[0], 'Château Imaginaire|Château Imaginaire|Margaux|rouge');
+});
+await test('suggestions: a name on several lines, a second wine by its own name, large letters first', () => {
+  equal(found(['DOMAINE', 'DE LA', 'CHOUETTE'], 'blanc')[0], 'Domaine de la Chouette|Domaine de la Chouette|Sancerre|blanc');
+  equal(found(['TROIS HIBOUS', 'Sancerre 1er Cru']), ['Les Trois Hiboux|Domaine de la Chouette|Sancerre 1er Cru|blanc']);
+  equal(found([['Domaine de la Chouette', 10], ['CHATEAU IMAGINAIRE', 80]])[0].split('|')[0], 'Château Imaginaire');
 });
 await test('suggestions: nothing for an unknown estate, an appellation or a color alone', () => {
   for (const lines of [[], [''], ['Domaine Inconnu', 'Sancerre'], ['MARGAUX'], ['Rouge', '2015'], ['Château']]) equal(found(lines), []);

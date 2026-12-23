@@ -73,8 +73,8 @@ export function openCellarName(current, save) {
 const terms = (rows) => el('dl', {}, ...rows.filter(([, value]) => value)
   .map(([term, value]) => el('div', {}, el('dt', { textContent: term }), el('dd', { textContent: value }))));
 
-/** @param {{ producer: string, appellation: string }} wine */
-const origin = (wine) => [wine.producer, wine.appellation].filter(Boolean).join(' · ');
+/** @param {{ name: string, producer: string, appellation: string }} wine */
+const origin = (wine) => [wine.producer !== wine.name && wine.producer, wine.appellation].filter(Boolean).join(' · ');
 /** @param {{ drinkFrom: number | null, drinkTo: number | null }} wine */
 const drinkingWindow = (wine) => (wine.drinkFrom || wine.drinkTo) && `${wine.drinkFrom ?? '…'} – ${wine.drinkTo ?? '…'}`;
 
@@ -267,7 +267,7 @@ function openWineForm({ title, current, before = [], known = [], scan = false, q
     filled.clear();
     for (const [name, value] of Object.entries(found)) filled.set(name, { previous: field(name).value, value: String(value) });
     set(found);
-    propose(lines.map(({ text }) => text), found.color);
+    propose(lines);
     return filled.size > 0;
   }),
   input('name', t('bottle.name'), 'text', { required: true, autofocus: !known.length }),
@@ -295,15 +295,11 @@ function openWineForm({ title, current, before = [], known = [], scan = false, q
   };
   // Wines of the reference list, close to what was read or typed. Only a tap fills in the form.
   let latest = 0;
-  /**
-   * @param {string[]} lines
-   * @param {string} [color]
-   */
-  const propose = async (lines, color) => {
+  const propose = async (/** @type {LabelLine[]} */ lines) => {
     const turn = ++latest;
     const list = await knownWines();
     if (turn !== latest || !form.isConnected) return; // something else was typed meanwhile
-    const wines = list ? suggest(list, lines, color) : [];
+    const wines = list ? suggest(list, lines, field('color').value) : [];
     suggestions.hidden = !wines.length;
     suggestions.replaceChildren(el('legend', { textContent: t('suggest.title') }), ...wines.map((wine) => el('button', {
       type: 'button', className: 'row', onclick: () => {
@@ -314,7 +310,7 @@ function openWineForm({ title, current, before = [], known = [], scan = false, q
         suggestions.hidden = true;
       },
     }, el('span', { className: `dot ${wine.color || 'autre'}` }), el('span', { className: 'text' }, el('span', { className: 'name', textContent: wine.name }),
-      el('small', { textContent: [wine.producer, wine.appellation, wine.color && t(`color.${wine.color}`)].filter(Boolean).join(' · ') })))));
+      el('small', { textContent: [wine.producer !== wine.name && wine.producer, wine.appellation, wine.color && t(`color.${wine.color}`)].filter(Boolean).join(' · ') })))));
   };
   if (scan) {
     /** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -325,7 +321,7 @@ function openWineForm({ title, current, before = [], known = [], scan = false, q
       latest++;
       timer = setTimeout(() => {
         const typed = ['name', 'producer', 'appellation'].map((name) => field(name).value.trim());
-        if (typed[0].length + typed[1].length >= 4) propose(typed.filter(Boolean));
+        if (typed[0].length + typed[1].length >= 4) propose(typed.filter(Boolean).map((text) => ({ text, size: 1 })));
         else suggestions.hidden = true;
       }, 400);
     });

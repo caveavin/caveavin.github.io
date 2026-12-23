@@ -674,7 +674,7 @@ def label_photo(browser):
         equal(page.js(f"return [$('dialog [name=name]').value, title({rows}[0])]"), ['chateau margau', 'Château Margaux'])
         page.js(f"{rows}[0].click()")
         equal(page.js(f"const f = $('dialog form').elements; return [f.name.value, f.producer.value, f.appellation.value, f.color.value, {rows}.length]"),
-              ['Château Margaux', '', 'Margaux', 'rouge', 0])
+              ['Château Margaux', 'Château Margaux', 'Margaux', 'rouge', 0])
 
         # A library that turned bad could reach nothing: neither a site, nor the storage, nor the page.
         page.js("""

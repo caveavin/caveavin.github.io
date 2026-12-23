@@ -191,6 +191,8 @@ be named, which the file, "About" and the README do. It is about 0.5 MB once com
 typed or photographed, then kept by the service worker.
 
 - `wines.js` looks for the closest estates, by groups of three letters and by number of wrong letters, then for the wine among theirs.
+- A name can be spread over three lines, and large letters count more. A second wine is also looked for by its own name, in the
+  appellation read on the label.
 - Nothing is filled in without a tap, and nothing leaves the device.
 - LWIN has no accents: `scripts/wines.py` adds those of the official places and of common words. Those typed or read are kept.
 - LWIN has no grape varieties or drinking windows, and few supermarket wines.
