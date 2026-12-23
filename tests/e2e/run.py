@@ -8,6 +8,7 @@ No external network access: GitHub is replaced by a local server.
 """
 import base64
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -745,14 +746,18 @@ def main(names):
     if unknown := set(names) - set(BROWSERS):
         sys.exit(f"Unknown browser: {', '.join(sorted(unknown))}. Choose from: {', '.join(BROWSERS)}.")
     missing = {name: reason for name in names or BROWSERS if (reason := BROWSERS[name].missing())}
-    outcomes = []
-    for name in names or BROWSERS:
-        if name in missing:
-            continue
-        browser = BROWSERS[name]
-        with ThreadPoolExecutor(max_workers=browser.parallel) as pool:
-            outcomes += pool.map(lambda scenario, browser=browser: run(browser, scenario), SCENARIOS)
-        outcomes.append(run(browser, label_photo))  # reading a photo takes the whole processor: the others would time out
+    # Browsers leave files behind: a single folder holds everything, and goes away at the end.
+    with tempfile.TemporaryDirectory(prefix='cave-a-vin-tests-', ignore_cleanup_errors=True) as folder:
+        tempfile.tempdir = os.environ['TMPDIR'] = folder
+        outcomes = []
+        for name in names or BROWSERS:
+            if name in missing:
+                continue
+            browser = BROWSERS[name]
+            with ThreadPoolExecutor(max_workers=browser.parallel) as pool:
+                outcomes += pool.map(lambda scenario, browser=browser: run(browser, scenario), SCENARIOS)
+            outcomes.append(run(browser, label_photo))  # reading a photo takes the whole processor: the others would time out
+    tempfile.tempdir = None
     for text, _ in outcomes:
         print(text)
     for name, reason in missing.items():
