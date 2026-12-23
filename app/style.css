@@ -185,6 +185,9 @@ input[type="number"] { appearance: textfield; }
 .grapes span { flex: 1; overflow-wrap: anywhere; }
 .grapes input { width: 4.5rem; min-height: 2.6rem; padding: 0 .75rem; border: 0; border-radius: .75rem; background: var(--bg); color: var(--ink); text-align: right; }
 .grapes button { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; color: var(--soft); }
+.options { max-height: 15rem; margin-top: -.25rem; border-radius: 1rem; background: var(--bg); overflow-y: auto; }
+.options button { display: block; width: 100%; min-height: 2.75rem; padding: .4rem 1rem; text-align: left; }
+.options button:not(:first-child) { border-top: 1px solid var(--line); }
 fieldset:disabled { opacity: .5; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; align-items: end; }
 .pair > :only-child { grid-column: 1 / -1; }

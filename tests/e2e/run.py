@@ -171,15 +171,25 @@ def everyday_use(browser):
 
         # Grape varieties are chosen from a list, sorted by percentage, shown in the record of the wine, and filter the bottles.
         equal(page.js("return $('#grapes').checkVisibility()"), False)
-        grapes = """const [choice, other] = document.querySelectorAll('dialog fieldset[name=grapes] .field > *');
-          const choose = (name) => { choice.value = name; choice.dispatchEvent(new Event('change')); };
+        grapes = """const search = $('dialog fieldset[name=grapes] .field input');
+          const offered = (text) => { search.value = text; search.dispatchEvent(new Event('input')); return [...document.querySelectorAll('.options button')].map((n) => n.textContent); };
+          const choose = (text) => { offered(text); search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); };
           const rows = () => [...document.querySelectorAll('.grapes > div')].map((n) => [n.dataset.name, n.querySelector('input').value]);
           const percent = (n, value) => { document.querySelectorAll('.grapes input')[n].value = value; };
           const leave = () => $('.grapes').dispatchEvent(new FocusEvent('focusout'));"""
-        equal(page.js("slot(12).click(); press('Modifier');" + grapes + """choose('Sémillon'); choose('Chenin'); choose('?');
-          other.value = 'cépage rare'; other.dispatchEvent(new Event('change')); percent(2, 70); percent(0, 12.5); const before = rows(); leave();
-          return [before, rows(), other.hidden, [...choice.options].some((o) => o.value === 'Chenin')]"""),
-              [[['cépage rare', '12.5'], ['Chenin', ''], ['Sémillon', '70']], [['Sémillon', '70'], ['cépage rare', '12.5'], ['Chenin', '']], True, False])
+        equal(page.js("slot(12).click(); press('Modifier'); $('dialog details').open = true;" + grapes + """
+          const lists = [offered('MOURV'), offered('blanc').slice(0, 2), offered('semi'), offered('Cépage rare')];
+          choose('semil'); choose('chenin'); choose('Cépage rare'); percent(0, 12.5); percent(2, 70); const before = rows(); leave();
+          return [lists, before, rows(), offered('chenin'), $('.options').hidden, search.value = '']"""),
+              [[['Mourvèdre', 'Ajouter « MOURV »'], ['Folle blanche', 'Grenache blanc'], ['Sémillon', 'Ajouter « semi »'], ['Ajouter « Cépage rare »']],
+               [['Cépage rare', '12.5'], ['Chenin', ''], ['Sémillon', '70']], [['Sémillon', '70'], ['Cépage rare', '12.5'], ['Chenin', '']], [], True, ''])
+        # With a real mouse, the list opens on the field and a tap on a name counts.
+        page.js("document.getAnimations().forEach((a) => a.finish())")  # the opening of the dialog moves the field
+        browser.click('dialog fieldset[name=grapes] .field input')
+        browser.wait("document.querySelectorAll('.options button').length > 80", 'the whole list')
+        browser.click('.options button:nth-child(2)')
+        equal(page.js("return [$('.options').hidden, document.querySelectorAll('.grapes > div').length, document.activeElement.closest('.grapes > div')?.dataset.name]"), [True, 4, 'Aligoté'])
+        page.js("$('[data-name=Aligoté] button').click()")
         page.js("$('.grapes > div:nth-child(2) button').click(); press('Enregistrer'); slot(13).click()")
         equal(page.js("return [...document.querySelectorAll('dialog dd')].some((n) => n.textContent === 'Sémillon 70 %\\nChenin')"), True)
         page.js("$('dialog').close(); typed('#grapes', 'chenin', 'change')")
