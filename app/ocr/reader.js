@@ -6,6 +6,7 @@
 
 const DETECTION_SIDE = 960;
 const LINE_HEIGHT = 48;
+const STRETCH = 1.5; // narrow capitals are too close to each other for the second model
 const MAX_LINES = 40;
 
 // The color at a point, averaged over the area that one pixel of the result covers.
@@ -138,6 +139,20 @@ function continues(a, b) {
   return Math.abs(from.angle - to.angle) < 0.35 && along > -size && along < size * 0.8 && Math.abs(across) < size * 0.3;
 }
 
+// Bottles are often side by side: the edge of the photo cuts the label of the next one. A line of the photographed label can be cut
+// too, but it is not near the edge as a whole.
+/**
+ * @param {Box[]} boxes
+ * @param {number} width of the photo
+ */
+function withoutNeighbors(boxes, width) {
+  const own = boxes.filter((box) => {
+    const half = (box.width * box.cos + box.height * Math.abs(box.sin)) / 2;
+    return (box.x > width / 4 || box.x - half > 0) && (box.x < width * 3 / 4 || box.x + half < width - 1);
+  });
+  return own.length ? own : boxes;
+}
+
 // The lines found in the map of the first model, which gives for each point how likely it is to be text.
 /**
  * @param {ArrayLike<number>} map
@@ -176,7 +191,7 @@ export function findLines(map, width, height) {
     words.splice(next, 1);
     i = -1;
   }
-  const boxes = words.map(({ box }) => box).sort((a, b) => b.width * b.height - a.width * a.height).slice(0, MAX_LINES).sort((a, b) => a.y - b.y);
+  const boxes = withoutNeighbors(words.map(({ box }) => box), width).sort((a, b) => b.width * b.height - a.width * a.height).slice(0, MAX_LINES).sort((a, b) => a.y - b.y);
   // From top to bottom, and from left to right at the same height.
   /** @type {Box[][]} */
   const rows = [];
@@ -227,7 +242,7 @@ async function read({ engine, wasm, detection, recognition, characters, image })
   const lines = [];
   for (const box of findLines(map.data, width, height)) {
     const line = { ...box, x: (box.x + 0.5) * image.width / width, y: (box.y + 0.5) * image.height / height, width: box.width * image.width / width, height: box.height * image.height / height, bend: box.bend * width / image.width };
-    const length = Math.max(LINE_HEIGHT, Math.min(1600, Math.round(line.width / line.height * LINE_HEIGHT)));
+    const length = Math.max(LINE_HEIGHT, Math.min(1600, Math.round(line.width / line.height * LINE_HEIGHT * STRETCH)));
     const scores = await run(reader, extract(image, line, length, LINE_HEIGHT, [0.5, 0.5, 0.5], [0.5, 0.5, 0.5]), length, LINE_HEIGHT);
     const { text, confidence } = decode(scores.data, scores.dims[1], names);
     if (text.length > 1 && confidence > 0.6) lines.push({ text, size: Math.round(line.height) });

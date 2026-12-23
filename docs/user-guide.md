@@ -74,7 +74,8 @@ Update every device before creating a cellar: an older version of the app only s
 - **Photo of the label**: in the add form, tap "Take a photo of the label" or "Choose a photo". The name, estate,
   appellation, vintage and color are filled in when they are recognized: always check them. The official French
   appellations are known, even with a misread letter. Frame the label closely and straight. Printed letters are read
-  best, handwriting and very curved lines are often misread. The photo is read on the device,
+  best, handwriting and very curved lines are often misread. The labels of the bottles
+  beside it are ignored when the edge of the photo cuts them. The photo is read on the device,
   and not sent anywhere to be read. A box, ticked at first, keeps it as the front label of the wine. The first time, about 32 MB are downloaded: prefer Wi-Fi. Afterwards, photos
   are also read without a connection: read a first one before going down to the cellar, and
   another one if the app asks for it after an update.
