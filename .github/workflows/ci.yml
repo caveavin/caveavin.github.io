@@ -33,7 +33,8 @@ jobs:
         include:
           - { browser: chrome, system: ubuntu-latest }
           - { browser: firefox, system: ubuntu-latest }
-          - { browser: safari, system: macos-latest }
+          # Intel: the Apple silicon machines were not available. Same version of Safari.
+          - { browser: safari, system: macos-26-intel }
     name: ${{ matrix.browser }}
     runs-on: ${{ matrix.system }}
     timeout-minutes: 10
@@ -43,6 +44,7 @@ jobs:
       # Safari has no option for these: the tests expect the app in French.
       - if: matrix.browser == 'safari'
         run: |
+          safaridriver --version
           sudo safaridriver --enable
           defaults write -g AppleLanguages -array fr-FR
       - run: python3 tests/e2e/run.py ${{ matrix.browser }}

@@ -249,6 +249,9 @@ CodeQL also analyzes the code on each pull request and every week. It is set up 
 The required check `e2e` passes only if the three browsers do. Since `main` only accepts tested changes and the app is only
 deployed from `main`, a failure in one browser also blocks the deployment.
 
+Safari runs on an Intel Mac, because GitHub had no Apple silicon machine available. The version of Safari is the same, but a
+bug specific to Apple processors would not be seen.
+
 These are desktop browsers, driven directly rather than through a tool such as Playwright, whose WebKit is not Safari. They
 do not replace a try on a real phone: camera, memory, installed app.
 
