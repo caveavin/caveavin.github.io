@@ -150,6 +150,8 @@ The library is treated as if it could turn bad. Each layer is checked by the tes
 The policy of the app itself is unchanged. A plain worker would not be enough: it does not inherit the policy of the page.
 
 - The script of `frame.html` is allowed by its hash. After changing it, update the hash: the tests give the expected one.
+- The worker is a classic one that imports the reader: Chrome refuses to start a module worker in a sandboxed frame. The
+  end-to-end tests only run Firefox, so try any change to `frame.html` or `reader.js` in Chrome too.
 - Sandboxed frames may bypass the service worker, so reading can need a connection to start.
 - Reading needs WebAssembly SIMD: iOS 16.4 or later. The rest of the app does not.
 
