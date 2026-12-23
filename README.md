@@ -1,5 +1,9 @@
 # Cave à vin
 
+[![Chrome](https://github.com/caveavin/caveavin.github.io/actions/workflows/chrome.yml/badge.svg?branch=main)](https://github.com/caveavin/caveavin.github.io/actions/workflows/chrome.yml?query=branch%3Amain)
+[![Firefox](https://github.com/caveavin/caveavin.github.io/actions/workflows/firefox.yml/badge.svg?branch=main)](https://github.com/caveavin/caveavin.github.io/actions/workflows/firefox.yml?query=branch%3Amain)
+[![Safari](https://github.com/caveavin/caveavin.github.io/actions/workflows/safari.yml/badge.svg?branch=main)](https://github.com/caveavin/caveavin.github.io/actions/workflows/safari.yml?query=branch%3Amain)
+
 An installable web app (PWA) to organize one or more wine cellars: map of the wine shelves, bottle records, search and
 consumed bottles. It works offline, with no mandatory account.
 

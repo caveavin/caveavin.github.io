@@ -1,0 +1,15 @@
+name: Firefox
+
+# Gives the Firefox badge of the README: GitHub makes one badge per workflow. ci.yml remains the required check.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  firefox:
+    uses: ./.github/workflows/browser.yml
+    with:
+      browser: firefox

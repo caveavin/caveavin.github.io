@@ -241,6 +241,7 @@ token is enough to create a branch.
 | Workflow | Trigger | Role |
 |---|---|---|
 | `ci.yml` | Push to `main`, pull request | Checks versions, code (ESLint and types), unit tests, and end-to-end tests in Chrome, Firefox (Linux) and Safari (macOS) |
+| `chrome.yml`, `firefox.yml`, `safari.yml` | Push to `main` | Run the end-to-end tests in one browser, through `browser.yml`. GitHub gives one badge per workflow, and the README shows these three |
 | `release.yml` | `v*` tag | Checks versions, code and unit tests, then creates the GitHub release |
 | `pages.yml` | Manual | Runs the tests, then deploys to GitHub Pages |
 
