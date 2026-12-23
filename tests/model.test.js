@@ -153,6 +153,47 @@ await test('merge: same slot chosen twice, no bottle lost', () => {
   equal(cave.canonical(m), cave.canonical(cave.merge(b, a)));
   equal(cave.canonical(cave.merge(m, a)), cave.canonical(m));
 });
+await test('a drunk bottle has an occasion, apart from the impressions, corrected later', () => {
+  const c = cave.createCellar(1, 8);
+  const [a] = cave.addBottles(c, wine);
+  cave.drinkBottle(c, a.id, 4, 'Bon', '2026-02-28', ' Noël ');
+  equal([a.comment, a.occasion], ['Bon', 'Noël']);
+  cave.changeDrinkDate(c, a.id, '2026-02-27');
+  equal(a.occasion, 'Noël');
+  cave.changeDrinkDate(c, a.id, '2026-02-27', 'Mariage');
+  equal([a.comment, a.occasion, a.rating, a.consumedAt], ['Bon', 'Mariage', 4, '2026-02-27T12:00:00.000Z']);
+});
+await test('a given bottle leaves the cellar without counting as drunk', () => {
+  const c = cave.createCellar(1, 8);
+  const [a, b, untouched] = cave.addBottles(c, wine, 3, first(c));
+  cave.giveBottle(c, a.id, ' Camille ', ' Anniversaire ', '2026-02-28');
+  cave.drinkBottle(c, b.id, 4, 'Bon');
+  const [{ stock, drunk, given }] = cave.wines(c);
+  equal([stock.length, drunk.map((x) => x.id), given.map((x) => x.id), cave.averageRating(drunk).count], [1, [b.id], [a.id], 1]);
+  equal([a.position, a.givenTo, a.occasion, a.rating, cave.history(c).length], [null, 'Camille', 'Anniversaire', null, 2]);
+  cave.changeGift(c, a.id, '', 'Mariage', '2026-01-31');
+  equal([a.givenTo, a.occasion, a.consumedAt, a.given], ['', 'Mariage', '2026-01-31T12:00:00.000Z', true]);
+  throws(() => cave.changeGift(c, a.id, '', '', '2999-01-01'), 'drinkDate');
+  throws(() => cave.giveBottle(c, untouched.id, '', '', '2999-01-01'), 'drinkDate');
+  equal([a.occasion, untouched.given], ['Mariage', undefined]);
+  throws(() => cave.changeGift(c, b.id, '', '', '2026-01-31'), 'noBottle');
+  throws(() => cave.giveBottle(c, a.id), 'alreadyDrunk');
+  // A wine with nothing but a given bottle is still shown and exported.
+  for (const x of [b, untouched]) cave.deleteBottle(c, x.id);
+  equal([cave.wines(c).length, cave.parseBackup(JSON.stringify(cave.backup(c))).bottles[0].given], [1, true]);
+});
+await test('a bottle drunk or given by mistake comes back, unplaced, on every device', () => {
+  const c = cave.createCellar(1, 8);
+  const [a, b] = cave.addBottles(c, { ...wine, price: 12 }, 2, first(c));
+  const before = structuredClone(c.bottles);
+  cave.drinkBottle(c, a.id, 4, 'Bon', cave.localDay(), 'Noël');
+  cave.giveBottle(c, b.id, 'Camille', 'Mariage');
+  const other = structuredClone(c);
+  for (const x of [a, b]) cave.putBack(c, x.id);
+  equal(c.bottles.map((x) => ({ ...x, updatedAt: '' })), before.map((x) => ({ ...x, position: null, updatedAt: '' })));
+  for (const merged of [cave.merge(other, c), cave.merge(c, other)]) equal([cave.stock(merged).length, cave.history(merged).length], [2, 0]);
+  throws(() => cave.putBack(c, a.id), 'noBottle');
+});
 await test('merge: a drunk or deleted bottle does not come back', () => {
   const a = cave.createCellar(1, 8);
   const [x, y] = cave.addBottles(a, wine, 2, first(a));
@@ -229,6 +270,8 @@ await test('every change is dated after what it replaces, and wins the merge', (
     unplace: ([a], c) => { cave.moveBottle(c, a.id, null); return [a]; },
     swap: ([a, b], c) => { cave.moveBottle(c, a.id, b.position); return [a, b]; },
     drink: ([a], c) => { cave.drinkBottle(c, a.id); return [a]; },
+    give: ([a], c) => { cave.giveBottle(c, a.id); return [a]; },
+    putBack: ([a], c) => { cave.drinkBottle(c, a.id); cave.putBack(c, a.id); return [a]; },
     delete: ([a], c) => { cave.deleteBottle(c, a.id); return [a]; },
     resize: (_, c) => { cave.resizeLevel(c, c.shelves[0].id, 1, 6); return [c.shelves[0]]; },
     removeShelf: (_, c) => { cave.removeShelf(c, c.shelves[1].id); return [c.shelves[1]]; },

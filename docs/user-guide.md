@@ -33,9 +33,9 @@ Five tabs, at the bottom of the screen on a phone and on the left on a computer:
 | Tab | Content |
 |---|---|
 | "Cellar" | The map of the wine shelves, with the number of bottles and those to drink soon |
-| "Wines" | The wines, with their number of bottles in the cellar and consumed and their average rating, and the search |
+| "Wines" | The wines, with their number of bottles in the cellar, consumed and given, their average rating, and the search |
 | "Wishes" | The wines you would like to buy |
-| "Consumed" | The bottles you drank, by month |
+| "Journal" | The bottles that left the cellar, drunk or given away, by month |
 | "Settings" | Cellar, wine shelves, synchronization, backups, language and "About" |
 
 ## Describing your cellar
@@ -91,20 +91,24 @@ Update every device before creating a cellar: an older version of the app only s
 - **Store an unplaced bottle**: tap it, in "Cellar" or in its wine, then "Place in the cellar" and the destination.
   You can also tap an empty slot and pick the bottle from the list.
 - **Take a bottle out of its slot**: tap it, then "Free the slot". It stays in the cellar, under "Unplaced".
-- **Drink**: tap a bottle, then "I drank this bottle". Rating and impressions are optional. If you drank it another day,
-  change the date. The bottle moves to "Consumed bottles". This cannot be undone.
-- **Correct the date**: tap the bottle in "Consumed", then "Change the date".
+- **Drink**: tap a bottle, then "I drank this bottle". Rating, impressions and occasion are optional. If you drank it another day,
+  change the date. The bottle moves to "Journal".
+- **Give away**: tap a bottle, then "I gave this bottle away". You can note for whom, and for what occasion. The bottle moves to
+  "Journal" too, marked "Given": it does not count as consumed, nor in the average rating.
+- **Correct**: tap the bottle in "Journal", then "Change the date or occasion", or "Edit the gift".
+- **Undo**: tap the bottle in "Journal", then "Put back in the cellar". It comes back under "Unplaced". Its date, occasion,
+  rating, impressions or the details of the gift are erased.
 - **Delete**: "Delete" removes a record created by mistake, without counting it as consumed.
 
 ## Wines
 
 Bottles with the same name, vintage, color, estate and appellation belong to the same wine. In "Wines", tap a wine to see
-its bottles, in the cellar and consumed, and its average rating. From a bottle, use "See the wine".
+its bottles, in the cellar or gone, and its average rating. From a bottle, use "See the wine".
 
 - **Common to all the bottles**: the name, vintage, color, estate, appellation, grape varieties, drinking window and "Notes
   about the wine".
   Tap "Edit" in the wine to change them everywhere.
-- **Specific to each bottle**: the slot, price, notes, rating and impressions.
+- **Specific to each bottle**: the slot, price, notes, rating, impressions and occasion.
 - **Bring two wines together**: if the same wine was typed in two ways, edit one of them to match the other.
 - **Photos of the labels**: tap "Front label" or "Back label" in the wine to add a photo, see it larger, replace it or delete
   it. The app keeps a smaller copy, without the place and date recorded by the phone.
@@ -118,7 +122,7 @@ its bottles, in the cellar and consumed, and its average rating. From a bottle, 
 - **Photos on the other devices**: with synchronization, each device downloads all the photos, about 0.1 to 0.2 MB each, after
   the cellar itself. They then show without a connection. A deleted photo goes away everywhere, but stays in the history of the
   private repository. Devices with an earlier version of the app do not show photos, and lose nothing.
-- **Finished wines**: those with only consumed bottles are at the end of the list. "Put back in the wishes" adds one to
+- **Finished wines**: those with only bottles that left the cellar are at the end of the list. "Put back in the wishes" adds one to
   the wishlist.
 
 ## Finding a bottle

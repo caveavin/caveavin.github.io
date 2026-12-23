@@ -17,7 +17,7 @@ consumed bottles. It works offline, with no mandatory account.
 - Several cellars, each with its own wine shelves and bottles.
 - Records: estate, appellation, vintage, color, price, drinking window and notes. The bottles of a wine are edited together.
 - Search by text, and filters by color or "drink soon", in the list and in the cellar.
-- Consumed bottles, with rating and impressions.
+- Consumed bottles, with rating and impressions, and bottles given away.
 - Wishlist of the wines to buy.
 - JSON export and import.
 - English and French interface, light and dark themes, made for phones and usable on a computer.

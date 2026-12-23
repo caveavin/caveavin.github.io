@@ -70,6 +70,8 @@ export const cap = (bottle) => el('span', { className: `cap ${bottle.color}`, te
 /** @param {BottleView | Wine | Wish} bottle */
 export const shortVintage = ({ vintage }) => (vintage ? String(vintage).slice(-2) : '');
 
+export const givenTag = () => el('span', { className: 'tag given', textContent: t('gift.tag') });
+
 /** @param {Bottle} bottle */
 export function starRating(bottle) {
   const count = stars(bottle);

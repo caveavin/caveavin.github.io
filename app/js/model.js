@@ -70,6 +70,7 @@ function describe(state, bottles) {
 
 /** @param {Cellar} state */
 export const stock = (state) => describe(state, stored(state));
+// The bottles that left the cellar, drunk or given away.
 /** @param {Cellar} state */
 export const history = (state) => describe(state, state.bottles.filter((b) => !b.deletedAt && b.consumedAt))
   .sort((a, b) => compare(b.consumedAt ?? '', a.consumedAt ?? ''));
@@ -94,10 +95,10 @@ export function bottleAt(state, shelfId, level, slot) {
  */
 export function wines(state) {
   /** @type {Map<string, WineView>} */
-  const views = new Map(state.wines.map((wine) => [wine.id, { wine, stock: [], drunk: [] }]));
+  const views = new Map(state.wines.map((wine) => [wine.id, { wine, stock: [], drunk: [], given: [] }]));
   for (const bottle of stock(state)) views.get(bottle.wineId)?.stock.push(bottle);
-  for (const bottle of history(state)) views.get(bottle.wineId)?.drunk.push(bottle);
-  return [...views.values()].filter((view) => view.stock.length || view.drunk.length);
+  for (const bottle of history(state)) views.get(bottle.wineId)?.[bottle.given ? 'given' : 'drunk'].push(bottle);
+  return [...views.values()].filter((view) => view.stock.length || view.drunk.length || view.given.length);
 }
 
 // The average of the ratings given, or null.
@@ -335,23 +336,69 @@ export function moveBottle(state, id, position) {
  * @param {number | null} rating
  * @param {string} comment
  * @param {string} day such as "2026-12-31"
+ * @param {string} occasion
  */
-export function drinkBottle(state, id, rating = null, comment = '', day = localDay()) {
+export function drinkBottle(state, id, rating = null, comment = '', day = localDay(), occasion = '') {
   const bottle = findInStock(state, id);
-  Object.assign(bottle, { position: null, consumedAt: consumptionDate(day), rating: rating || null, comment: String(comment).trim() });
+  Object.assign(bottle, { position: null, consumedAt: consumptionDate(day), rating: rating || null, comment: String(comment).trim(), occasion: String(occasion).trim() });
   stamp(bottle);
 }
 
-// Corrects the day a bottle was drunk.
+// Versions before 0.15 do not know "given": they show the bottle as drunk, without a rating.
+/**
+ * @param {Cellar} state
+ * @param {string} id
+ * @param {string} givenTo
+ * @param {string} occasion
+ * @param {string} day such as "2026-12-31"
+ */
+export function giveBottle(state, id, givenTo = '', occasion = '', day = localDay()) {
+  drinkBottle(state, id, null, '', day, occasion);
+  Object.assign(findBottle(state, id), { given: true, givenTo: String(givenTo).trim() });
+}
+
+/**
+ * @param {Cellar} state
+ * @param {string} id
+ * @param {string} givenTo
+ * @param {string} occasion
+ * @param {string} day
+ */
+export function changeGift(state, id, givenTo, occasion, day) {
+  if (!findBottle(state, id).given) throw new AppError('noBottle');
+  changeDrinkDate(state, id, day, occasion);
+  assign(findBottle(state, id), { givenTo: String(givenTo).trim() });
+}
+
+// Undoes "drinkBottle" and "giveBottle". The slot may have been taken since: the bottle comes back unplaced.
+/**
+ * @param {Cellar} state
+ * @param {string} id
+ */
+export function putBack(state, id) {
+  const bottle = findBottle(state, id);
+  if (!bottle.consumedAt) throw new AppError('noBottle');
+  delete bottle.consumedAt;
+  delete bottle.given;
+  delete bottle.givenTo;
+  delete bottle.occasion;
+  delete bottle.rating;
+  delete bottle.comment;
+  stamp(bottle);
+}
+
+// Corrects the day a bottle was drunk or given, and the occasion.
 /**
  * @param {Cellar} state
  * @param {string} id
  * @param {string} day
+ * @param {string} [occasion] left as is if not given
  */
-export function changeDrinkDate(state, id, day) {
+export function changeDrinkDate(state, id, day, occasion = findBottle(state, id).occasion) {
   const bottle = findBottle(state, id);
   if (!bottle.consumedAt) throw new AppError('noBottle');
   if (day !== localDay(new Date(bottle.consumedAt))) assign(bottle, { consumedAt: consumptionDate(day) });
+  assign(bottle, { occasion: String(occasion ?? '').trim() });
 }
 
 // The day of a date on this device, such as "2026-12-31".
