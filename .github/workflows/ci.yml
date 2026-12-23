@@ -1,6 +1,6 @@
 name: Tests
 
-# The end-to-end tests are in chrome.yml, firefox.yml and safari.yml. All of these checks are required by main.
+# The end-to-end tests are in chrome.yml, firefox.yml and safari.yml. All of these checks are required by main, except Safari.
 
 on:
   push:

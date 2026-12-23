@@ -275,14 +275,20 @@ token is enough to create a branch.
 | Workflow | Trigger | Role |
 |---|---|---|
 | `ci.yml` | Push to `main`, pull request | Checks versions, code (ESLint and types) and unit tests |
-| `chrome.yml`, `firefox.yml`, `safari.yml` | Push to `main`, pull request | Run the end-to-end tests in one browser, on Linux or macOS (Safari), with the steps of `.github/actions/e2e`. GitHub gives one badge per workflow, and the README shows these three |
+| `chrome.yml`, `firefox.yml` | Push to `main`, pull request | Run the end-to-end tests in one browser, on Linux, with the steps of `.github/actions/e2e` |
+| `safari.yml` | Push to `main`, manual | The same on macOS. GitHub gives one badge per workflow, and the README shows these three |
 | `release.yml` | `v*` tag | Checks versions, code and unit tests, then creates the GitHub release |
 | `pages.yml` | Manual | Runs the tests, then deploys to GitHub Pages |
 
 CodeQL also analyzes the code on each pull request and every week. It is set up in the repository settings, without a file.
 
-The three browsers are required checks. Since `main` only accepts tested changes and the app is only
-deployed from `main`, a failure in one browser also blocks the deployment.
+Chrome and Firefox are required checks. Since `main` only accepts tested changes and the app is only
+deployed from `main`, a failure in one of them also blocks the deployment.
+
+Safari is not required, because GitHub is short of macOS machines: a run can wait for a long time, or be cancelled without
+running a test. A problem that only exists on an iPhone can therefore be published before it is seen. When Safari fails on
+`main`, read the log: a real failure gets its own issue. Before merging a change that may behave differently on an iPhone, run
+`gh workflow run safari.yml --ref <branch>`. A new run on a branch replaces the previous one.
 
 Safari runs on an Intel Mac, because GitHub had no Apple silicon machine available. The version of Safari is the same, but a
 bug specific to Apple processors would not be seen.
@@ -305,7 +311,7 @@ These settings are not visible in the files. Changing them requires the maintain
 
 | Setting | Value |
 |---|---|
-| Ruleset on `main` | Pull request required, no approval needed, conversations resolved. `test`, `lint`, `chrome`, `firefox` and `safari` must pass on an up-to-date branch. No deletion, no force-push, no bypass |
+| Ruleset on `main` | Pull request required, no approval needed, conversations resolved. `test`, `lint`, `chrome` and `firefox` must pass on an up-to-date branch. No deletion, no force-push, no bypass |
 | Ruleset on `v*` tags | No deletion, no move, no bypass |
 | Security | Secret scanning with push protection, Dependabot alerts and fixes, CodeQL, private vulnerability reporting |
 | Workflows | Read-only by default. Each job asks for the extra rights it needs |

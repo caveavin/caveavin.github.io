@@ -31,7 +31,8 @@ The `idea` label is added when nothing is decided yet. Work only starts once the
    `feature/label-photo` or `fix/search-accents`.
 2. Change the code, and add a unit test for any new rule. Add an end-to-end test for a new user journey.
 3. Check that the tests pass (see the [README](../README.md#tests)). The pull request then runs the end-to-end tests in
-   Chrome, Firefox and Safari: a failure in any of them blocks the merge.
+   Chrome and Firefox: a failure in either blocks the merge. Safari is tested after the merge, or on demand before it when a
+   change may behave differently on an iPhone: `gh workflow run safari.yml --ref <branch>`.
 4. Update `docs/` if needed, and the "Unreleased" section of the [changelog](../CHANGELOG.md).
    End each entry with a full link to its issue: `([#N](https://github.com/caveavin/caveavin.github.io/issues/N))`.
    GitHub does not turn a bare `#N` into a link in a file.

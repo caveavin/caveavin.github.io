@@ -1,10 +1,16 @@
 name: Safari
 
-# Required by main, and gives the Safari badge of the README: GitHub makes one badge per workflow.
+# Gives the Safari badge of the README: GitHub makes one badge per workflow. Not required by main and not run on pull
+# requests, as GitHub is short of macOS machines: a run can wait for a long time, or never start.
 on:
   push:
     branches: [main]
-  pull_request:
+  workflow_dispatch:
+
+# A new run replaces the one still waiting for a machine: only the latest code matters.
+concurrency:
+  group: safari-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
