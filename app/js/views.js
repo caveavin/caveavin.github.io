@@ -147,7 +147,7 @@ function renderHistory() {
 /** @param {BottleView} b */
 function renderGone(b) {
   return el('button', { type: 'button', className: 'row drunk', onclick: () => openGone(b) }, cap(b),
-    rowText(label(b), [formatDate(b.consumedAt ?? ''), b.givenTo, b.comment].filter(Boolean).join(' · ')), b.given ? givenTag() : starRating(b));
+    rowText(label(b), [formatDate(b.consumedAt ?? ''), b.givenTo, b.occasion, b.comment].filter(Boolean).join(' · ')), b.given ? givenTag() : starRating(b));
 }
 
 const currentName = () => cellarLabel(store.cellars().find((c) => c.id === store.current)?.name ?? null);

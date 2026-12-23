@@ -105,7 +105,7 @@ export function openWine(id) {
       cap(b), rowText(place(b.position), [b.price != null && formatPrice(b.price), b.notes].filter(Boolean).join(' · '))))),
     gone.length > 0 && el('h3', { textContent: t('history.title') }),
     gone.length > 0 && group(...gone.map((b) => el('button', { type: 'button', className: 'row drunk', onclick: () => openGone(b) },
-      cap(b), rowText(formatDate(b.consumedAt ?? '', true), [b.givenTo, b.comment].filter(Boolean).join(' · ')), b.given ? givenTag() : starRating(b)))),
+      cap(b), rowText(formatDate(b.consumedAt ?? '', true), [b.givenTo, b.occasion, b.comment].filter(Boolean).join(' · ')), b.given ? givenTag() : starRating(b)))),
     el('div', { className: 'tools' }, iconButton('edit', t('common.edit'), () => openWineEdit(wine))),
   ]));
 }
@@ -281,13 +281,14 @@ export function openGone(bottle) {
       [bottle.given ? t('gift.date') : t('drink.date'), formatDate(bottle.consumedAt ?? '', true)],
       [t('drink.rating'), stars && t('drink.stars', stars)],
       [t('gift.to'), bottle.givenTo],
-      [bottle.given ? t('gift.occasion') : t('drink.comment'), bottle.comment],
+      [t('gone.occasion'), bottle.occasion],
+      [t('drink.comment'), bottle.comment],
       [t('bottle.price'), bottle.price != null && formatPrice(bottle.price)],
       [t('bottle.notes'), bottle.notes],
     ]),
     button(t('wish.add'), () => openWishForm(null, bottle), 'primary wide'),
     wineButton(bottle),
-    bottle.given ? button(t('gift.change'), () => openGift(bottle), 'tonal wide') : button(t('drink.changeDate'), () => openDrinkDate(bottle), 'tonal wide'),
+    bottle.given ? button(t('gift.change'), () => openGift(bottle), 'tonal wide') : button(t('drink.change'), () => openDrinkEdit(bottle), 'tonal wide'),
     button(t('gone.putBack'), () => ask(bottle.given ? t('gift.confirmPutBack') : t('drink.confirmPutBack'), t('gone.putBack'), () => {
       if (attempt((state) => cave.putBack(state, bottle.id))) toast(t('gone.isBack'));
     }), 'tonal wide'),
@@ -329,6 +330,7 @@ export function openBottle(bottle) {
 /** @param {BottleView} bottle */
 function openDrink(bottle) {
   const comment = el('textarea', { rows: 3 });
+  const occasion = occasionInput();
   const day = dayInput(cave.localDay());
   /** @param {number} n */
   const star = (n) => el('label', { className: 'star' },
@@ -337,7 +339,7 @@ function openDrink(bottle) {
     onsubmit: (e) => {
       e.preventDefault();
       const rating = Number(new FormData(form).get('rating'));
-      if (attempt((state) => cave.drinkBottle(state, bottle.id, rating, comment.value, day.value))) closeDialog();
+      if (attempt((state) => cave.drinkBottle(state, bottle.id, rating, comment.value, day.value, occasion.value))) closeDialog();
     },
   },
   heading(label(bottle)),
@@ -346,6 +348,7 @@ function openDrink(bottle) {
     el('label', { className: 'chip' }, el('input', { type: 'radio', name: 'rating', value: '', checked: true }), t('drink.noRating')),
     ...[1, 2, 3, 4, 5].map(star)),
   el('label', { className: 'field', textContent: t('drink.comment') }, comment),
+  el('label', { className: 'field', textContent: t('gone.occasion') }, occasion),
   el('label', { className: 'field', textContent: t('drink.date') }, day),
   actions(t('drink.confirm')));
   showDialog(form);
@@ -355,31 +358,34 @@ function openDrink(bottle) {
 /** @param {BottleView} bottle */
 function openGift(bottle) {
   const to = el('input', { name: 'to', value: bottle.givenTo ?? '', autocomplete: 'off' });
-  const occasion = el('input', { name: 'occasion', value: bottle.given ? bottle.comment ?? '' : '', autocomplete: 'off' });
+  const occasion = occasionInput(bottle.occasion);
   const day = dayInput(cave.localDay(bottle.consumedAt ? new Date(bottle.consumedAt) : undefined));
   const save = (/** @type {Cellar} */ state) => (bottle.given ? cave.changeGift : cave.giveBottle)(state, bottle.id, to.value, occasion.value, day.value);
   showDialog(el('form', { onsubmit: (e) => { e.preventDefault(); if (attempt(save)) closeDialog(); } },
     heading(label(bottle)),
     el('label', { className: 'field', textContent: t('gift.date') }, day),
     el('label', { className: 'field', textContent: t('gift.to') }, to),
-    el('label', { className: 'field', textContent: t('gift.occasion') }, occasion),
+    el('label', { className: 'field', textContent: t('gone.occasion') }, occasion),
     actions(bottle.given ? t('common.save') : t('drink.confirm'))));
 }
 
+const occasionInput = (value = '') => el('input', { name: 'occasion', value, autocomplete: 'off' });
 /** @param {string} value */
 const dayInput = (value) => el('input', { type: 'date', name: 'day', value, max: cave.localDay(), required: true });
 
 /** @param {BottleView} bottle */
-function openDrinkDate(bottle) {
+function openDrinkEdit(bottle) {
+  const occasion = occasionInput(bottle.occasion);
   const day = dayInput(cave.localDay(new Date(bottle.consumedAt ?? '')));
   showDialog(el('form', {
     onsubmit: (e) => {
       e.preventDefault();
-      if (attempt((state) => cave.changeDrinkDate(state, bottle.id, day.value))) closeDialog();
+      if (attempt((state) => cave.changeDrinkDate(state, bottle.id, day.value, occasion.value))) closeDialog();
     },
   },
   heading(label(bottle)),
   el('label', { className: 'field', textContent: t('drink.date') }, day),
+  el('label', { className: 'field', textContent: t('gone.occasion') }, occasion),
   actions(t('common.save'))));
 }
 

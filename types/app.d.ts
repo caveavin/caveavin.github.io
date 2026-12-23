@@ -22,7 +22,7 @@ interface Wine extends WineDetails { id: string; notes: string; updatedAt: strin
 interface Bottle {
   id: string; wineId: string; price: number | null; notes: string; position: Position | null; updatedAt: string;
   /** When it left the cellar: drunk, or given away if "given" is true. */
-  consumedAt?: string; given?: boolean; givenTo?: string; rating?: number | null; comment?: string; deletedAt?: string;
+  consumedAt?: string; given?: boolean; givenTo?: string; occasion?: string; rating?: number | null; comment?: string; deletedAt?: string;
 }
 
 /** A bottle as displayed, with the details of its wine. */

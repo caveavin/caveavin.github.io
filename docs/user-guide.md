@@ -91,13 +91,13 @@ Update every device before creating a cellar: an older version of the app only s
 - **Store an unplaced bottle**: tap it, in "Cellar" or in its wine, then "Place in the cellar" and the destination.
   You can also tap an empty slot and pick the bottle from the list.
 - **Take a bottle out of its slot**: tap it, then "Free the slot". It stays in the cellar, under "Unplaced".
-- **Drink**: tap a bottle, then "I drank this bottle". Rating and impressions are optional. If you drank it another day,
+- **Drink**: tap a bottle, then "I drank this bottle". Rating, impressions and occasion are optional. If you drank it another day,
   change the date. The bottle moves to "History".
 - **Give away**: tap a bottle, then "I gave this bottle away". You can note for whom, and for what occasion. The bottle moves to
   "History" too, marked "Given": it does not count as consumed, nor in the average rating.
-- **Correct**: tap the bottle in "History", then "Change the date", or "Edit the gift".
-- **Undo**: tap the bottle in "History", then "Put back in the cellar". It comes back under "Unplaced". Its date, rating,
-  impressions or the details of the gift are erased.
+- **Correct**: tap the bottle in "History", then "Change the date or occasion", or "Edit the gift".
+- **Undo**: tap the bottle in "History", then "Put back in the cellar". It comes back under "Unplaced". Its date, occasion,
+  rating, impressions or the details of the gift are erased.
 - **Delete**: "Delete" removes a record created by mistake, without counting it as consumed.
 
 ## Wines
@@ -108,7 +108,7 @@ its bottles, in the cellar or gone, and its average rating. From a bottle, use "
 - **Common to all the bottles**: the name, vintage, color, estate, appellation, grape varieties, drinking window and "Notes
   about the wine".
   Tap "Edit" in the wine to change them everywhere.
-- **Specific to each bottle**: the slot, price, notes, rating and impressions.
+- **Specific to each bottle**: the slot, price, notes, rating, impressions and occasion.
 - **Bring two wines together**: if the same wine was typed in two ways, edit one of them to match the other.
 - **Photos of the labels**: tap "Front label" or "Back label" in the wine to add a photo, see it larger, replace it or delete
   it. The app keeps a smaller copy, without the place and date recorded by the phone.

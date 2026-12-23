@@ -336,10 +336,11 @@ export function moveBottle(state, id, position) {
  * @param {number | null} rating
  * @param {string} comment
  * @param {string} day such as "2026-12-31"
+ * @param {string} occasion
  */
-export function drinkBottle(state, id, rating = null, comment = '', day = localDay()) {
+export function drinkBottle(state, id, rating = null, comment = '', day = localDay(), occasion = '') {
   const bottle = findInStock(state, id);
-  Object.assign(bottle, { position: null, consumedAt: consumptionDate(day), rating: rating || null, comment: String(comment).trim() });
+  Object.assign(bottle, { position: null, consumedAt: consumptionDate(day), rating: rating || null, comment: String(comment).trim(), occasion: String(occasion).trim() });
   stamp(bottle);
 }
 
@@ -352,7 +353,7 @@ export function drinkBottle(state, id, rating = null, comment = '', day = localD
  * @param {string} day such as "2026-12-31"
  */
 export function giveBottle(state, id, givenTo = '', occasion = '', day = localDay()) {
-  drinkBottle(state, id, null, occasion, day);
+  drinkBottle(state, id, null, '', day, occasion);
   Object.assign(findBottle(state, id), { given: true, givenTo: String(givenTo).trim() });
 }
 
@@ -365,8 +366,8 @@ export function giveBottle(state, id, givenTo = '', occasion = '', day = localDa
  */
 export function changeGift(state, id, givenTo, occasion, day) {
   if (!findBottle(state, id).given) throw new AppError('noBottle');
-  changeDrinkDate(state, id, day);
-  assign(findBottle(state, id), { givenTo: String(givenTo).trim(), comment: String(occasion).trim() });
+  changeDrinkDate(state, id, day, occasion);
+  assign(findBottle(state, id), { givenTo: String(givenTo).trim() });
 }
 
 // Undoes "drinkBottle" and "giveBottle". The slot may have been taken since: the bottle comes back unplaced.
@@ -380,21 +381,24 @@ export function putBack(state, id) {
   delete bottle.consumedAt;
   delete bottle.given;
   delete bottle.givenTo;
+  delete bottle.occasion;
   delete bottle.rating;
   delete bottle.comment;
   stamp(bottle);
 }
 
-// Corrects the day a bottle was drunk or given.
+// Corrects the day a bottle was drunk or given, and the occasion.
 /**
  * @param {Cellar} state
  * @param {string} id
  * @param {string} day
+ * @param {string} [occasion] left as is if not given
  */
-export function changeDrinkDate(state, id, day) {
+export function changeDrinkDate(state, id, day, occasion = findBottle(state, id).occasion) {
   const bottle = findBottle(state, id);
   if (!bottle.consumedAt) throw new AppError('noBottle');
   if (day !== localDay(new Date(bottle.consumedAt))) assign(bottle, { consumedAt: consumptionDate(day) });
+  assign(bottle, { occasion: String(occasion ?? '').trim() });
 }
 
 // The day of a date on this device, such as "2026-12-31".

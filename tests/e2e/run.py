@@ -152,10 +152,11 @@ def everyday_use(browser):
 
         # The day is today unless another one is chosen, and can be corrected.
         day = "$('dialog [type=date]')"
-        equal(page.js("$('main .drunk').click(); press('Modifier la date'); const d = new Date(); return [" + day + ".value, " + day + ".max].map((v) => v === [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'))"), [True, True])
-        page.js(day + ".value = '2024-02-29'; press('Enregistrer')")
+        equal(page.js("$('main .drunk').click(); press(\"Modifier la date ou l'occasion\"); const d = new Date(); return [" + day + ".value, " + day + ".max].map((v) => v === [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'))"), [True, True])
+        page.js(day + ".value = '2024-02-29'; $('dialog [name=occasion]').value = 'Noël'; press('Enregistrer')")
+        equal(page.js("return $('main .drunk').textContent.includes('Noël')"), True)
         equal(page.js("return [$('dialog').open, $('main .section').textContent, $('main .drunk').textContent.includes('29 février')]"), [False, 'février 2024', True])
-        page.js("$('main .drunk').click(); press('Modifier la date'); " + day + ".value = '2999-01-01'; press('Enregistrer')")
+        page.js("$('main .drunk').click(); press(\"Modifier la date ou l'occasion\"); " + day + ".value = '2999-01-01'; press('Enregistrer')")
         equal(page.js("return [$('dialog').open, $('main .section').textContent]"), [True, 'février 2024'])
         page.js("press('Annuler')")
 
