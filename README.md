@@ -90,7 +90,8 @@ This project is largely written with [Claude Code](https://claude.com/claude-cod
 The cellar and synchronization rules are tested automatically, but the code has not been through an independent security
 audit. The instructions given to assistants are in [AGENTS.md](AGENTS.md).
 
-The app itself uses no AI and sends no data to any AI service.
+The app itself only uses AI models to read photos of labels. They run locally, on the device, and no data is sent to any AI
+service.
 
 ## License
 
