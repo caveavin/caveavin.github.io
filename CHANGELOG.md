@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+## 0.15.0 - 2026-12-23
+
 ### Added
 
 - A bottle can leave the cellar as a gift, with a date, for whom and for what occasion. It is not counted as consumed.

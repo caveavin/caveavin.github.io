@@ -111,7 +111,7 @@ The local copy, the exports and the shared `cave.json` file use the same format,
 - A named cellar also has `"cellar": { "id", "name", "updatedAt" }`, and `deletedAt` once deleted. The first cellar only
   gets this section when it is renamed.
 - The first cellar can have a `wishes` section, the wishlist for all the cellars. Each wine has `id`, `updatedAt`, the
-  fields of the add form except the drinking window, `where` and `quantity`. `price` is the maximum price.
+  fields of the add form except the drinking window, grape varieties, town and pairings, then `where` and `quantity`. `price` is the maximum price.
 - A cellar can have a `photos` section. Each record is a side of a wine: `id`, `wineId`, `side` (`front` or `back`), `updatedAt`, and
   `file`, the SHA-256 fingerprint of the photo, or `deletedAt`. Versions before 0.14 keep it without showing it.
 
@@ -201,14 +201,22 @@ under the [Licence Ouverte](https://www.etalab.gouv.fr/wp-content/uploads/2014/0
 `scripts/appellations.py` writes it from a pinned version, without the other products or the named places of the crus: a place such
 as "Les Teurons" is more useful as the name of the wine.
 
-- `backlabel.js` looks for grape varieties and a drinking window in the sentences of a back label, in French and English. A usual
-  word that is also a variety, such as "baroque", needs a percentage or an announced list. A duration is counted from the vintage.
-  The label is read once cropped, as its text is small.
-- `details.js` completes it with the town of the estate, from an address, and the food pairings, on both labels. The address of a
-  merchant or a bottler is left out. A pairing needs the name of a food: "goes with your best moments" is not one.
 - `label.js` adds other countries, usual spellings, and the color when an appellation has a single one, or nearly.
 - A misread name gives the closest appellation, unless two are as close.
 - The IGP often bear the name of a region, also found in addresses: they are only used without any other appellation.
+
+### Other details
+
+- `backlabel.js` looks for grape varieties and a drinking window in the sentences of both labels, in French and English. A usual
+  word that is also a variety, such as "baroque", or a word that is only close to one, such as a first name, needs a percentage or
+  an announced list. The alcohol content is not a percentage of a variety. A duration is counted from the vintage.
+- `details.js` completes it with the town of the estate, from an address, and the food pairings. The address of a merchant or a
+  bottler is left out. A pairing needs the name of a food: "goes with your best moments" is not one, nor are tasting notes.
+- The back label is read once cropped, as its text is small. If nothing useful is found, the whole photo is read: on a dark label,
+  only a sticker may have been cropped.
+- What is read only fills in empty fields. `addBottles` is told which fields come from a label and were not changed by hand: they
+  never replace what is known of the wine. A value corrected or erased by hand only comes back with another photo.
+- The back label never gives the fields that identify a wine: name, estate, appellation, vintage and color.
 
 ### Suggested wines
 
@@ -297,7 +305,7 @@ Deleting relies on two separate rules, so that it works with several devices:
    cannot be mistaken for a deleted one.
 
 If the use of a photo comes back while its file is being erased, a device that still has it sends it again. A photo is used as long
-as its wine has a bottle, even consumed.
+as its wine has a bottle, even drunk or given away.
 
 This does not replace the deletion mark of bottles. A file can go because `cave.json` still tells what is used; nothing else tells
 whether a bottle missing from `cave.json` was deleted or is still unknown to it. So these records stay, for about 200 to 300 bytes each.
@@ -324,7 +332,7 @@ whether a bottle missing from `cave.json` was deleted or is still unknown to it.
 - An erased photo stays in the history of the data repository. Removing it for good means rewriting this history.
 - The API lists up to 1000 files per folder, enough for 500 wines with two photos. Beyond that, some photos would no longer be
   received or erased.
-- Deleted and drunk records are never purged. A bottle cannot be moved to another cellar.
+- The records of bottles deleted, drunk or given away are never purged. A bottle cannot be moved to another cellar.
 
 ## Scope
 
