@@ -212,6 +212,20 @@ def everyday_use(browser):
         equal(page.js("return [$('dialog').open, $('dialog details').open]"), [True, True])
         page.js("press('Annuler')")
 
+        # With known wines, the form opens on its title: neither the list nor the keyboard opens by itself.
+        page.js("slot(0).click()")
+        equal(page.js("return [$('dialog select') !== null, document.activeElement.tagName]"), [True, 'HGROUP'])
+        # A keyboard that covers the page, as on an iPhone, leaves the buttons and the field being typed in visible.
+        equal(page.js("""const visible = Math.round(innerHeight / 2); $('dialog').getAnimations().forEach((a) => a.finish());
+          Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => visible });
+          $('dialog details').open = true; $('dialog [name=notes]').focus(); visualViewport.dispatchEvent(new Event('resize'));
+          const inside = (node) => { const { top, bottom } = node.getBoundingClientRect(); return top >= 0 && bottom <= visible; };
+          const shown = [$('dialog'), $('dialog .primary'), $('dialog .quiet'), $('dialog [name=notes]')].map(inside);
+          const covered = $('dialog [name=notes]').getBoundingClientRect().bottom > $('dialog .actions').getBoundingClientRect().top;
+          delete visualViewport.height; visualViewport.dispatchEvent(new Event('resize'));
+          return [...shown, covered, getComputedStyle($('dialog')).bottom]"""), [True, True, True, True, False, '0px'])
+        page.js("press('Annuler')")
+
         # Identical bottles are edited together, unless the box is unchecked.
         page.js("slot(2).click(); press('Modifier')")
         equal(page.js("return $('dialog .check').textContent"), 'Modifier aussi les 5 autres bouteilles de ce vin (dont 1 consommée)')

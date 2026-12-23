@@ -148,8 +148,8 @@ nav [aria-current] svg { background: var(--tint); color: var(--wine); }
 
 /* Dialogs: a sheet from the bottom on a phone, a window on a wide screen */
 dialog {
-  width: 100%; max-width: 32rem; max-height: 92dvh; margin: auto auto 0; padding: 0; overflow-y: auto; overscroll-behavior: contain;
-  border: 0; border-radius: 1.75rem 1.75rem 0 0; background: var(--card); color: inherit;
+  width: 100%; max-width: 32rem; max-height: min(92dvh, var(--visible, 92dvh)); margin: auto auto 0; padding: 0; overflow-y: auto; scroll-padding: 1rem 0 5.5rem; overscroll-behavior: contain;
+  bottom: var(--keyboard, 0px); border: 0; border-radius: 1.75rem 1.75rem 0 0; background: var(--card); color: inherit;
 }
 dialog::backdrop { background: rgb(0 0 0 / .5); }
 dialog[open] { animation: rise .22s ease-out; }
@@ -161,6 +161,13 @@ hgroup p { margin-top: .25rem; color: var(--soft); }
 .message { margin-bottom: 1.25rem; font-size: 1.05rem; white-space: pre-wrap; }
 dialog .group { background: var(--bg); }
 .actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
+/* The buttons of a form stay within reach while typing */
+.sheet:has(> form) { padding-bottom: 0; }
+form > .actions {
+  position: sticky; bottom: 0; z-index: 1; margin: 1rem -1.25rem 0; background: var(--card);
+  padding: .6rem 1.25rem max(.75rem, calc(.75rem + env(safe-area-inset-bottom) - var(--keyboard, 0px)));
+}
+hgroup:focus { outline: none; }
 .tools { display: flex; margin-top: .75rem; }
 .tools button { flex: 1; display: grid; justify-items: center; align-content: start; gap: .25rem; min-height: 4rem; padding: .5rem .1rem 0; font-size: .85rem; text-align: center; font-weight: 400; border-radius: 1rem; }
 .tools .danger:not(.row) { min-height: 4rem; padding: .5rem .1rem 0; border-radius: 1rem; font-weight: 400; color: var(--bad); }
@@ -193,7 +200,7 @@ details[open] summary svg { transform: rotate(180deg); }
   position: fixed; z-index: 4; left: 50%; bottom: calc(6rem + env(safe-area-inset-bottom)); width: max-content; max-width: min(30rem, calc(100% - 2rem)); padding: .9rem 1.2rem;
   border-radius: 1rem; background: var(--ink); color: var(--bg); box-shadow: 0 4px 16px rgb(0 0 0 / .35); transform: translateX(-50%);
 }
-dialog #toast { bottom: calc(1rem + env(safe-area-inset-bottom)); }
+dialog #toast { bottom: calc(1rem + env(safe-area-inset-bottom) + var(--keyboard, 0px)); }
 @media (min-width: 48rem) {
   dialog { margin: auto; border-radius: 1.75rem; }
 }

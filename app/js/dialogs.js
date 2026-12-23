@@ -219,13 +219,20 @@ function openWineForm({ title, current, before = [], known = [], scan = false, q
     input('appellation', t('bottle.appellation')),
     ...more(input),
     el('label', { className: 'field', textContent: notesText }, el('textarea', { name: 'notes', rows: 3, value: current.notes ?? '' })));
+  const top = heading(title);
+  if (known.length) {
+    // The keyboard of the phone must not cover the wines to choose from. Without another element to focus, the browser
+    // takes the list, which an iPhone then opens.
+    top.tabIndex = -1;
+    top.autofocus = true;
+  }
   const form = el('form', {
     onsubmit: (e) => {
       e.preventDefault();
       if (save(Object.fromEntries(new FormData(form)))) closeDialog();
     },
   },
-  heading(title),
+  top,
   ...before,
   known.length > 0 && el('label', { className: 'field', textContent: t('form.known') }, el('select', { onchange: (e) => fill(known[Number(e.target.value)]) },
     el('option', { value: '', textContent: t('form.choose') }), ...known.map((wine, i) => el('option', { value: i, textContent: [label(wine), origin(wine)].filter(Boolean).join(' · ') })))),
@@ -238,7 +245,6 @@ function openWineForm({ title, current, before = [], known = [], scan = false, q
     set(found);
     return filled.size > 0;
   }),
-  // With wines to choose from, the keyboard of the phone must not cover them.
   input('name', t('bottle.name'), 'text', { required: true, autofocus: !known.length }),
   el('fieldset', { className: 'choices' },
     el('legend', { textContent: t('bottle.color') }),
