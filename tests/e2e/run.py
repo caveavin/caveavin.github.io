@@ -662,7 +662,7 @@ STATUS = "document.querySelector('dialog [role=status]').textContent"
 def two_photos(browser):
     """The photos of a wine: added, received by another phone, replaced and deleted everywhere."""
     page = Page(browser)
-    shown = "document.querySelectorAll('dialog .photo canvas').length"
+    shown = "[...document.querySelectorAll('dialog .photo canvas')].filter((c) => c.checkVisibility()).length"
     listed = "$('[data-view=list]').click(); $('main .row').click();"
     pixel = "const c = $('dialog .photo canvas'), [r, , b] = c.getContext('2d').getImageData(c.width / 2, 5, 1, 1).data; return [c.width, c.height, r > b]"
 
@@ -737,14 +737,13 @@ def two_photos(browser):
           c.ellipse(450, 400, 270, 60, 0, Math.PI, 0); c.ellipse(450, 900, 270, 60, 0, 0, Math.PI, true); c.fill();
           canvas.toBlob((blob) => { const input = document.querySelectorAll('dialog input[type=file]')[1], data = new DataTransfer();
             data.items.add(new File([blob], 'bottle.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change')); });""")
-        corner = "const c = $('dialog .photo canvas'); return [c.getContext('2d').getImageData(4, 4, 1, 1).data[0] > 180, c.width === 900]"
-        browser.wait(f"{shown} === 1 && document.querySelector('dialog .check')?.checkVisibility()", 'the flat label to be shown')
+        corner = "const c = $('dialog [aria-pressed=true] canvas'); return [c.getContext('2d').getImageData(4, 4, 1, 1).data[0] > 180, c.width === 900]"
+        browser.wait(f"{shown} === 2 && document.querySelector('dialog .choice')?.checkVisibility()", 'the flat label to be shown')
         equal(page.js(corner), [True, False])
-        page.js("$('dialog .check input').click()")
-        browser.wait("document.querySelector('dialog .photo canvas').width === 900", 'the whole photo to be shown')
+        page.js("press('Photo entière')")
         equal(page.js(corner), [False, True])
-        page.js("$('dialog .check input').click()")
-        browser.wait("document.querySelector('dialog .photo canvas').width !== 900", 'the flat label to be shown again')
+        page.js("press('Étiquette à plat')")
+        equal(page.js(corner), [True, False])
         equal(len(hub.photos), 1)  # nothing is sent before it is saved
         page.js("press('Enregistrer')")
         browser.wait(f"{shown} === 2", 'the flat label to be saved')
@@ -791,6 +790,7 @@ def label_photo(browser):
                 data.items.add(new File([blob], 'lying.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change')); });""".replace('WAY', str(way)))
             browser.wait(f"{STATUS}.startsWith('Champs remplis')", 'the lying label to be read', 60)
             equal(page.js("const f = $('dialog form').elements; return [f.appellation.value, f.vintage.value]"), ['Tavel', '2021'])
+            equal(page.js("return [...document.querySelectorAll('dialog .choice button')].map((b) => [title(b), b.getAttribute('aria-pressed')])"), [['Étiquette à plat', 'true'], ['Photo entière', 'false']])
             # Upright, the vintage is low on this label, and nothing is as high.
             equal(page.js("""const c = $('dialog .photo canvas'), dark = (from) => {
               const { data } = c.getContext('2d').getImageData(c.width / 4, c.height * from, c.width / 2, c.height * 0.12);

@@ -162,9 +162,9 @@ function openPhoto(wineId, side, back) {
     confirm.hidden = true;
     const flat = await choice.offer(chosen, () => say(t('label.reading')));
     say('');
-    if (!flat) return void await save(); // nothing to choose
+    if (!flat) return void await save(); // nothing to choose, and the wine shows it
     current?.remove();
-    confirm.hidden = false;
+    choice.node.hidden = confirm.hidden = false;
   });
   const current = file ? el('div', { className: 'photos whole' }, showPhoto(file)) : null;
   showDialog(...compact([
@@ -181,33 +181,33 @@ function openPhoto(wineId, side, back) {
   ]));
 }
 
-// The photo just taken, before it is saved: the label alone if it was found, or the whole photo.
+// The photo just taken, before it is saved: the label alone if it was found, and the whole photo. The one to be kept is marked.
 function photoChoice() {
-  /** @type {ArrayBuffer | null} */
-  let whole = null;
-  /** @type {ArrayBuffer | null} */
-  let flat = null;
-  const box = el('input', { type: 'checkbox', onchange: () => show() });
-  const image = el('div', { className: 'photo' });
-  const node = el('div', { className: 'photos whole', hidden: true }, image, el('label', { className: 'check' }, box, el('span', { textContent: t('photo.whole') })));
-  const read = () => /** @type {ArrayBuffer} */ ((!box.checked && flat) || whole);
-  const show = async () => {
-    const bytes = read();
-    const canvas = await picture(bytes);
-    if (bytes === read()) image.replaceChildren(canvas);
+  /** @type {ArrayBuffer} */
+  let chosen;
+  const node = el('div', { className: 'photos choice', hidden: true });
+  /**
+   * @param {ArrayBuffer} bytes
+   * @param {string} text
+   */
+  const option = async (bytes, text) => {
+    const choose = () => {
+      chosen = bytes;
+      for (const other of node.children) other.setAttribute('aria-pressed', String(other === tile));
+    };
+    const tile = el('button', { type: 'button', onclick: choose }, el('span', { className: 'photo' }, await picture(bytes)), el('small', { textContent: text }));
+    return tile;
   };
   return {
     node,
-    read,
-    // Returns the label if it was found: then, there is a choice.
+    read: () => chosen,
+    // Returns the label if it was found: then, there is a choice. The node is left for the caller to show.
     offer: async (/** @type {File} */ file, reading = () => {}) => {
       node.hidden = true;
-      whole = await reduce(file);
+      const whole = await reduce(file);
       const found = await flatten(file, reading).catch(() => null);
-      flat = found?.photo ?? null;
-      box.checked = false;
-      if (flat) await show();
-      node.hidden = !flat;
+      node.replaceChildren(...await Promise.all(found ? [option(found.photo, t('photo.flat')), option(whole, t('photo.whole'))] : [option(whole, t('photo.onlyWhole'))]));
+      /** @type {HTMLElement} */ (node.firstElementChild).click();
       return found;
     },
   };
@@ -365,7 +365,7 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
     ...more(input, grapes.node),
     el('label', { className: 'field', textContent: notesText }, el('textarea', { name: 'notes', rows: 3, value: current.notes ?? '' })));
   const choice = photoChoice();
-  const kept = el('input', { type: 'checkbox' });
+  const kept = el('input', { type: 'checkbox', onchange: () => { choice.node.hidden = !kept.checked; } });
   const keeping = el('label', { className: 'check', hidden: true }, kept, el('span', { textContent: t('photo.keep') }));
   const suggestions = el('fieldset', { className: 'suggestions', hidden: true });
   const top = heading(title);
@@ -395,7 +395,7 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
     if (keep) {
       flat = await choice.offer(file);
       kept.checked = true;
-      keeping.hidden = false;
+      choice.node.hidden = keeping.hidden = false;
     }
     const lines = mend(flat?.lines ?? await readPhoto(file));
     if (!form.isConnected) return;
@@ -408,8 +408,8 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
     propose(lines);
     say(filled.size ? t('label.filled') : t('label.nothing'));
   }),
-  scan && keep && choice.node,
   scan && keep && keeping,
+  scan && keep && choice.node,
   input('name', t('bottle.name'), 'text', { required: true, autofocus: !known.length }),
   suggestions,
   el('fieldset', { className: 'choices' },

@@ -177,11 +177,12 @@ hgroup:focus { outline: none; }
 .photo canvas { display: block; max-width: 100%; max-height: 10.5rem; border-radius: .75rem; }
 .photos.whole { display: block; }
 .whole .photo { height: auto; min-height: 11rem; }
-.photos .check { justify-content: center; margin: 0; color: var(--ink); }
 .whole canvas { max-height: 48dvh; }
-form .whole .photo { min-height: 0; }
-form .whole canvas { max-height: 12rem; }
-.photos.whole + .wide { margin-bottom: .75rem; }
+.choice button { padding: .4rem; border: 3px solid transparent; border-radius: 1.25rem; }
+.choice [aria-pressed="false"] canvas { opacity: .45; }
+.choice [aria-pressed="true"] { border-color: var(--wine); color: var(--ink); }
+.choice [aria-pressed="true"] small::before { content: "✓ "; }
+.photos + .wide { margin-bottom: .75rem; }
 dl { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; margin: 0 0 1.1rem; }
 dt { font-size: .85rem; color: var(--soft); }
 dd { margin: 0; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -107,10 +107,10 @@ its bottles, in the cellar and consumed, and its average rating. From a bottle, 
 - **Bring two wines together**: if the same wine was typed in two ways, edit one of them to match the other.
 - **Photos of the labels**: tap "Front label" or "Back label" in the wine to add a photo, see it larger, replace it or delete
   it. The app keeps a smaller copy, without the place and date recorded by the phone.
-- **Label shown flat**: when the app finds the label in the photo, it crops it and flattens it. Tick "Keep the whole photo" if you
-  prefer the bottle: only one of the two is saved. Show the whole label, without fingers on it, with
+- **Label shown flat**: when the app finds the label in the photo, it crops it and flattens it. The flat label and the whole
+  photo are shown side by side: the one with a frame and a tick is kept, tap the other to change. Show the whole label, without fingers on it, with
   even light and some glass around it. A slight
-  view from above or below is corrected. When its edges are not clear, the whole photo is kept. A label made of several colors can
+  view from above or below is corrected. When its edges are not clear, only the whole photo is shown and kept. A label made of several colors can
   lose a part: check the picture before saving. The label of a lying bottle is
   turned upright by reading it, which takes a few more seconds and downloads the photo reader the first time. What goes behind the
   bottle stays missing.
