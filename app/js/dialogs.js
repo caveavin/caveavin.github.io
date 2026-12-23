@@ -238,8 +238,15 @@ function photoChoice() {
 
 // In the add form, the photo of the back label: only a button until it is asked for.
 // The text of a back label is small: once the label is alone in the picture, it is read better.
-/** @param {BlobPart} photo */
-const readBack = async (photo) => mend(await readPhoto(new Blob([photo])));
+/**
+ * @param {BlobPart} photo
+ * @param {File | null} [whole] read too if nothing is found: on a dark label, only a small sticker may have been cut out
+ */
+const readBack = async (photo, whole = null) => {
+  const lines = mend(await readPhoto(new Blob([photo])));
+  const useful = Object.values(readBackLabel(lines)).some((value) => (Array.isArray(value) ? value.length : value));
+  return useful || !whole ? lines : mend(await readPhoto(whole));
+};
 
 /** @param {(lines: LabelLine[]) => string} use what to do with its text, or with none. Returns what to say about it */
 function backPhoto(use) {
@@ -267,7 +274,7 @@ function backPhoto(use) {
       if (save) save.disabled = false;
     }
     // The photo is ready, and kept even if it cannot be read.
-    const lines = await readBack(flat?.photo ?? file);
+    const lines = await readBack(flat?.photo ?? file, flat && file);
     if (part.isConnected) say(part.hidden ? '' : use(lines));
   });
   const part = el('fieldset', { hidden: true }, el('legend', { textContent: t('photo.back') }), buttons, choice.node,
