@@ -78,20 +78,21 @@ Update every device before creating a cellar: an older version of the app only s
   best, handwriting and very curved lines are often misread. The labels of the bottles
   beside it are ignored when the edge of the photo cuts them. The photo is read on the device,
   and not sent anywhere to be read. A box, ticked at first, keeps it as the front label of the wine.
-  "Add the back label" then takes a second photo, which is kept but does not fill in the form. The first time, about 32 MB are downloaded: prefer Wi-Fi. Afterwards, photos
+  "Add the back label" then takes a second photo, kept with the wine. The first time, about 32 MB are downloaded: prefer Wi-Fi. Afterwards, photos
   are also read without a connection: read a first one before going down to the cellar, and
   another one if the app asks for it after an update.
 - **Other details on the labels**: the grape varieties, how long to keep the wine, the food pairings and the town of the estate
   are read too, in French or English, on the front label and on the back one: tap "Add the back label" after the first photo. They
-  fill in "More details" only where it is empty: always check them. A duration, such as "keep 5 to 10 years", is counted from the
+  fill in "More details" only where it is empty, and never replace what is already recorded for this wine: always check them. A duration, such as "keep 5 to 10 years", is counted from the
   vintage: for a 2020, drink from 2025 and before 2030. The town of a merchant or a bottler is left out.
+  The name, estate, appellation, vintage and color are never taken from the back label.
 - **For a wine already in the cellar**: open one of its labels, then tap "Complete the wine from this label". The form is shown
-  before anything is saved.
+  before anything is saved. On a dark label, the app sometimes takes a sticker for the label: keep "Whole photo" instead.
 - **Suggested wines**: after a photo, or while you type the name or the estate, the app offers up to three French wines from
   a reference list. Tap one to fill in the name, estate, appellation and color, or ignore them. The list, about 0.5 MB, is
   downloaded the first time. Nothing you type is sent.
 - **View or edit**: tap a bottle, then "Edit". The less common fields are under "More details".
-- **Edit the other bottles of the wine too**: a box in the form, checked at first, does it, even for the consumed ones.
+- **Edit the other bottles of the wine too**: a box in the form, checked at first, does it, even for those drunk or given away.
   Prices and notes are only copied if you change them. Uncheck the box to change this bottle only: with another vintage,
   for example, it joins another wine.
 - **Move**: tap a bottle, then "Move", then the destination. If the slot is taken, the two bottles swap places.
@@ -102,6 +103,7 @@ Update every device before creating a cellar: an older version of the app only s
   change the date. The bottle moves to "Journal".
 - **Give away**: tap a bottle, then "I gave this bottle away". You can note for whom, and for what occasion. The bottle moves to
   "Journal" too, marked "Given": it does not count as consumed, nor in the average rating.
+  Update every device: a version before 0.15 shows it as consumed.
 - **Correct**: tap the bottle in "Journal", then "Change the date or occasion", or "Edit the gift".
 - **Undo**: tap the bottle in "Journal", then "Put back in the cellar". It comes back under "Unplaced". Its date, occasion,
   rating, impressions or the details of the gift are erased.
@@ -151,7 +153,7 @@ next year at the latest.
 "Wishes" lists the wines to buy, with a maximum price, where to buy them and the number wanted. There is one list for all
 your cellars.
 
-- **Add**: the "Add" button of this tab, or "Add to the wishes" in the record of a bottle, in the cellar or consumed.
+- **Add**: the "Add" button of this tab, or "Add to the wishes" in the record of a bottle, in the cellar or gone.
 - **Buy**: tap the wine, then "I bought it". Complete the form, with the price paid and the cellar if you have several. The
   bottles join "Unplaced" and the wine leaves the list.
 
@@ -181,8 +183,8 @@ Never share a token by email or text message: use a password manager. Note its e
 
 Backups are in "Settings" and only concern the cellar shown: with several cellars, export each of them.
 
-"Export the cellar" saves a JSON file with your wine shelves and bottles, including the consumed ones but not the deleted
-ones. The token and the photos of the labels are never included. An older version of the app cannot read a file exported by a newer one if the data
+"Export the cellar" saves a JSON file with your wine shelves and bottles, including those drunk or given away but not the
+deleted ones. The token and the photos of the labels are never included. An older version of the app cannot read a file exported by a newer one if the data
 format has changed.
 
 "Import a backup" **replaces** the cellar when synchronization is off, and **merges** with it when synchronization is on:
