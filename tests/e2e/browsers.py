@@ -136,6 +136,10 @@ class Firefox(Browser):
         shutil.rmtree(self.profile, ignore_errors=True)
 
 
+class NotStarted(Exception):
+    """The program that drives the browser stopped at once, or never answered."""
+
+
 class WebDriver(Browser):
     """A browser driven by a program of its own, over HTTP."""
 
@@ -158,7 +162,7 @@ class WebDriver(Browser):
                 return
             except OSError:
                 if time.time() > deadline or self.process.poll() is not None:
-                    raise RuntimeError('the program that drives the browser did not start') from None
+                    raise NotStarted('the program that drives the browser did not start') from None
                 time.sleep(.2)
 
     def _request(self, method, path, body=None):
@@ -249,7 +253,7 @@ class Safari(WebDriver):
             try:
                 super().__init__('safaridriver', {'browserName': 'safari'})
                 return
-            except (OSError, http.client.HTTPException):  # safaridriver sometimes stops when a session follows another
+            except (OSError, http.client.HTTPException, NotStarted):  # safaridriver sometimes stops when a session follows another
                 if attempt == 2:
                     raise
                 time.sleep(2)
