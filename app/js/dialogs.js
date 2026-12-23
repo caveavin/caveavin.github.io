@@ -3,6 +3,7 @@ import { cap, group, icon, iconButton, row, rowText, starRating } from './compon
 import { attempt, cellarLabel, compareNames, errorText, FIRST, formatDate, formatGrapes, formatPrice, formatRating, label, place, store, syncer, tried, ui } from './context.js';
 import { button, closeDialog, compact, el, showDialog, toast } from './dom.js';
 import { t } from './i18n.js';
+import { GRAPES } from './grapes.js';
 import { readLabel } from './label.js';
 import * as cave from './model.js';
 import { readPhoto } from './photo.js';
@@ -114,7 +115,7 @@ function openWineEdit(wine) {
     current: wine,
     quantity: false,
     notesText: t('wine.notes'),
-    more: (input) => [grapesField(input), windowFields(input)],
+    more: (input, grapes) => [grapes, windowFields(input)],
     details: ['grapes', 'drinkFrom', 'drinkTo'],
     save: (fields) => attempt((state) => cave.updateWine(state, wine.id, fields)),
   });
@@ -225,13 +226,14 @@ function openDrinkDate(bottle) {
  * @param {string} [options.quantityText]
  * @param {string} [options.notesText]
  * @param {(input: ReturnType<typeof inputs>) => Node[]} [options.main] other fields always visible
- * @param {(input: ReturnType<typeof inputs>) => Node[]} options.more fields under "more details", after the usual ones
+ * @param {(input: ReturnType<typeof inputs>, grapes: Node) => Node[]} options.more fields under "more details", after the usual ones
  * @param {string[]} options.details names of the fields under "more details", opened if one is filled in
  * @param {Node | null} [options.after] shown just before the buttons
  * @param {(fields: Fields) => boolean} options.save returns true to close the form
  */
 function openWineForm({ title, current, before = [], known = [], scan = false, quantity = true, quantityText = t('bottle.quantity'), notesText = t('bottle.notes'), main = () => [], more, details, after = null, save }) {
-  const input = inputs({ ...current, grapes: formatGrapes(current) });
+  const input = inputs(current);
+  const grapes = grapePicker(current);
   /** @type {Map<string, { previous: string, value: string }>} */
   const filled = new Map();
   /** @type {(name: string) => any} */
@@ -240,7 +242,7 @@ function openWineForm({ title, current, before = [], known = [], scan = false, q
     el('summary', {}, el('span', { textContent: t('form.more') }), icon('down')),
     input('producer', t('bottle.producer')),
     input('appellation', t('bottle.appellation')),
-    ...more(input),
+    ...more(input, grapes.node),
     el('label', { className: 'field', textContent: notesText }, el('textarea', { name: 'notes', rows: 3, value: current.notes ?? '' })));
   const suggestions = el('fieldset', { className: 'suggestions', hidden: true });
   const top = heading(title);
@@ -253,7 +255,8 @@ function openWineForm({ title, current, before = [], known = [], scan = false, q
   const form = el('form', {
     onsubmit: (e) => {
       e.preventDefault();
-      if (save(Object.fromEntries(new FormData(form)))) closeDialog();
+      const fields = Object.fromEntries(new FormData(form));
+      if (save(grapes.node.isConnected && !grapes.node.disabled ? { ...fields, grapes: grapes.read() } : fields)) closeDialog();
     },
   },
   top,
@@ -286,12 +289,15 @@ function openWineForm({ title, current, before = [], known = [], scan = false, q
   actions(t('common.save')));
   /** @param {Wine | undefined} wine */
   const fill = (wine) => {
-    if (wine) set({ ...Object.fromEntries(WINE_FIELDS.map((name) => [name, wine[name] ?? ''])), grapes: formatGrapes(wine) });
+    if (!wine) return;
+    set(Object.fromEntries(WINE_FIELDS.map((name) => [name, wine[name] ?? ''])));
+    grapes.show(wine);
+    if (cave.grapesOf(wine).length) hidden.open = true;
   };
   /** @param {Partial<Record<keyof WineDetails, any>>} values */
   const set = (values) => {
     for (const [name, value] of Object.entries(values)) field(name).value = value;
-    if (values.producer || values.appellation || values.grapes || values.drinkFrom || values.drinkTo) hidden.open = true;
+    if (values.producer || values.appellation || values.drinkFrom || values.drinkTo) hidden.open = true;
   };
   // Wines of the reference list, close to what was read or typed. Only a tap fills in the form.
   let latest = 0;
@@ -388,11 +394,76 @@ function inputs(current) {
 
 /** @param {ReturnType<typeof inputs>} input */
 const windowFields = (input) => el('div', { className: 'pair' }, input('drinkFrom', t('bottle.drinkFrom'), 'number', YEAR), input('drinkTo', t('bottle.drinkTo'), 'number', YEAR));
-/** @param {ReturnType<typeof inputs>} input */
-const grapesField = (input) => input('grapes', t('bottle.grapes'), 'text', { placeholder: t('bottle.grapesExample') });
-/** @param {ReturnType<typeof inputs>} input */
-const bottleDetails = (input) => [
-  grapesField(input),
+// The varieties of a wine, chosen one by one from a list, each with its percentage if it is known.
+/** @param {{ grapes?: unknown }} wine */
+function grapePicker(wine) {
+  const rows = el('div', { className: 'grapes' });
+  let drawing = false;
+  const search = el('input', { type: 'text', autocomplete: 'off', placeholder: t('grapes.add'), ariaLabel: t('grapes.add') });
+  const choices = el('div', { className: 'options', hidden: true });
+  /** @returns {Grape[]} */
+  const read = () => [...rows.children].map((line) => {
+    const percent = /** @type {HTMLInputElement} */ (line.querySelector('input')).valueAsNumber;
+    return { name: /** @type {HTMLElement} */ (line).dataset.name ?? '', percent: Number.isNaN(percent) ? null : percent };
+  });
+  /** @param {{ grapes?: unknown }} value */
+  const show = (value) => {
+    const grapes = cave.grapesOf(value);
+    drawing = true; // removing a field that has the focus takes it away, which must not draw the previous rows again
+    rows.replaceChildren(...grapes.map(({ name, percent }) => {
+      const line = el('div', {}, el('span', { textContent: name }),
+        el('input', { type: 'number', min: 0, max: 100, step: 'any', inputMode: 'decimal', value: percent ?? '', ariaLabel: t('grapes.percent', name) }), '%',
+        el('button', { type: 'button', ariaLabel: t('grapes.remove', name), onclick: () => show({ grapes: read().filter((grape) => grape.name !== name) }) }, icon('cross')));
+      line.dataset.name = name;
+      return line;
+    }));
+    drawing = false;
+  };
+  /** @param {string} name */
+  const add = (name) => {
+    show({ grapes: [...read(), { name, percent: null }] });
+    search.value = '';
+    choices.hidden = true;
+    // Next, its percentage.
+    /** @type {HTMLElement | null | undefined} */ ([...rows.children].find((line) => /** @type {HTMLElement} */ (line).dataset.name === name)?.querySelector('input'))?.focus();
+  };
+  // What matches the text: first the names that start with it. An unknown name can be added as it is.
+  const offer = () => {
+    const chosen = new Set(read().map(({ name }) => cave.fold(name)));
+    // Those of the cellar that are not in the usual list are offered too.
+    const names = new Map([...cave.grapesInStock(store.state).map(({ name }) => name), ...GRAPES].map((name) => [cave.fold(name), name]));
+    const typed = search.value.trim().replace(/\s+/g, ' ');
+    const wanted = cave.fold(typed);
+    const found = [...names].filter(([key]) => key.includes(wanted) && !chosen.has(key))
+      .sort(([x], [y]) => Number(y.startsWith(wanted)) - Number(x.startsWith(wanted)) || cave.compare(x, y)).map(([, name]) => name);
+    const unknown = /\p{L}/u.test(typed) && !names.has(wanted) && !chosen.has(wanted);
+    choices.replaceChildren(...found.map((name) => button(name, () => add(name))), ...(unknown ? [button(t('grapes.other', typed), () => add(typed))] : []));
+    choices.hidden = !choices.children.length;
+    choices.scrollTop = 0;
+  };
+  search.onfocus = offer;
+  search.oninput = offer;
+  // "Enter" chooses the first one instead of saving the wine.
+  search.onkeydown = (/** @type {KeyboardEvent} */ e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (search.value.trim()) /** @type {HTMLElement | null} */ (choices.firstElementChild)?.click();
+  };
+  // A tap on a name must not take the focus first: the list would close before the tap counts.
+  choices.onmousedown = (/** @type {MouseEvent} */ e) => e.preventDefault();
+  search.onblur = () => { choices.hidden = true; };
+  // Sorted again once every percentage is typed: a row must not move under the finger.
+  rows.addEventListener('focusout', ({ relatedTarget }) => { if (!drawing && !rows.contains(/** @type {Node | null} */ (relatedTarget)) && rows.isConnected) show({ grapes: read() }); });
+  const node = el('fieldset', { name: 'grapes' }, el('legend', { textContent: t('bottle.grapes') }), rows, el('div', { className: 'field' }, search), choices);
+  show(wine);
+  return { node, read, show };
+}
+/**
+ * @param {ReturnType<typeof inputs>} input
+ * @param {Node} grapes
+ */
+const bottleDetails = (input, grapes) => [
+  grapes,
   windowFields(input),
   input('price', t('bottle.priceInput'), 'number', PRICE),
 ];

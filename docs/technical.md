@@ -34,7 +34,7 @@ Modules are layered, and each one only uses the layers below it.
 | Interface tools | `components.js`, `dom.js`, `i18n.js`, `photo.js` | Icons and list rows, building elements, displayed text in each language, reading a photo |
 | Services | `store.js`, `syncer.js` | Saving on the device; when to synchronize |
 | Logic | `model.js`, `label.js`, `wines.js`, `sync.js` | Cellar rules, validation, migration and merging; sorting the lines read on a label; suggesting wines from a list; exchanges with the GitHub API |
-| Base | `errors.js`, `version.js`, `appellations.js` | Expected errors, generated version number, generated list of the French appellations |
+| Base | `errors.js`, `version.js`, `appellations.js`, `grapes.js` | Expected errors, generated version number, generated list of the French appellations, common grape varieties |
 
 Rules, checked by `tests/architecture.test.js`:
 

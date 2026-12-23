@@ -112,8 +112,10 @@ next year at the latest.
 
 - **Filters**: "Drink soon" and the colors work in "Cellar", where the other bottles fade, and in "Wines". Tap a filter
   again to remove it.
-- **Grape variety**: at the end of the filters, once a wine in the cellar has one. Type them under "More details", separated by
-  commas, with or without a percentage: `Merlot 60%, Cabernet franc`.
+- **Grape variety**: at the end of the filters, once a wine in the cellar has one. In the form of a wine, under "More details",
+  tap "Add a grape variety", type its first letters and choose it, then its percentage if you know it. A variety missing from
+  the list can be added as typed. The main one comes
+  first, and those without a percentage last, in alphabetical order.
 - **Search**: in "Wines", it covers the name, estate, appellation, vintage, grape varieties and notes, and ignores accents. Tap a wine,
   then "See in the cellar" to find its bottles.
 
