@@ -2,7 +2,7 @@
 import { findLabel, turn, unroll } from '../app/js/flatten.js';
 import { equal, test } from './harness.js';
 
-const ZOOM = 3; // drawn larger than the copy where the label is looked for, like a real photo
+const ZOOM = 2; // drawn larger than the copy where the label is looked for, like a real photo
 const [WIDTH, HEIGHT] = [300, 400];
 // A label with 12 stripes of the same width, wrapped around a bottle. "reach" tells how far around it goes, "drop" how curved it looks.
 function bottle({ label = 235, glass = 25, wall = 60, reach = 0.985, drop = 25, half = 90, tilt = 0, extra = () => null } = {}) {
@@ -62,14 +62,14 @@ await test('the next bottles, a medal and a reflection do not change the label',
   } });
   const label = findLabel(image);
   for (const s of [-0.8, 0, 0.8]) equal([s, Math.abs(label.top(s) - plain.top(s)) < 3 * ZOOM, Math.abs(label.bottom(s) - plain.bottom(s)) < 3 * ZOOM], [s, true, true]);
-  equal([Math.abs(label.left(600) - plain.left(600)) < 2 * ZOOM, Math.abs(label.right(600) - plain.right(600)) < 2 * ZOOM], [true, true]);
+  equal([Math.abs(label.left(200 * ZOOM) - plain.left(200 * ZOOM)) < 2 * ZOOM, Math.abs(label.right(200 * ZOOM) - plain.right(200 * ZOOM)) < 2 * ZOOM], [true, true]);
 });
 await test('a dark photo, a light wall and a red label', () => {
   const red = (x, y) => (Math.abs(x - 150) < 90 && y > 100 && y < 290 ? [110, 30, 35] : null);
   for (const [name, image] of Object.entries({ dark: bottle({ label: 75, glass: 12, wall: 20 }), wall: bottle({ wall: 180 }), red: bottle({ wall: 100, extra: red }) })) {
     const label = findLabel(image);
     equal([name, Boolean(label)], [name, true]);
-    equal([name, Math.abs(label.left(600) - 180) < 9, Math.abs(label.right(600) - 720) < 9], [name, true, true]);
+    equal([name, Math.abs(label.left(200 * ZOOM) - 60 * ZOOM) < 3 * ZOOM, Math.abs(label.right(200 * ZOOM) - 240 * ZOOM) < 3 * ZOOM], [name, true, true]);
   }
 });
 await test('the label of a lying bottle is unrolled the other way, and stays lying', () => {
@@ -86,11 +86,11 @@ await test('the label of a lying bottle is unrolled the other way, and stays lyi
 });
 // A round bottle seen by a camera above it (positive angle) or below, with a label as high as wide and 5 lines across.
 function seen(degrees) {
-  const [width, height] = [900, 1200], angle = degrees * Math.PI / 180, far = 7, [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+  const [width, height] = [600, 800], angle = degrees * Math.PI / 180, far = 7, [sin, cos] = [Math.sin(angle), Math.cos(angle)];
   const data = new Uint8ClampedArray(width * height * 4).fill(255);
   for (let py = 0; py < height; py++) {
     for (let px = 0; px < width; px++) {
-      const u = (px + 0.5 - width / 2) / 1800, v = (height / 2 - py - 0.5) / 1800;
+      const u = (px + 0.5 - width / 2) / 1200, v = (height / 2 - py - 0.5) / 1200;
       const [dx, dy, dz] = [u, v * cos - sin, -v * sin - cos]; // the way this point looks, from [0, far * sin, far * cos]
       const a = dx * dx + dz * dz, b = far * cos * dz, c = (far * cos) ** 2 - 1, inside = b * b - a * c;
       let value = 20;

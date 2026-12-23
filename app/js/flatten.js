@@ -37,33 +37,53 @@ function views({ data, width, height }, scale) {
   return { maps: [light, white, color], w, h };
 }
 
-// The light areas that cover the most of the middle of the photo.
+// The large light areas of the photo, with the first and last point of each row and column.
 /**
  * @param {Uint8Array} values
  * @param {number} w
  * @param {number} h
  * @param {number} limit
+ * @param {Int32Array} queue as large as the photo, reused: this runs dozens of times
  */
-function largest(values, w, h, limit) {
+function areas(values, w, h, limit, queue) {
   const seen = new Uint8Array(w * h);
-  /** @type {{ middle: number, area: number[] }[]} */
   const found = [];
   for (let start = 0; start < seen.length; start++) {
     if (seen[start] || values[start] <= limit) continue;
     seen[start] = 1;
-    const area = [start];
-    let middle = 0;
-    for (let i = 0; i < area.length; i++) {
-      const at = area[i], x = at % w;
-      if (x >= w / 4 && x < w * 3 / 4) middle++;
-      for (const next of [x > 0 ? at - 1 : -1, x < w - 1 ? at + 1 : -1, at - w, at + w]) {
-        if (next >= 0 && next < seen.length && !seen[next] && values[next] > limit) { seen[next] = 1; area.push(next); }
-      }
+    queue[0] = start;
+    let size = 1;
+    const reach = (/** @type {number} */ next) => { if (!seen[next] && values[next] > limit) { seen[next] = 1; queue[size++] = next; } };
+    for (let i = 0; i < size; i++) {
+      const at = queue[i], x = at % w;
+      if (x > 0) reach(at - 1);
+      if (x < w - 1) reach(at + 1);
+      if (at >= w) reach(at - w);
+      if (at + w < seen.length) reach(at + w);
     }
-    if (area.length > w * h * 0.03 && middle) found.push({ middle, area });
+    if (size <= w * h * 0.03) continue;
+    const rows = { from: new Int32Array(h).fill(w), to: new Int32Array(h).fill(-1) }, columns = { from: new Int32Array(w).fill(h), to: new Int32Array(w).fill(-1) };
+    let across = 0, down = 0;
+    for (let i = 0; i < size; i++) {
+      const x = queue[i] % w, y = (queue[i] - x) / w;
+      if (x >= w / 4 && x < w * 3 / 4) across++;
+      if (y >= h / 4 && y < h * 3 / 4) down++;
+      if (x < rows.from[y]) rows.from[y] = x;
+      if (x > rows.to[y]) rows.to[y] = x;
+      if (y < columns.from[x]) columns.from[x] = y;
+      if (y > columns.to[x]) columns.to[x] = y;
+    }
+    found.push({ across, down, rows: ends(rows), columns: ends(columns) });
   }
-  return found.sort((a, b) => b.middle - a.middle).slice(0, 2).map(({ area }) => area);
+  return found;
 }
+
+/** @typedef {[number, [number, number]][]} Ends the number of a row or column, and its first and last point */
+/**
+ * @param {{ from: Int32Array, to: Int32Array }} lines
+ * @returns {Ends}
+ */
+const ends = ({ from, to }) => Array.from(from, (first, i) => /** @type {Ends[0]} */ ([i, [first, to[i]]])).filter(([, [, last]]) => last >= 0);
 
 /**
  * @param {number[][]} rows
@@ -86,47 +106,49 @@ function solve(rows, values) {
  * @returns {{ curve: Curve, error: number, share: number }} "share" is the part of the points that are on the curve
  */
 function fit(points, terms) {
-  let used = points;
-  /** @type {Curve} */
-  let curve = () => 0;
+  const lines = points.map(([at]) => terms(at)), n = lines[0].length, kept = Math.ceil(points.length * 0.6);
+  const gaps = new Float64Array(points.length);
+  let used = points.map((_, i) => i);
+  /** @type {number[]} */
+  let factors = [];
   for (let round = 0; round < 8; round++) {
-    const lines = used.map(([at]) => terms(at)), n = lines[0].length, range = Array.from({ length: n }, (_, i) => i);
-    const factors = solve(range.map((i) => range.map((j) => lines.reduce((sum, line) => sum + line[i] * line[j], 0) + (i === j ? 1e-6 : 0))),
-      range.map((i) => lines.reduce((sum, line, p) => sum + line[i] * used[p][1], 0)));
-    curve = (at) => terms(at).reduce((sum, term, i) => sum + term * factors[i], 0);
-    const { length } = points;
-    used = points.map((point) => ({ point, gap: Math.abs(curve(point[0]) - point[1]) })).sort((a, b) => a.gap - b.gap).slice(0, Math.ceil(length * 0.6)).map(({ point }) => point);
+    // Least squares.
+    const sums = lines[0].map((_, i) => lines[0].map((term, j) => (i === j ? 1e-6 : 0))), values = new Array(n).fill(0);
+    for (const p of used) {
+      for (let i = 0; i < n; i++) {
+        values[i] += lines[p][i] * points[p][1];
+        for (let j = 0; j < n; j++) sums[i][j] += lines[p][i] * lines[p][j];
+      }
+    }
+    factors = solve(sums, values);
+    for (let p = 0; p < points.length; p++) {
+      let value = 0;
+      for (let i = 0; i < n; i++) value += lines[p][i] * factors[i];
+      gaps[p] = Math.abs(value - points[p][1]);
+    }
+    used = points.map((_, i) => i).sort((a, b) => gaps[a] - gaps[b]).slice(0, kept);
   }
-  return { curve, error: used.reduce((sum, [at, value]) => sum + Math.abs(curve(at) - value), 0) / used.length,
-    share: points.filter(([at, value]) => Math.abs(curve(at) - value) < 1.5).length / points.length };
+  const curve = (/** @type {number} */ at) => terms(at).reduce((sum, term, i) => sum + term * factors[i], 0);
+  return { curve, error: used.reduce((sum, p) => sum + gaps[p], 0) / used.length, share: gaps.filter((gap) => gap < 1.5).length / points.length };
 }
 
 // How much an area looks like a label, and its edges in the small copy. Null if it does not.
 /**
- * @param {number[]} area
+ * @param {Ends} rows
+ * @param {Ends} columns
  * @param {Uint8Array} values
  * @param {number} w
  * @param {number} h
  * @param {number} limit
  * @param {number} least the part of each edge that has to be found
  */
-function measure(area, values, w, h, limit, least) {
-  /** @type {Map<number, [number, number]>} */
-  const rows = new Map();
-  /** @type {Map<number, [number, number]>} */
-  const columns = new Map();
-  for (const at of area) {
-    for (const [map, key, value] of /** @type {const} */ ([[rows, Math.floor(at / w), at % w], [columns, at % w, Math.floor(at / w)]])) {
-      const ends = map.get(key);
-      if (ends) { ends[0] = Math.min(ends[0], value); ends[1] = Math.max(ends[1], value); } else map.set(key, [value, value]);
-    }
-  }
+function measure(rows, columns, values, w, h, limit, least) {
   // The sides, from the rows as wide as the label: neither its rounded top and bottom, nor a light reflection below.
-  const widths = [...rows.values()].map(([from, to]) => to - from).sort((a, b) => a - b);
-  const wide = [...rows].filter(([, [from, to]]) => to - from > widths[Math.floor(widths.length * 0.7)] * 0.85).sort(([a], [b]) => a - b);
+  const widths = rows.map(([, [from, to]]) => to - from).sort((a, b) => a - b);
+  const wide = rows.filter(([, [from, to]]) => to - from > widths[Math.floor(widths.length * 0.7)] * 0.85);
   const body = wide.slice(Math.floor(wide.length * 0.1), Math.ceil(wide.length * 0.9));
   if (body.length < 20) return null;
-  const side = (/** @type {0 | 1} */ i) => fit(body.map(([y, ends]) => [y, ends[i] + i]), (y) => [1, y]);
+  const side = (/** @type {0 | 1} */ i) => fit(body.map(([y, points]) => [y, points[i] + i]), (y) => [1, y]);
   const [left, right] = [side(0), side(1)];
   const middle = body[Math.floor(body.length / 2)][0], width = right.curve(middle) - left.curve(middle);
   if (Math.min(left.share, right.share) < least) return null;
@@ -135,9 +157,9 @@ function measure(area, values, w, h, limit, least) {
 
   const across = (/** @type {number} */ x, /** @type {number} */ y) => (2 * (x + 0.5) - left.curve(y) - right.curve(y)) / (right.curve(y) - left.curve(y));
   /** @type {(i: 0 | 1) => [number, number][]} */
-  const edge = (i) => [...columns].map(([x, ends]) => {
+  const edge = (i) => columns.map(([x, points]) => {
     // Between the last light point and the dark one after it, where the lightness crosses the limit.
-    const y = ends[i], next = y + 2 * i - 1, light = values[y * w + x], dark = next < 0 || next >= h ? 0 : values[next * w + x];
+    const y = points[i], next = y + 2 * i - 1, light = values[y * w + x], dark = next < 0 || next >= h ? 0 : values[next * w + x];
     return /** @type {[number, number]} */ ([across(x, y), y + 0.5 + (2 * i - 1) * (light - limit) / (light - dark)]);
   }).filter(([s]) => Math.abs(s) < 0.95);
   const [above, below] = [edge(0), edge(1)];
@@ -167,13 +189,13 @@ function measure(area, values, w, h, limit, least) {
     ss.map((s) => [xOf(s, top.curve(s)), top.curve(s), 0, 1]), ss.map((s) => [xOf(s, bottom.curve(s)), bottom.curve(s), 0, -1])];
   const sharp = edges.map(sharpness);
   if (Math.min(...sharp) < SHARP) return null;
-  // The largest shape, among those that fit as well: a label can be made of several light parts.
   // Beyond the edge is something else than paper: around a reflection, it is only a bit darker.
   const beyond = (/** @type {[number, number, number, number][]} */ points) => {
     const parts = points.map(([x, y, dx, dy]) => at(x - 5 * dx, y - 5 * dy) / Math.max(1, at(x + 5 * dx, y + 5 * dy))).sort((a, b) => a - b);
     return parts[Math.floor(parts.length / 2)];
   };
   if (edges.some((points, i) => sharp[i] < CLEAR && beyond(points) > 0.5)) return null;
+  // The largest shape, among those that fit as well: a label can be made of several light parts.
   return { left, right, arcs, score: shares.reduce((sum, share) => sum + share, 0) + 3 * (width * heights[1]) / (w * h) };
 }
 
@@ -187,13 +209,28 @@ export function findLabel(image) {
   // The right limit between the label and what surrounds it depends on the photo: the one that gives the best shape is kept.
   // A bottle can stand or lie: the sides of its label are straight, and the two other edges are arcs.
   let best = null;
+  const queue = new Int32Array(w * h);
+  /** @type {number[]} */
+  const limits = [];
+  for (let limit = 225; limit >= 30; limit /= 1.12) limits.push(limit); // smaller steps in the dark
+  const all = maps.map((map) => {
+    const used = new Set(map);
+    /** @type {ReturnType<typeof areas>} */
+    let last = [];
+    // Without any point between two limits, the areas are the same.
+    return limits.map((limit, i) => {
+      if (!i || [...used].some((value) => value > limit && value <= limits[i - 1])) last = areas(map, w, h, limit, queue);
+      return last;
+    });
+  });
   for (const lying of [false, true]) {
-    const [across, down] = lying ? [h, w] : [w, h];
-    for (const map of maps) {
+    const [across, down] = lying ? [h, w] : [w, h], middle = lying ? 'down' : 'across';
+    for (const [m, map] of maps.entries()) {
       const values = lying ? map.map((_, i) => map[(i % h) * w + Math.floor(i / h)]) : map;
-      for (let limit = 225; limit >= 30; limit /= 1.12) { // smaller steps in the dark
-        for (const area of largest(values, across, down, limit)) {
-          const found = measure(area, values, across, down, limit, lying ? 0.7 : 0.5);
+      for (const [l, limit] of limits.entries()) {
+        // Those that cover the most of the middle of the photo.
+        for (const { rows, columns } of all[m][l].filter((area) => area[middle]).sort((a, b) => b[middle] - a[middle]).slice(0, 2)) {
+          const found = measure(lying ? columns : rows, lying ? rows : columns, values, across, down, limit, lying ? 0.7 : 0.5);
           if (found && found.score > (best?.score ?? 0) + 0.1) best = { ...found, lying };
         }
       }

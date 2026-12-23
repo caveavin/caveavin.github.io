@@ -121,7 +121,7 @@ def unit_tests(browser):
     site = static(ROOT)
     try:
         browser.open(f'http://localhost:{site.port}/tests/')
-        browser.wait("document.querySelector('#results').textContent.includes('failed')", 'the unit tests')
+        browser.wait("document.querySelector('#results').textContent.includes('failed')", 'the unit tests', 120)
         report = browser.js("return document.querySelector('#results').textContent")
         print(report)
         if not report.endswith(', 0 failed'):

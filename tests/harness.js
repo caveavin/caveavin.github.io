@@ -3,6 +3,7 @@ const results = [];
 
 export async function test(name, fn) {
   try { await fn(); results.push(`OK     ${name}`); } catch (e) { results.push(`FAIL   ${name}: ${e.message}`); }
+  if (globalThis.document) await new Promise((next) => { setTimeout(next); }); // the browser can answer between two tests
 }
 
 export function equal(a, b) {
