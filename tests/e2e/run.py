@@ -53,6 +53,8 @@ class Page:
 
     def open(self, url):
         self.browser.open(url)
+        # Safari can answer before the scripts of the page have run.
+        self.browser.wait("document.readyState === 'complete' && document.querySelector('#count')?.textContent", 'the app to start')
 
     def js(self, script):
         return self.browser.js(HELPERS + script)
