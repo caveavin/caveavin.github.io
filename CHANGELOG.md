@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+## 0.13.0 - 2026-12-23
+
 ### Added
 
 - After a photo of the label or while typing, the closest French wines are suggested, from the LWIN list of Liv-ex.
