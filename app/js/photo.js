@@ -2,7 +2,9 @@
 // network, storage or access to the page, and only receives the pixels of the photo. See docs/technical.md.
 import { fingerprint } from './album.js';
 import { AppError } from './errors.js';
-import { findLabel, unroll } from './flatten.js';
+import { findLabel, turn, unroll } from './flatten.js';
+
+/** @typedef {Parameters<typeof turn>[0]} Pixels */
 
 const FOLDER = new URL('../ocr/', import.meta.url);
 // Name and SHA-256 fingerprint of each file. A file that differs is never run.
@@ -99,22 +101,40 @@ async function compress(canvas) {
 /** @param {Blob} file */
 export const reduce = async (file) => compress((await draw(file, KEPT_SIDE)).canvas);
 
-// The label alone, unrolled, or null if it was not found.
+// The label of a lying bottle, turned the way that gives the most text: upside down, the reader finds almost nothing.
+/** @param {Pixels} image */
+async function upright(image) {
+  const one = turn(image), other = turn(turn(one));
+  /** @type {{ image: Pixels, letters: number, lines: LabelLine[] | null }} */
+  let best = { image, letters: 0, lines: null };
+  for (const way of [one, other]) {
+    const lines = await readPixels({ ...way, data: way.data.slice() }); // the reader takes the pixels away
+    const letters = lines.reduce((sum, { text }) => sum + text.length, 0);
+    if (letters > best.letters) best = { image: way, letters, lines };
+  }
+  return best;
+}
+
+// The label alone, unrolled, or null if it was not found. "lines" is its text if it had to be read, to know which way to turn it.
 /**
  * @param {Blob} file
- * @returns {Promise<ArrayBuffer | null>}
+ * @param {() => void} reading called if the text has to be read, which takes longer
+ * @returns {Promise<{ photo: ArrayBuffer, lines: LabelLine[] | null } | null>}
  */
-export async function flatten(file) {
+export async function flatten(file, reading) {
   const image = await pixels(file);
   const label = findLabel(image);
   if (!label) return null;
-  const { data, width, height } = unroll(image, label);
+  const flat = unroll(image, label);
+  if (label.lying) reading();
+  // Without the reader, for example offline, the label is kept as it was photographed.
+  const { image: { data, width, height }, lines } = label.lying ? await upright(flat).catch(() => ({ image: flat, lines: null })) : { image: flat, lines: null };
   const canvas = Object.assign(document.createElement('canvas'), { width, height });
   const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
   const copy = context.createImageData(width, height);
   copy.data.set(data);
   context.putImageData(copy, 0, 0);
-  return compress(canvas);
+  return { photo: await compress(canvas), lines };
 }
 
 // A kept photo, ready to show. The security policy allows no image coming from the memory of the page, but allows a canvas.
@@ -136,11 +156,10 @@ export function checkLines(answer) {
 }
 
 /**
- * @param {Blob} file
+ * @param {Pixels} image
  * @returns {Promise<LabelLine[]>}
  */
-export async function readPhoto(file) {
-  const image = await pixels(file);
+async function readPixels(image) {
   // The frame is only downloaded here to be kept by the service worker, for the next photos without a connection.
   const [, reader, ...files] = await Promise.all([download('frame.html'),
     download('reader.js').then((data) => new TextDecoder().decode(data)), ...Object.values(FILES).map(verified)]);
@@ -184,3 +203,6 @@ export async function readPhoto(file) {
     frame.remove(); // stops the reader and forgets the photo
   }
 }
+
+/** @param {Blob} file */
+export const readPhoto = async (file) => readPixels(await pixels(file));

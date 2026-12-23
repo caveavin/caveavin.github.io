@@ -12,7 +12,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
   its history. Exports do not contain the photos.
   ([#12](https://github.com/caveavin/caveavin.github.io/issues/12))
 
-- The label is cropped from its photo and shown flat, as if it were off the bottle. The whole photo can be kept instead.
+- The label is cropped from its photo and shown flat, as if it were off the bottle. That of a lying
+  bottle is turned upright, and its text is read. The whole photo can be kept instead.
   ([#93](https://github.com/caveavin/caveavin.github.io/issues/93))
 
 ### Changed

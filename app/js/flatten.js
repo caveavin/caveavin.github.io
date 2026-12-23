@@ -89,7 +89,7 @@ function fit(points, terms) {
   let used = points;
   /** @type {Curve} */
   let curve = () => 0;
-  for (let turn = 0; turn < 8; turn++) {
+  for (let round = 0; round < 8; round++) {
     const lines = used.map(([at]) => terms(at)), n = lines[0].length, range = Array.from({ length: n }, (_, i) => i);
     const factors = solve(range.map((i) => range.map((j) => lines.reduce((sum, line) => sum + line[i] * line[j], 0) + (i === j ? 1e-6 : 0))),
       range.map((i) => lines.reduce((sum, line, p) => sum + line[i] * used[p][1], 0)));
@@ -129,6 +129,7 @@ function measure(area, values, w, h, limit, least) {
   const side = (/** @type {0 | 1} */ i) => fit(body.map(([y, ends]) => [y, ends[i] + i]), (y) => [1, y]);
   const [left, right] = [side(0), side(1)];
   const middle = body[Math.floor(body.length / 2)][0], width = right.curve(middle) - left.curve(middle);
+  if (Math.min(left.share, right.share) < least) return null;
   // Cut by the photo, or on a light background: where the label ends is unknown.
   if (body.some(([y]) => left.curve(y) < 1 || right.curve(y) > w - 1) || width < w * 0.2) return null;
 
@@ -184,9 +185,9 @@ export function findLabel(image) {
   const scale = Math.max(1, Math.max(image.width, image.height) / SIDE);
   const { maps, w, h } = views(image, scale);
   // The right limit between the label and what surrounds it depends on the photo: the one that gives the best shape is kept.
+  // A bottle can stand or lie: the sides of its label are straight, and the two other edges are arcs.
   let best = null;
   for (const lying of [false, true]) {
-    if (best) break; // most bottles stand
     const [across, down] = lying ? [h, w] : [w, h];
     for (const map of maps) {
       const values = lying ? map.map((_, i) => map[(i % h) * w + Math.floor(i / h)]) : map;
@@ -212,7 +213,15 @@ function swap({ data, width, height }) {
   return { data: new Uint8ClampedArray(to.buffer), width: height, height: width };
 }
 
-// A lying bottle stays so: which way to turn it is unknown.
+// A quarter of a turn, clockwise.
+/** @param {Pixels} image */
+export function turn(image) {
+  const { data, width, height } = swap(image), all = new Uint32Array(data.buffer);
+  for (let y = 0; y < height; y++) all.subarray(y * width, (y + 1) * width).reverse();
+  return { data, width, height };
+}
+
+// A lying bottle stays so: which way to turn it is not known here.
 /**
  * @param {Pixels} image
  * @param {Label} label

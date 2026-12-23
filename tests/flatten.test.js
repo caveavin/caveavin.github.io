@@ -1,5 +1,5 @@
 // Finding a label on the photo of a bottle and unrolling it, on drawn bottles.
-import { findLabel, unroll } from '../app/js/flatten.js';
+import { findLabel, turn, unroll } from '../app/js/flatten.js';
 import { equal, test } from './harness.js';
 
 const ZOOM = 3; // drawn larger than the copy where the label is looked for, like a real photo
@@ -78,10 +78,15 @@ await test('the label of a lying bottle is unrolled the other way, and stays lyi
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) lying.data.set(data.subarray((y * width + x) * 4, (y * width + x) * 4 + 4), (x * height + y) * 4);
   const label = findLabel(lying);
   equal(label.lying, true);
+  equal(findLabel(turn(turn(turn(bottle({ tilt: 0.05 }))))).lying, true);
   const flat = unroll(lying, label);
   const starts = Array.from({ length: flat.height }, (_, y) => flat.data[(y * flat.width + Math.floor(flat.width / 2)) * 4] < 205)
     .flatMap((dark, y, all) => (y && dark && !all[y - 1] ? [y / flat.height] : []));
   equal([starts.length >= 10, even(starts)], [true, true]);
+});
+await test('a quarter of a turn goes clockwise', () => {
+  const image = (width, height, ...values) => ({ data: new Uint8ClampedArray(values.flatMap((v) => [v, v, v, 255])), width, height });
+  equal(turn(image(3, 2, 1, 2, 3, 4, 5, 6)), image(2, 3, 4, 1, 5, 2, 6, 3));
 });
 await test('without a clear label, nothing is guessed', () => {
   const refused = {

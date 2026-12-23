@@ -780,6 +780,23 @@ def label_photo(browser):
         equal(page.js("const f = $('dialog form').elements; return [f.producer.value, f.appellation.value, f.vintage.value, f.color.value]"),
               ['Domaine corrigé', 'Tavel', '', 'rose'])
 
+        # The label of a lying bottle is read and shown upright, whichever way it lies.
+        for way in (1, -1):
+            page.js("$('dialog').close(); slot(0).click()")
+            page.js("""const canvas = Object.assign(document.createElement('canvas'), { width: 1200, height: 900 }), c = canvas.getContext('2d');
+              c.fillStyle = '#222'; c.fillRect(0, 0, 1200, 900); c.translate(600, 450); c.rotate(WAY * Math.PI / 2); c.fillStyle = '#eee'; c.beginPath();
+              c.ellipse(0, -200, 270, 60, 0, Math.PI, 0); c.ellipse(0, 300, 270, 60, 0, 0, Math.PI, true); c.fill();
+              c.fillStyle = '#222'; c.textAlign = 'center'; c.font = '90px serif'; c.fillText('TAVEL', 0, 0); c.font = '70px serif'; c.fillText('2021', 0, 150);
+              canvas.toBlob((blob) => { const input = document.querySelectorAll('dialog input[type=file]')[1], data = new DataTransfer();
+                data.items.add(new File([blob], 'lying.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change')); });""".replace('WAY', str(way)))
+            browser.wait(f"{STATUS}.startsWith('Champs remplis')", 'the lying label to be read', 60)
+            equal(page.js("const f = $('dialog form').elements; return [f.appellation.value, f.vintage.value]"), ['Tavel', '2021'])
+            # Upright, the vintage is low on this label, and nothing is as high.
+            equal(page.js("""const c = $('dialog .photo canvas'), dark = (from) => {
+              const { data } = c.getContext('2d').getImageData(c.width / 4, c.height * from, c.width / 2, c.height * 0.12);
+              return data.filter((v, i) => i % 4 === 0 && v < 100).length > 100; };
+              return [dark(0.72), dark(0.16)]"""), [True, False])
+
         # Wines of the reference list are suggested, from a photo or while typing. Only a tap fills in the form.
         rows = "[...document.querySelectorAll('.suggestions:not([hidden]) .row')]"
         page.js(PHOTO + "$('dialog').close(); slot(0).click(); photo([['CHATEAU MARGAUX', 70], ['MARGAUX', 60], ['2015', 60]])")

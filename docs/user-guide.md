@@ -110,7 +110,9 @@ its bottles, in the cellar and consumed, and its average rating. From a bottle, 
 - **Label shown flat**: when the app finds the label in the photo, it crops it and flattens it. Tick "Keep the whole photo" if you
   prefer the bottle: only one of the two is saved. Show the whole label, without fingers on it, with
   even light and some glass around it. When its edges are not clear, the whole photo is kept. A label made of several colors can
-  lose a part: check the picture before saving. What goes behind the bottle stays missing.
+  lose a part: check the picture before saving. The label of a lying bottle is
+  turned upright by reading it, which takes a few more seconds and downloads the photo reader the first time. What goes behind the
+  bottle stays missing.
 - **Photos on the other devices**: with synchronization, each device downloads all the photos, about 0.1 to 0.2 MB each, after
   the cellar itself. They then show without a connection. A deleted photo goes away everywhere, but stays in the history of the
   private repository. Devices with an earlier version of the app do not show photos, and lose nothing.

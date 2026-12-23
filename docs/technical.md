@@ -228,8 +228,10 @@ typed or photographed, then kept by the service worker.
    bottle the label goes.
 3. Unroll this part of a cylinder.
 
-If no label is found, the same is tried with rows and columns swapped, for a lying bottle. The result stays lying: which way to turn
-it is unknown.
+The same is done with rows and columns swapped, for a lying bottle: the sides are straight and the other edges are arcs, so the right
+way fits better. For a lying bottle, `photo.js` then has the
+text read both ways, and keeps the way that gives the most letters: upside down, the reader finds almost nothing. This text also fills
+in the form. If the reader is not available, the label stays lying.
 
 The label is refused, and the whole photo kept, if a side is cut by the photo, if the edges are not lines and arcs, if they are not
 sharp, if paper seems to go on beyond them (a reflection), or if the shape is unlikely. A wrong label would be worse than none.

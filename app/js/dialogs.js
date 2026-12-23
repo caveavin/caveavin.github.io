@@ -158,9 +158,10 @@ function openPhoto(wineId, side, back) {
   };
   const confirm = button(t('common.save'), save, 'primary wide');
   confirm.hidden = true;
-  const buttons = photoButtons(async (chosen) => {
+  const buttons = photoButtons(async (chosen, say) => {
     confirm.hidden = true;
-    const flat = await choice.offer(chosen);
+    const flat = await choice.offer(chosen, () => say(t('label.reading')));
+    say('');
     if (!flat) return void await save(); // nothing to choose
     current?.remove();
     confirm.hidden = false;
@@ -198,14 +199,16 @@ function photoChoice() {
   return {
     node,
     read,
-    // Returns whether there is a choice.
-    offer: async (/** @type {File} */ file) => {
+    // Returns the label if it was found: then, there is a choice.
+    offer: async (/** @type {File} */ file, reading = () => {}) => {
       node.hidden = true;
-      [whole, flat] = [await reduce(file), await flatten(file).catch(() => null)];
+      whole = await reduce(file);
+      const found = await flatten(file, reading).catch(() => null);
+      flat = found?.photo ?? null;
       box.checked = false;
       if (flat) await show();
       node.hidden = !flat;
-      return Boolean(flat);
+      return found;
     },
   };
 }
@@ -388,12 +391,13 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
   scan && photoButtons(async (file, say) => {
     say(t('label.reading'));
     keeping.hidden = true;
+    let flat = null;
     if (keep) {
-      await choice.offer(file);
+      flat = await choice.offer(file);
       kept.checked = true;
       keeping.hidden = false;
     }
-    const lines = mend(await readPhoto(file));
+    const lines = mend(flat?.lines ?? await readPhoto(file));
     if (!form.isConnected) return;
     const found = readLabel(lines);
     // Another photo takes back what the previous one filled in, unless it was corrected by hand.
