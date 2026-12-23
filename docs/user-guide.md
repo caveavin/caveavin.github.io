@@ -76,6 +76,9 @@ Update every device before creating a cellar: an older version of the app only s
   appellations are known, even with a misread letter. Frame the label closely and straight. Printed letters are read
   best, handwriting and very curved lines are often misread. The photo is read on the device: it is neither sent nor saved. The first time, about 32 MB are downloaded: prefer Wi-Fi. Afterwards, reading
   may still need a connection to start, depending on the browser.
+- **Suggested wines**: after a photo, or while you type the name or the estate, the app offers up to three French wines from
+  a reference list. Tap one to fill in the name, estate, appellation and color, or ignore them. The list, about 0.5 MB, is
+  downloaded the first time. Nothing you type is sent.
 - **View or edit**: tap a bottle, then "Edit". The less common fields are under "More details".
 - **Edit the other bottles of the wine too**: a box in the form, checked at first, does it, even for the consumed ones.
   Prices and notes are only copied if you change them. Uncheck the box to change this bottle only: with another vintage,

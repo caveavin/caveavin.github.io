@@ -6,6 +6,7 @@ import { t } from './i18n.js';
 import { readLabel } from './label.js';
 import * as cave from './model.js';
 import { readPhoto } from './photo.js';
+import { readWines, suggest } from './wines.js';
 import { isRepo } from './sync.js';
 
 const heading = (/** @type {string} */ title, /** @type {string} */ detail = '') => el('hgroup', {}, el('h2', { textContent: title }), detail && el('p', { textContent: detail }));
@@ -241,6 +242,7 @@ function openWineForm({ title, current, before = [], known = [], scan = false, q
     input('appellation', t('bottle.appellation')),
     ...more(input),
     el('label', { className: 'field', textContent: notesText }, el('textarea', { name: 'notes', rows: 3, value: current.notes ?? '' })));
+  const suggestions = el('fieldset', { className: 'suggestions', hidden: true });
   const top = heading(title);
   if (known.length) {
     // The keyboard of the phone must not cover the wines to choose from. Without another element to focus, the browser
@@ -265,9 +267,11 @@ function openWineForm({ title, current, before = [], known = [], scan = false, q
     filled.clear();
     for (const [name, value] of Object.entries(found)) filled.set(name, { previous: field(name).value, value: String(value) });
     set(found);
+    propose(lines.map(({ text }) => text), found.color);
     return filled.size > 0;
   }),
   input('name', t('bottle.name'), 'text', { required: true, autofocus: !known.length }),
+  suggestions,
   el('fieldset', { className: 'choices' },
     el('legend', { textContent: t('bottle.color') }),
     ...cave.COLORS.map((color) => el('label', { className: 'chip' },
@@ -289,9 +293,55 @@ function openWineForm({ title, current, before = [], known = [], scan = false, q
     for (const [name, value] of Object.entries(values)) field(name).value = value;
     if (values.producer || values.appellation || values.grapes || values.drinkFrom || values.drinkTo) hidden.open = true;
   };
+  // Wines of the reference list, close to what was read or typed. Only a tap fills in the form.
+  let latest = 0;
+  /**
+   * @param {string[]} lines
+   * @param {string} [color]
+   */
+  const propose = async (lines, color) => {
+    const turn = ++latest;
+    const list = await knownWines();
+    if (turn !== latest || !form.isConnected) return; // something else was typed meanwhile
+    const wines = list ? suggest(list, lines, color) : [];
+    suggestions.hidden = !wines.length;
+    suggestions.replaceChildren(el('legend', { textContent: t('suggest.title') }), ...wines.map((wine) => el('button', {
+      type: 'button', className: 'row', onclick: () => {
+        const values = { name: wine.name, producer: wine.producer, appellation: wine.appellation, ...(wine.color && { color: wine.color }) };
+        // Another photo takes them back too.
+        for (const [name, value] of Object.entries(values)) filled.set(name, { previous: filled.get(name)?.previous ?? field(name).value, value });
+        set(values);
+        suggestions.hidden = true;
+      },
+    }, el('span', { className: `dot ${wine.color || 'autre'}` }), el('span', { className: 'text' }, el('span', { className: 'name', textContent: wine.name }),
+      el('small', { textContent: [wine.producer, wine.appellation, wine.color && t(`color.${wine.color}`)].filter(Boolean).join(' · ') })))));
+  };
+  if (scan) {
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let timer;
+    form.addEventListener('input', ({ target }) => {
+      if (!['name', 'producer', 'appellation'].includes(/** @type {HTMLInputElement} */ (target).name)) return;
+      clearTimeout(timer);
+      latest++;
+      timer = setTimeout(() => {
+        const typed = ['name', 'producer', 'appellation'].map((name) => field(name).value.trim());
+        if (typed[0].length + typed[1].length >= 4) propose(typed.filter(Boolean));
+        else suggestions.hidden = true;
+      }, 400);
+    });
+  }
   // An invalid field must be visible for the browser to explain the problem.
   form.addEventListener('invalid', (e) => { if (hidden.contains(/** @type {Node} */ (e.target))) hidden.open = true; }, true);
   showDialog(form);
+}
+
+// The reference list, about 0.5 MB to download, is only loaded when it is needed. Without it, the form works as usual.
+/** @type {Promise<ReturnType<typeof readWines> | null> | null} */
+let wineList = null;
+function knownWines() {
+  wineList ??= fetch('wines.txt').then((response) => (response.ok ? response.text().then(readWines) : null)).catch(() => null)
+    .then((list) => { if (!list) wineList = null; return list; }); // tried again next time
+  return wineList;
 }
 
 // Two buttons, because a phone that offers to choose a photo does not always offer to take one.

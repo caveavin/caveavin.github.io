@@ -184,6 +184,10 @@ input[type="number"] { appearance: textfield; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; align-items: end; }
 .pair > :only-child { grid-column: 1 / -1; }
 fieldset { min-width: 0; margin: 0 0 .75rem; padding: 0; border: 0; }
+.suggestions .row { min-height: 3.25rem; background: var(--bg); text-align: left; }
+.suggestions .row:first-of-type { border-radius: 1rem 1rem 0 0; border-top: 0; }
+.suggestions .row:last-of-type { border-radius: 0 0 1rem 1rem; }
+.suggestions .row:only-of-type { border-radius: 1rem; }
 legend { padding: 0 0 .4rem .25rem; font-size: .85rem; color: var(--soft); }
 .choices { display: flex; flex-wrap: wrap; gap: .5rem; }
 .chip input, .star input { position: absolute; opacity: 0; pointer-events: none; }

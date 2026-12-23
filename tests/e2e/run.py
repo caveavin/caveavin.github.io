@@ -663,6 +663,19 @@ def label_photo(browser):
         equal(page.js("const f = $('dialog form').elements; return [f.producer.value, f.appellation.value, f.vintage.value, f.color.value]"),
               ['Domaine corrigé', 'Tavel', '', 'rose'])
 
+        # Wines of the reference list are suggested, from a photo or while typing. Only a tap fills in the form.
+        rows = "[...document.querySelectorAll('.suggestions:not([hidden]) .row')]"
+        page.js(PHOTO + "$('dialog').close(); slot(0).click(); photo([['CHATEAU MARGAUX', 70], ['MARGAUX', 60], ['2015', 60]])")
+        browser.wait(f"{rows}.length", 'the suggestions for the photo', 60)
+        page.js("$('dialog').close(); slot(0).click(); typed('dialog [name=name]', 'chateau margau', 'input')")
+        # Typing does not bubble from the helper as it does from a keyboard.
+        page.js("$('dialog [name=name]').dispatchEvent(new Event('input', { bubbles: true }))")
+        browser.wait(f"{rows}.length", 'the suggestions while typing')
+        equal(page.js(f"return [$('dialog [name=name]').value, title({rows}[0])]"), ['chateau margau', 'Château Margaux'])
+        page.js(f"{rows}[0].click()")
+        equal(page.js(f"const f = $('dialog form').elements; return [f.name.value, f.producer.value, f.appellation.value, f.color.value, {rows}.length]"),
+              ['Château Margaux', '', 'Margaux', 'rouge', 0])
+
         # A library that turned bad could reach nothing: neither a site, nor the storage, nor the page.
         page.js("""
           const attack = `const tries = { eval: async () => (0, eval)('1'), site: () => fetch('${location.origin}/index.html'), other: () => fetch('https://api.github.com/'),
