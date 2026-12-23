@@ -5,6 +5,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+### Fixed
+
+- On iPhone, the list of known wines no longer opens by itself when adding a bottle.
+  ([#59](https://github.com/caveavin/caveavin.github.io/issues/59))
+- On iPhone, the keyboard no longer hides the buttons of a form. They also stay visible in long forms, on every device.
+  ([#60](https://github.com/caveavin/caveavin.github.io/issues/60))
+
 ## 0.12.1 - 2026-12-23
 
 ### Fixed
