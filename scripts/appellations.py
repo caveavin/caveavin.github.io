@@ -17,6 +17,7 @@ from pathlib import Path
 
 MODULE = Path(__file__).resolve().parent.parent / 'app' / 'js' / 'appellations.js'
 PAGE = 'https://www.data.gouv.fr/datasets/aires-et-produits-aoc-aop-et-igp'
+LICENSE = 'https://www.etalab.gouv.fr/wp-content/uploads/2014/05/Licence_Ouverte.pdf'
 ADDRESS = 'https://static.data.gouv.fr/resources/aires-et-produits-aoc-aop-et-igp/20251009-122906/2025-03-10-comagri-aires-produits.csv'
 FINGERPRINT = 'cfb8bf41a8a9ff5bd5eb4888b8698a6b169b8c865a15e0247fc8eff35f5b0fc8'
 DATE = '2025-03-10'
@@ -95,6 +96,7 @@ def main():
     MODULE.write_text(f"""// Written by scripts/appellations.py: do not edit.
 // Source: Institut national de l'origine et de la qualité (INAO), "Aires et produits AOC/AOP et IGP", {DATE}, Licence Ouverte.
 // {PAGE}
+// {LICENSE}
 // Changes: wines only, without the named places of the crus.
 
 // By color, when the list gives a single one.

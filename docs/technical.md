@@ -3,7 +3,8 @@
 ## Overview
 
 The app is a static site: HTML, CSS and JavaScript modules, with no framework and
-nothing to compile. The only dependency reads photos, in a sandbox.
+nothing to compile. The only dependency reads photos, in a sandbox. The names of the French appellations are
+open data, generated once and kept in the repository.
 Before deploying, `scripts/vendor.py` downloads the files of this dependency. The rest of `app/` is deployed as is.
 
 | Path | Role |
@@ -11,7 +12,7 @@ Before deploying, `scripts/vendor.py` downloads the files of this dependency. Th
 | `app/index.html`, `app/style.css` | Page structure, Content-Security-Policy and styles |
 | `app/sw.js` | Service worker: network first, cache when offline |
 | `app/js/` | JavaScript modules, described below |
-| `app/ocr/` | Reading of the photo of a label, in a sandbox. `vendor/` holds the only third-party files |
+| `app/ocr/` | Reading of the photo of a label, in a sandbox. `vendor/` holds the only third-party code |
 | `tests/` | Unit tests, run in the browser or with Node.js |
 | `tests/e2e/` | End-to-end tests in the real Chrome, Firefox and Safari. `browsers.py` drives them |
 | `scripts/vendor.py` | Downloads the third-party files of `app/ocr/vendor/`, and refuses any that is not the expected one |
@@ -170,7 +171,8 @@ a file, change its address in the script and its fingerprint in `photo.js`, then
 ### Appellations
 
 `appellations.js` holds the French wine appellations of INAO, from
-[Aires et produits AOC/AOP et IGP](https://www.data.gouv.fr/datasets/aires-et-produits-aoc-aop-et-igp) (Licence Ouverte, March 2025).
+[Aires et produits AOC/AOP et IGP](https://www.data.gouv.fr/datasets/aires-et-produits-aoc-aop-et-igp) (March 2025),
+under the [Licence Ouverte](https://www.etalab.gouv.fr/wp-content/uploads/2014/05/Licence_Ouverte.pdf): the source and its date have to be named, which `appellations.js`, "About" and the README do.
 `scripts/appellations.py` writes it from a pinned version, without the other products or the named places of the crus: a place such
 as "Les Teurons" is more useful as the name of the wine.
 

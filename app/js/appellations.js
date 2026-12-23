@@ -1,6 +1,7 @@
 // Written by scripts/appellations.py: do not edit.
 // Source: Institut national de l'origine et de la qualité (INAO), "Aires et produits AOC/AOP et IGP", 2025-03-10, Licence Ouverte.
 // https://www.data.gouv.fr/datasets/aires-et-produits-aoc-aop-et-igp
+// https://www.etalab.gouv.fr/wp-content/uploads/2014/05/Licence_Ouverte.pdf
 // Changes: wines only, without the named places of the crus.
 
 // By color, when the list gives a single one.
