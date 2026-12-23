@@ -831,6 +831,21 @@ def back_label(browser):
         page.js("press('Étiquette arrière'); press('Lire les cépages et la garde')")
         browser.wait("document.querySelector('dialog [role=status]')?.textContent.startsWith('Rien à ajouter')", 'nothing new to be found', 60)
 
+        # On a dark label, a light sticker without anything useful is cut out: the whole photo is then read.
+        page.js("$('dialog').close(); tab('plan'); slot(1).click()")
+        page.js(PHOTO + "photo([['TAVEL', 90], ['2021', 60]])")
+        browser.wait(f"{STATUS}.startsWith('Champs remplis')", 'the front label to be read', 60)
+        page.js("""press("Ajouter l'étiquette arrière"); const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 1200 }), c = canvas.getContext('2d');
+          c.fillStyle = '#222'; c.fillRect(0, 0, 900, 1200); c.fillStyle = '#eee'; c.beginPath();
+          c.ellipse(450, 600, 270, 60, 0, Math.PI, 0); c.ellipse(450, 1000, 270, 60, 0, 0, Math.PI, true); c.fill();
+          c.textAlign = 'center'; c.font = '60px serif'; c.fillText('Merlot 60%', 450, 200); c.fillText('Cabernet Franc 40%', 450, 350);
+          canvas.toBlob((blob) => { const input = document.querySelectorAll('dialog input[type=file]')[3], data = new DataTransfer();
+            data.items.add(new File([blob], 'dark.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change')); });""")
+        browser.wait("document.querySelectorAll('dialog .grapes > div').length", 'the whole photo to be read', 60)
+        equal(page.js(state)[0], ['Merlot 60', 'Cabernet franc 40'])
+        equal(page.js("return document.querySelectorAll('dialog .back .choice button').length"), 2)
+
+
 
 def label_photo(browser):
     folder = Path(tempfile.mkdtemp(prefix='cave-e2e-photo-'))
