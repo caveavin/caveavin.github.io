@@ -1,8 +1,8 @@
 // The photo reader: its published files, its sandbox and what is accepted from it.
 import { fingerprint } from '../app/js/album.js';
-import { checkLines, FILES } from '../app/js/photo.js';
+import { checkLines, FILES, withoutDescriptions } from '../app/js/photo.js';
 import { decode, findLines } from '../app/ocr/reader.js';
-import { equal, read, readBytes, test, throws } from './harness.js';
+import { equal, read, readBytes, rejects, test, throws } from './harness.js';
 
 await test('the third-party files are the expected ones, with their licenses', async () => {
   for (const [name, expected] of Object.values(FILES)) equal([name, await fingerprint(await readBytes(`../app/ocr/vendor/${name}`))], [name, expected]);
@@ -62,4 +62,12 @@ await test('repeated letters are merged unless separated', () => {
   const { text, confidence } = decode(steps.flat(), steps.length, ['', 'a', 'b']);
   equal([text, confidence.toFixed(1)], ['aab', '0.8']);
   equal(decode([1, 0, 0], 1, ['', 'a', 'b']), { text: '', confidence: 0 });
+});
+await test('a kept photo loses its descriptions, and nothing else', async () => {
+  const block = (kind, text) => [0xFF, kind, 0, text.length + 2, ...new TextEncoder().encode(text)];
+  const image = [0xFF, 0xDA, 0, 2, 1, 0xFF, 0, 0xFF, 0xE1, 9, 0xFF, 0xD9]; // bytes of the image that look like a block stay
+  const needed = [...block(0xE0, 'JFIF'), ...block(0xE2, 'ICC_PROFILE'), ...block(0xDB, 'tables')];
+  const file = [0xFF, 0xD8, ...block(0xE0, 'JFIF'), ...block(0xE1, 'Exif 2001:02:03'), ...block(0xE2, 'ICC_PROFILE'), ...block(0xED, 'IPTC'), ...block(0xFE, 'note'), ...block(0xDB, 'tables'), ...image];
+  equal([...new Uint8Array(await withoutDescriptions(new Uint8Array(file).buffer))], [0xFF, 0xD8, ...needed, ...image]);
+  for (const bad of [[], [1, 2, 3], [0xFF, 0xD8], file.slice(0, 20)]) await rejects((async () => withoutDescriptions(new Uint8Array(bad).buffer))(), 'photo');
 });
