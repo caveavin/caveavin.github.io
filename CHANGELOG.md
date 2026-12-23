@@ -5,15 +5,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+## 0.14.0 - 2026-12-23
+
 ### Added
 
-- Two photos per wine, the front and back labels, synchronized with the cellar. The photo read to fill in the add form can be
-  kept as the front one, and a photo of the back label added there. A deleted photo is erased from every device and from the files of the data repository, but stays in
-  its history. Exports do not contain the photos.
+- Two photos per wine, the front and back labels, synchronized with the cellar. They can be taken in the add form, where the
+  front one also fills in the fields. A deleted photo is erased from every device and from the files of the data repository, but
+  stays in its history. Exports do not contain the photos.
   ([#12](https://github.com/caveavin/caveavin.github.io/issues/12))
-
-- The label is cropped from its photo and shown flat, as if it were off the bottle. That of a lying
-  bottle is turned upright, and its text is read. The whole photo can be kept instead.
+- The label is cropped from its photo and shown flat, as if it were off the bottle. That of a lying bottle is turned upright, and
+  its text is read. The whole photo can be kept instead.
   ([#93](https://github.com/caveavin/caveavin.github.io/issues/93))
 
 ### Changed
