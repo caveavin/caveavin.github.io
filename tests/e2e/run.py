@@ -159,6 +159,24 @@ def everyday_use(browser):
         equal(page.js("return [$('dialog').open, $('main .section').textContent]"), [True, 'février 2024'])
         page.js("press('Annuler')")
 
+        # A bottle given away is in the same list, but is not counted as consumed. The date and the occasion can be corrected.
+        page.js("tab('plan'); slot(2).click(); press(\"J'ai offert cette bouteille\"); $('dialog input:not([type])').value = 'Anniversaire'; press('Valider'); tab('history')")
+        given = "[...document.querySelectorAll('main .drunk')].find((r) => r.querySelector('.given'))"
+        equal(page.js("const g = " + given + "; return [$('#count').textContent, g.textContent.includes('Anniversaire'), g.textContent.includes('Offerte')]"), ['7 bouteilles', True, True])
+        page.js(given + ".click(); press(\"Modifier la date ou l'occasion\"); " + day + ".value = '2024-01-31'; $('dialog input:not([type])').value = 'Mariage'; press('Enregistrer')")
+        equal(page.js("return [...document.querySelectorAll('main .section')].map((s) => s.textContent)"), ['février 2024', 'janvier 2024'])
+        equal(page.js("tab('list'); return [...document.querySelectorAll('main .row')].find((r) => r.textContent.includes('Domaine Fictif')).querySelector('.amount').textContent"), 'à boire4 en cave1 consommée1 offerte★ 4')
+
+        # Drunk or given by mistake: both come back.
+        for left in (1, 0):
+            page.js("tab('history'); $('main .drunk').click(); press('Remettre en cave')")
+            page.confirm('Remettre en cave')
+            equal(page.js("return document.querySelectorAll('main .drunk').length"), left)
+        equal(page.js("tab('plan'); return [$('#count').textContent, document.querySelectorAll('main .bottle').length]"), ['9 bouteilles', 2])
+        # As before: one drunk, the other in its slot.
+        page.js("$('main .bottle').click(); press('Ranger dans la cave'); slot(2).click(); $('main .bottle').click(); press(\"J'ai bu cette bouteille\"); $('dialog .star:nth-of-type(5) input').click(); press('Valider')")
+        equal(page.js("return [$('#count').textContent, document.querySelectorAll('main .bottle').length]"), ['8 bouteilles', 0])
+
         # The name search is in the list, the filters are in the list and on the map.
         page.js("tab('list'); typed('#search', 'imagin', 'input')")
         equal(page.js("return [document.querySelectorAll('main .row').length, $('main .section').textContent]"), [1, '3 en cave'])
@@ -269,7 +287,7 @@ def everyday_use(browser):
 
         # Identical bottles are edited together, unless the box is unchecked.
         page.js("slot(2).click(); press('Modifier')")
-        equal(page.js("return $('dialog .check').textContent"), 'Modifier aussi les 5 autres bouteilles de ce vin (dont 1 consommée)')
+        equal(page.js("return $('dialog .check').textContent"), 'Modifier aussi les 5 autres bouteilles de ce vin (dont 1 déjà sortie)')
         page.js("$('dialog [name=appellation]').value = 'Ici'; $('dialog [name=all]').click()")
         equal(page.js("const off = $('dialog [name=drinkTo]').disabled; press('Enregistrer'); return off"), True)
         page.js("slot(3).click(); press('Modifier'); $('dialog [name=appellation]').value = 'Partout'; press('Enregistrer')")

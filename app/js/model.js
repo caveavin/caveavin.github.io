@@ -70,6 +70,7 @@ function describe(state, bottles) {
 
 /** @param {Cellar} state */
 export const stock = (state) => describe(state, stored(state));
+// The bottles that left the cellar, drunk or given away.
 /** @param {Cellar} state */
 export const history = (state) => describe(state, state.bottles.filter((b) => !b.deletedAt && b.consumedAt))
   .sort((a, b) => compare(b.consumedAt ?? '', a.consumedAt ?? ''));
@@ -94,10 +95,10 @@ export function bottleAt(state, shelfId, level, slot) {
  */
 export function wines(state) {
   /** @type {Map<string, WineView>} */
-  const views = new Map(state.wines.map((wine) => [wine.id, { wine, stock: [], drunk: [] }]));
+  const views = new Map(state.wines.map((wine) => [wine.id, { wine, stock: [], drunk: [], given: [] }]));
   for (const bottle of stock(state)) views.get(bottle.wineId)?.stock.push(bottle);
-  for (const bottle of history(state)) views.get(bottle.wineId)?.drunk.push(bottle);
-  return [...views.values()].filter((view) => view.stock.length || view.drunk.length);
+  for (const bottle of history(state)) views.get(bottle.wineId)?.[bottle.given ? 'given' : 'drunk'].push(bottle);
+  return [...views.values()].filter((view) => view.stock.length || view.drunk.length || view.given.length);
 }
 
 // The average of the ratings given, or null.
@@ -342,7 +343,46 @@ export function drinkBottle(state, id, rating = null, comment = '', day = localD
   stamp(bottle);
 }
 
-// Corrects the day a bottle was drunk.
+// Versions before 0.15 do not know "given": they show the bottle as drunk, without a rating.
+/**
+ * @param {Cellar} state
+ * @param {string} id
+ * @param {string} comment for whom, or for what occasion
+ * @param {string} day such as "2026-12-31"
+ */
+export function giveBottle(state, id, comment = '', day = localDay()) {
+  drinkBottle(state, id, null, comment, day);
+  findBottle(state, id).given = true;
+}
+
+/**
+ * @param {Cellar} state
+ * @param {string} id
+ * @param {string} comment
+ * @param {string} day
+ */
+export function changeGift(state, id, comment, day) {
+  if (!findBottle(state, id).given) throw new AppError('noBottle');
+  changeDrinkDate(state, id, day);
+  assign(findBottle(state, id), { comment: String(comment).trim() });
+}
+
+// Undoes "drinkBottle" and "giveBottle". The slot may have been taken since: the bottle comes back unplaced.
+/**
+ * @param {Cellar} state
+ * @param {string} id
+ */
+export function putBack(state, id) {
+  const bottle = findBottle(state, id);
+  if (!bottle.consumedAt) throw new AppError('noBottle');
+  delete bottle.consumedAt;
+  delete bottle.given;
+  delete bottle.rating;
+  delete bottle.comment;
+  stamp(bottle);
+}
+
+// Corrects the day a bottle was drunk or given.
 /**
  * @param {Cellar} state
  * @param {string} id

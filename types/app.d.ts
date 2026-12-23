@@ -21,13 +21,14 @@ interface Wine extends WineDetails { id: string; notes: string; updatedAt: strin
 /** A bottle as saved: its name, vintage... are those of its wine. */
 interface Bottle {
   id: string; wineId: string; price: number | null; notes: string; position: Position | null; updatedAt: string;
-  consumedAt?: string; rating?: number | null; comment?: string; deletedAt?: string;
+  /** When it left the cellar: drunk, or given away if "given" is true. */
+  consumedAt?: string; given?: boolean; rating?: number | null; comment?: string; deletedAt?: string;
 }
 
 /** A bottle as displayed, with the details of its wine. */
 interface BottleView extends Bottle, WineDetails { wineNotes: string }
 
-interface WineView { wine: Wine; stock: BottleView[]; drunk: BottleView[] }
+interface WineView { wine: Wine; stock: BottleView[]; drunk: BottleView[]; given: BottleView[] }
 
 /** A wine to buy. "price" is the maximum price. */
 interface Wish extends Omit<BottleDetails, 'drinkFrom' | 'drinkTo' | 'grapes'> {
