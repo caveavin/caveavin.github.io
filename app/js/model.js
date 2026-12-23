@@ -189,11 +189,12 @@ export function freeSlots(state, from = null) {
  * @param {Fields} fields
  * @param {number} quantity
  * @param {Position | null} from
+ * @param {string[]} read fields read on a label and left as they were: they never replace what is known of the wine
  */
-export function addBottles(state, fields, quantity = 1, from = null) {
+export function addBottles(state, fields, quantity = 1, from = null, read = []) {
   const data = clean(fields);
   checkQuantity(quantity);
-  const wineId = wineFor(state, data).id;
+  const wineId = wineFor(state, data, read).id;
   const slots = from ? freeSlots(state, from) : [];
   /** @type {Bottle[]} */
   const added = [];
@@ -241,21 +242,29 @@ function assign(item, data) {
  * @param {Wine} known
  * @param {WineDetails} data
  */
-const completed = (known, data) => ({
-  drinkFrom: data.drinkFrom ?? known.drinkFrom, drinkTo: data.drinkTo ?? known.drinkTo, grapes: data.grapes ?? known.grapes, town: data.town ?? known.town, pairings: data.pairings ?? known.pairings,
-});
+const completed = (known, data) => {
+  const [drinkFrom, drinkTo] = [data.drinkFrom ?? known.drinkFrom, data.drinkTo ?? known.drinkTo];
+  // A new year that contradicts the other one replaces both.
+  const years = drinkFrom && drinkTo && drinkFrom > drinkTo ? { drinkFrom: data.drinkFrom, drinkTo: data.drinkTo } : { drinkFrom, drinkTo };
+  return { ...years, grapes: data.grapes ?? known.grapes, town: data.town ?? known.town, pairings: data.pairings ?? known.pairings };
+};
 
 // The known wine with these details, or a new one. The other details complete or replace the known ones.
 /**
  * @param {Cellar} state
  * @param {BottleDetails} data
+ * @param {string[]} read as for "addBottles"
  */
-function wineFor(state, data) {
+function wineFor(state, data, read = []) {
   const key = wineKey(data);
   const same = state.wines.filter((w) => wineKey(w) === key);
   const known = same.find((w) => bottlesOf(state, w.id).length) ?? same[0];
   if (known) {
-    assign(known, completed(known, data));
+    /** @type {Record<string, any>} */
+    const values = { ...data };
+    const dated = known.drinkFrom || known.drinkTo; // both years go together
+    for (const field of read) if (field.startsWith('drink') ? dated : known[/** @type {keyof Wine} */ (field)]) values[field] = null;
+    assign(known, completed(known, /** @type {BottleDetails} */ (values)));
     return known;
   }
   // The id may belong to a wine that was renamed since.

@@ -28,7 +28,7 @@ function townAt(rest) {
   if (!name) return '';
   const local = name.slice(0, flat(name).match(COUNTRY)?.index ?? name.length);
   const town = local.slice(0, flat(local).match(DEPARTMENT)?.index ?? local.length);
-  return town.length > 1 && town.length <= 45 && !/^((la|le|les|l'|notre) ?)?(propriete|main|caves?|vigne|domaine|chateau|clos|france|produit)\b|^saint.?$/.test(flat(town)) ? tidy(town) : '';
+  return town.length > 1 && town.length <= 45 && !/^((la|le|les|l'|notre) ?)?(propriete|main|caves?|vigne|domaine|chateau|clos|france|produit|bouteilles?|bottles?|exemplaires|magnums?|cols|rouges?|blancs?|roses?|brut|vins?|red|white)\b|^saint.?$/.test(flat(town)) ? tidy(town) : '';
 }
 
 // The town of the estate. The address of a merchant or a bottler says nothing about it.
@@ -42,7 +42,7 @@ export function readTown(label) {
   for (let i = 0; i < lines.length; i++) {
     const line = flat(lines[i]);
     for (const { index, 0: found, 1: code } of line.matchAll(POSTCODE)) {
-      if (NOT_POSTCODE.test(line.slice(0, index)) || /^(l|emb)\b/.test(found) || !code) continue;
+      if (NOT_POSTCODE.test(line.slice(0, index)) || /^(l|emb)(?![a-z])/.test(found) || !code) continue;
       // "Cedex" is for the mail of a company.
       if (sold(above(i, index)) || /\bcedex\b/.test(line.slice(index))) continue;
       const town = townAt(lines[i].slice(index + found.length));
@@ -58,7 +58,7 @@ export function readTown(label) {
       if (town) return town;
     }
     // "Ville Fictive - Hérault 34000"
-    const town = /^[a-z' -]{3,45}[ ,-][\do]{5}$/.test(flat(lines[i])) && ESTATE.test(above(i, 0)) && !sold(above(i, 0)) && townAt(lines[i]);
+    const town = /^[a-z' -]{3,45}[ ,-][\do]{5}$/.test(flat(lines[i])) && ESTATE.test(above(i, 0)) && !sold(above(i, 0)) && townAt(lines[i].replace(/^.* [àÀaA] /, ''));
     if (town) return town;
   }
   // "Vignerons à Ville Fictive"
@@ -80,6 +80,9 @@ const SERVED = [
 const FOOD = new RegExp(String.raw`\b(?:viandes?|b(?:oe|œ)ufs?|agneau|veau|porc|canard|volailles?|poulet|dinde|gibiers?|grillades?|barbecue|charcuteries?|poissons?|saumon|crustaces?|fruits de mer|entrecotes?|coquillages?|huitres?|sushis?|fromages?|chevre|desserts?|chocolat|tartes?|salades?|legumes|pates|pizzas?|risotto|plats?|cuisine|aperitif|foie gras|magret|gigot|rotis?|champignons?|truffes?|tapas|`
   + String.raw`meats?|beef|lamb|veal|pork|duck|poultry|chicken|game|fish|salmon|seafood|shellfish|oysters?|cheeses?|chocolate|pasta|salads?|vegetables|appetizers?|aperitif|steaks?|dishes|stews?)\b`);
 const ARTICLES = /^(?:(?:une?|des|du|de|la|les?|vos|tous|toutes|toute|all|kinds of|a|an|the|with)\b ?|[ld]'|[ ,:-]+)+/;
+// The smell and taste of the wine itself.
+const TASTE = /\b(?:notes?|aromes?|nez|bouche|palate|aromas?|nose|flavou?rs?|finish|hints?)\b/;
+const AROMA = /\b(?:fruits?(?! de mer)|epices?|spices?|vanille|vanilla|fleurs?|cerises?|cassis|mures?|berr(?:y|ies)|cuir|reglisse|tabac|cacao)\b/;
 // Where the sentence moves on to something else.
 const NEXT = /[ ,-]*\b(?:a boire|a deguster|a servir|servir (?:a|entre|frais)|servi (?:a|entre|frais)|potentiel|garde|temperature|contient|mis en bouteille|alc|serve at|drink|best|entre \d|a \d)\b/;
 const LONGEST = 120;
@@ -96,6 +99,7 @@ const sentences = (lines) => lines.reduce((text, line) => {
 // "Fruits de mer, poissons, fromages", without anything that announces it.
 /** @param {string} line */
 const isMenu = (line) => {
+  if (TASTE.test(line) || AROMA.test(line)) return false;
   const items = line.split(/[,•·]| - /).map((item) => item.trim());
   return items.length > 2 && items.every((item) => /^[a-z' ]+$/.test(item) && item.split(' ').length < 4) && items.filter((item) => FOOD.test(item)).length >= items.length / 2;
 };
@@ -111,7 +115,7 @@ export function readPairings(label) {
       const start = found.index + found[0].length;
       let rest = plain.slice(start).split(/[.;!?]/)[0];
       rest = rest.slice(0, rest.match(NEXT)?.index ?? rest.length);
-      if (!FOOD.test(rest)) continue;
+      if (!FOOD.test(rest) || TASTE.test(rest)) continue;
       const skipped = rest.match(ARTICLES)?.[0].length ?? 0;
       let pairing = text.slice(start + skipped, start + rest.length).trim().replace(/[ ,:-]+$/, '');
       if (pairing.length > LONGEST) pairing = pairing.slice(0, LONGEST).replace(/[ ,][^ ,]*$/, '');

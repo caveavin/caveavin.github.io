@@ -109,6 +109,17 @@ await test('town and food pairings: optional, shared by the bottles of a wine, a
   cave.updateWine(c, c.wines[0].id, { ...wine, town: '', pairings: 'Gibier' });
   equal([c.wines[0].town, c.wines[0].pairings], [null, 'Gibier']);
 });
+await test('what is read on a label never replaces what is known of a wine', () => {
+  const c = cave.createCellar(1, 8);
+  const known = { ...wine, grapes: [{ name: 'Syrah', percent: 100 }], drinkFrom: 2028, drinkTo: 2035 };
+  cave.addBottles(c, known);
+  cave.addBottles(c, { ...wine, grapes: [{ name: 'Gamay' }], drinkTo: 2025, town: 'Fictive' }, 1, null, ['grapes', 'drinkFrom', 'drinkTo', 'town']);
+  const [{ grapes, drinkFrom, drinkTo, town }] = c.wines;
+  equal([grapes[0].name, drinkFrom, drinkTo, town], ['Syrah', 2028, 2035, 'Fictive']);
+  // Typed by hand, it does. A window is never reversed.
+  cave.addBottles(c, { ...wine, grapes: [{ name: 'Gamay' }], drinkTo: 2025 });
+  equal([c.wines.length, c.wines[0].grapes[0].name, c.wines[0].drinkFrom, c.wines[0].drinkTo], [1, 'Gamay', null, 2025]);
+});
 await test('grape varieties: filter and search, whatever the capitals and accents', () => {
   const c = cave.createCellar(1, 8);
   const [a] = cave.addBottles(c, { ...wine, grapes: [{ name: 'Mourvèdre', percent: 10 }, { name: 'Syrah' }] });

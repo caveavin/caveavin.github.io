@@ -165,6 +165,7 @@ function openPhoto(wineId, side, back) {
   const buttons = photoButtons(async (chosen, say) => {
     confirm.hidden = true;
     const flat = await choice.offer(chosen, () => say(t('label.reading')));
+    read.hidden = status.hidden = true; // they are about the previous photo
     say('');
     if (!flat) return void await save(); // nothing to choose, and the wine shows it
     current?.remove();
@@ -178,10 +179,12 @@ function openPhoto(wineId, side, back) {
     status.textContent = t('label.reading');
     try {
       const bytes = await album.get(file ?? '');
-      const found = bytes && missing(wine, readDetails(await readBack(bytes), wine));
-      if (!read.isConnected) return;
-      if (found && Object.keys(found).length) openWineEdit(wine, found);
-      else status.textContent = bytes ? t('label.nothingNew') : t('photo.missing');
+      const found = bytes && readDetails(await readBack(bytes), wine);
+      // A closed sheet keeps its content, and the cellar may have changed.
+      if (!read.isConnected || read.hidden || !$('dialog').open || store.current !== cellar) return;
+      const values = found && missing(wine, found);
+      if (values && Object.keys(values).length) openWineEdit(wine, values);
+      else status.textContent = !found ? t('photo.missing') : found.undated ? t('label.undated') : t('label.nothingNew');
     } catch (error) {
       status.textContent = errorText(error);
     } finally {
@@ -251,7 +254,9 @@ const readBack = async (photo, whole = null) => {
 /** @param {(lines: LabelLine[]) => string} use what to do with its text, or with none. Returns what to say about it */
 function backPhoto(use) {
   const choice = photoChoice();
+  let turn = 0; // to forget a photo that was removed while it was being read
   const open = (/** @type {boolean} */ opened) => {
+    turn++;
     add.hidden = opened;
     part.hidden = !opened;
     choice.node.hidden = true;
@@ -265,17 +270,18 @@ function backPhoto(use) {
     if (save) save.disabled = true;
     /** @type {Awaited<ReturnType<typeof choice.offer>>} */
     let flat;
+    const mine = turn;
     use([]); // what the previous photo said
     say(t('label.reading'));
     try {
       flat = await choice.offer(file);
-      choice.node.hidden = part.hidden;
+      choice.node.hidden = turn !== mine;
     } finally {
       if (save) save.disabled = false;
     }
     // The photo is ready, and kept even if it cannot be read.
     const lines = await readBack(flat?.photo ?? file, flat && file);
-    if (part.isConnected) say(part.hidden ? '' : use(lines));
+    if (part.isConnected) say(turn === mine ? use(lines) : '');
   });
   const part = el('fieldset', { hidden: true }, el('legend', { textContent: t('photo.back') }), buttons, choice.node,
     button(t('photo.withoutBack'), () => open(false), 'quiet wide'));
@@ -487,18 +493,22 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
   const read = { front: /** @type {LabelLine[]} */ ([]), back: /** @type {LabelLine[]} */ ([]) };
   /** @type {Record<string, string>} what was filled in, to know whether it was changed by hand since */
   let completed = {};
+  /** @type {Set<string>} what was corrected or erased by hand: only another photo fills it in again */
+  const corrected = new Set();
+  const same = (/** @type {string} */ name) => (name === 'grapes' ? JSON.stringify(grapes.read()) : field(name).value) === completed[name];
+  const untouched = () => Object.keys(completed).filter((name) => (name.startsWith('drink') ? same('drinkFrom') && same('drinkTo') : same(name)));
   const complete = (/** @type {Partial<typeof read>} */ lines = {}) => {
     Object.assign(read, lines);
-    if (JSON.stringify(grapes.read()) === completed.grapes) grapes.show({});
-    if (field('drinkFrom').value === completed.drinkFrom && field('drinkTo').value === completed.drinkTo) set({ drinkFrom: '', drinkTo: '' });
-    for (const name of /** @type {const} */ (['town', 'pairings'])) if (field(name).value === completed[name]) set({ [name]: '' });
+    if (lines.front?.length || lines.back?.length) corrected.clear();
+    else for (const name of Object.keys(completed)) if (!untouched().includes(name)) corrected.add(name);
+    for (const name of untouched()) if (name === 'grapes') grapes.show({}); else field(name).value = '';
     completed = {};
     let undated = false;
     // The back label first: it says more. The front one fills in what is left.
     for (const side of [read.back, read.front]) {
       const [drinkFrom, drinkTo] = ['drinkFrom', 'drinkTo'].map((name) => Number(field(name).value) || null);
       const found = readDetails(side, { vintage: Number(field('vintage').value) || null, color: field('color').value });
-      const { grapes: varieties, ...values } = missing({ grapes: grapes.read(), drinkFrom, drinkTo, town: field('town').value, pairings: field('pairings').value }, found);
+      const { grapes: varieties, ...values } = Object.fromEntries(Object.entries(missing({ grapes: grapes.read(), drinkFrom, drinkTo, town: field('town').value, pairings: field('pairings').value }, found)).filter(([name]) => !corrected.has(name)));
       undated ||= found.undated;
       if (varieties) {
         grapes.show({ grapes: varieties });
@@ -540,6 +550,7 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
       if (!keeping.hidden && kept.checked) fields.photo = choice.read();
       const other = back.read();
       if (other) fields.backPhoto = other;
+      fields.read = untouched();
       if (save(grapes.node.isConnected && !grapes.node.disabled ? { ...fields, grapes: grapes.read() } : fields)) closeDialog();
     },
   },
@@ -591,6 +602,10 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
     set(Object.fromEntries(WINE_FIELDS.map((name) => [name, wine[name] ?? ''])));
     grapes.show(wine);
     if (cave.grapesOf(wine).length) hidden.open = true;
+    // What the labels say completes what is known of this wine.
+    completed = {};
+    corrected.clear();
+    if (read.front.length || read.back.length) complete();
   };
   /** @param {Partial<Record<keyof WineDetails, any>>} values */
   const set = (values) => {
@@ -611,6 +626,7 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
         // Another photo takes them back too.
         for (const [name, value] of Object.entries(values)) filled.set(name, { previous: filled.get(name)?.previous ?? field(name).value, value });
         set(values);
+        if (read.front.length || read.back.length) complete();
         suggestions.hidden = true;
       },
     }, el('span', { className: `dot ${wine.color || 'autre'}` }), el('span', { className: 'text' }, el('span', { className: 'name', textContent: wine.name }),
@@ -630,8 +646,8 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
       }, 400);
     });
   }
-  // A duration is counted from the vintage.
-  form.addEventListener('change', ({ target }) => { if (/** @type {HTMLInputElement} */ (target).name === 'vintage' && (read.front.length || read.back.length)) complete(); });
+  // A duration is counted from the vintage, and "Grenache" is black or white.
+  form.addEventListener('change', ({ target }) => { if (/** @type {HTMLInputElement} */ (target).name.match(/^(vintage|color)$/) && (read.front.length || read.back.length)) complete(); });
   // An invalid field must be visible for the browser to explain the problem.
   form.addEventListener('invalid', (e) => { if (hidden.contains(/** @type {Node} */ (e.target))) hidden.open = true; }, true);
   showDialog(form);
@@ -815,7 +831,7 @@ export function openForm(bottle, position = null) {
       let wineId = '';
       const saved = attempt((state) => {
         if (bottle) cave.updateBottle(state, bottle.id, fields, Boolean(fields.all));
-        else [{ wineId }] = cave.addBottles(state, fields, Number(fields.quantity), position);
+        else [{ wineId }] = cave.addBottles(state, fields, Number(fields.quantity), position, /** @type {string[]} */ (fields.read));
       });
       if (saved) keepPhotos(wineId, { front: fields.photo, back: fields.backPhoto });
       return saved;
