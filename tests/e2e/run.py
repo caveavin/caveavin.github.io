@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""End-to-end tests in a real Firefox. Needs Python 3 and Firefox, nothing else.
+"""End-to-end tests in real browsers. Needs Python 3 and the browsers, nothing else.
+
+  run.py                 runs in every installed browser, and says which ones are missing
+  run.py chrome safari   runs in these browsers: a missing one is a failure
 
 No external network access: GitHub is replaced by a local server.
 """
@@ -14,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 
-from firefox import Firefox
+from browsers import BROWSERS
 from servers import FakeGitHub, static
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -43,22 +46,22 @@ def equal(actual, expected):
 
 
 class Page:
-    """The app in Firefox, with the helpers above available to scripts."""
+    """The app in a browser, with the helpers above available to scripts."""
 
-    def __init__(self, firefox):
-        self.firefox = firefox
+    def __init__(self, browser):
+        self.browser = browser
 
     def open(self, url):
-        self.firefox.open(url)
+        self.browser.open(url)
 
     def js(self, script):
-        return self.firefox.js(HELPERS + script)
+        return self.browser.js(HELPERS + script)
 
     def count(self, n, what):
-        self.firefox.wait(f"document.querySelector('#count').textContent.startsWith('{n} ')", what)
+        self.browser.wait(f"document.querySelector('#count').textContent.startsWith('{n} ')", what)
 
     def status(self, text, what):
-        self.firefox.wait(f"document.querySelector('#sync').textContent.includes({json.dumps(text)})", what)
+        self.browser.wait(f"document.querySelector('#sync').textContent.includes({json.dumps(text)})", what)
 
 
     def import_backup(self, text):
@@ -68,7 +71,7 @@ class Page:
 
     def confirm(self, label):
         """Accepts the confirmation on screen and returns its question."""
-        self.firefox.wait("document.querySelector('dialog[open] .message')", f'the question before "{label}"')
+        self.browser.wait("document.querySelector('dialog[open] .message')", f'the question before "{label}"')
         return self.js(f"const text = $('dialog .message').textContent; press({json.dumps(label)}); return text")
 
     def names(self):
@@ -111,12 +114,12 @@ def uploaded(hub, before):
         time.sleep(.1)
 
 
-def unit_tests(firefox):
+def unit_tests(browser):
     site = static(ROOT)
     try:
-        firefox.open(f'http://localhost:{site.port}/tests/')
-        firefox.wait("document.querySelector('#results').textContent.includes('failed')", 'the unit tests')
-        report = firefox.js("return document.querySelector('#results').textContent")
+        browser.open(f'http://localhost:{site.port}/tests/')
+        browser.wait("document.querySelector('#results').textContent.includes('failed')", 'the unit tests')
+        report = browser.js("return document.querySelector('#results').textContent")
         print(report)
         if not report.endswith(', 0 failed'):
             raise AssertionError('unit tests failed')
@@ -124,9 +127,9 @@ def unit_tests(firefox):
         site.close()
 
 
-def everyday_use(firefox):
+def everyday_use(browser):
     site = static(ROOT / 'app')
-    page, url = Page(firefox), f'http://localhost:{site.port}/'
+    page, url = Page(browser), f'http://localhost:{site.port}/'
     try:
         page.open(url)
         equal(page.js("return [$('#count').textContent, document.querySelectorAll('.slot').length]"), ['0 bouteille', 32])
@@ -163,15 +166,13 @@ def everyday_use(firefox):
         page.js("$('[data-key^=more]').click()")
         equal(page.js("return $('fieldset input').value"), '9')
         page.js("$('[data-key^=less]').click(); $('#back').click()")
-        firefox.wait("document.querySelector('#title').textContent === 'Réglages'", 'the settings, after going back')
+        browser.wait("document.querySelector('#title').textContent === 'Réglages'", 'the settings, after going back')
 
         # A tap on "+" just after typing a number, with a real mouse.
-        def find(selector):
-            return next(iter(firefox.command('WebDriver:FindElement', using='css selector', value=selector)['value'].values()))
         page.js("tab('shelves'); $('fieldset input').select()")
-        firefox.command('WebDriver:ElementSendKeys', id=find('fieldset input'), text='10')
+        browser.type('fieldset input', '10')
         typed = page.js("return $('fieldset input').value")
-        firefox.command('WebDriver:ElementClick', id=find('[data-key^=more]'))
+        browser.click('[data-key^=more]')
         equal(page.js("return $('fieldset input').value"), str(int(typed) + 1))
         page.js("const i = $('fieldset input'); i.value = 8; i.dispatchEvent(new Event('change'))")
 
@@ -179,12 +180,12 @@ def everyday_use(firefox):
         lengths = []
         for _ in range(3):
             page.js("tab('plan')")
-            firefox.wait("history.state.view === 'plan'", 'the history to follow')
+            browser.wait("history.state.view === 'plan'", 'the history to follow')
             page.js("tab('settings'); tab('about')")
             lengths.append(page.js('return history.length'))
         equal(len(set(lengths)), 1)
         page.js("tab('plan')")
-        firefox.wait("history.state.view === 'plan'", 'the history to follow')
+        browser.wait("history.state.view === 'plan'", 'the history to follow')
 
         # Moving an unplaced bottle does not point at the bottle shown before.
         page.js("slot(31).click(); press(\"Libérer l'emplacement\"); tab('list'); $('main .row').click(); press('Voir dans la cave')")
@@ -225,11 +226,7 @@ def everyday_use(firefox):
         page.js("tab('plan'); add(20, { name: 'Erreur de saisie' }); slot(20).click(); press('Supprimer')")
         page.confirm('Supprimer')
         page.js("tab('settings'); press('Exporter la cave', 'main')")
-        deadline = time.time() + 10
-        while not (files := list(firefox.downloads.glob('*.json'))) and time.time() < deadline:
-            time.sleep(.1)
-        time.sleep(.3)
-        backup = files[0].read_text()
+        backup = browser.downloaded('*.json')
         equal([len(json.loads(backup)['bottles']), 'Erreur de saisie' in backup], [9, False])
         page.js('localStorage.clear()')
         page.open(url)
@@ -241,7 +238,7 @@ def everyday_use(firefox):
         equal(page.js("tab('history'); return [document.querySelectorAll('main .drunk').length, $('main').innerText.includes('★')]"), [1, False])
 
         # Offline: the server is gone, the service worker answers.
-        firefox.wait('navigator.serviceWorker.controller', 'the service worker')
+        browser.wait('navigator.serviceWorker.controller', 'the service worker')
         site.close()
         site = None
         page.open(url)
@@ -251,8 +248,8 @@ def everyday_use(firefox):
             site.close()
 
 
-def two_phones(firefox):
-    page = Page(firefox)
+def two_phones(browser):
+    page = Page(browser)
     with two_devices() as (hub, first, second):
         page.open(first)
         equal(page.js("return $('#sync').hidden"), True)
@@ -320,18 +317,18 @@ def two_phones(firefox):
         real = static(ROOT / 'app')
         try:
             page.open(f'http://localhost:{real.port}/')
-            blocked = firefox.command('WebDriver:ExecuteAsyncScript', args=[f'http://127.0.0.1:{hub.port}'], script="""
+            blocked = browser.js_async("""
             const done = arguments[arguments.length - 1];
             document.addEventListener('securitypolicyviolation', (e) => done(e.effectiveDirective));
-            fetch(arguments[0] + '/repos/x').then(() => done('allowed'), () => {});""")['value']
+            fetch(arguments[0] + '/repos/x').then(() => done('allowed'), () => {});""", f'http://127.0.0.1:{hub.port}')
         finally:
             real.close()
         equal(blocked, 'connect-src')
 
 
-def restore_earlier_state(firefox):
+def restore_earlier_state(browser):
     """Follows "Restoring an earlier state" in docs/troubleshooting.md, step by step."""
-    page = Page(firefox)
+    page = Page(browser)
     with two_devices() as (hub, first, second):
         page.open(first)
         page.js("add(0, { name: 'Vin A' }); add(1, { name: 'Vin B' });" + SET_UP)
@@ -378,8 +375,8 @@ def restore_earlier_state(firefox):
         equal(page.names(), ['Vin A', 'Vin B', 'Vin C'])
 
 
-def several_cellars(firefox):
-    page = Page(firefox)
+def several_cellars(browser):
+    page = Page(browser)
 
     def create(name):
         page.js(f"tab('plan'); $('#cellar').click(); press('Nouvelle cave'); $('dialog input').value = {json.dumps(name)}; press('Enregistrer')")
@@ -453,19 +450,19 @@ def several_cellars(firefox):
         # A cellar deleted elsewhere while it is being renamed here: the first cellar is not renamed instead.
         create('Grange')
         wait_for(lambda: 'cave/grange' in hub.branches, 'the branch of the third cellar')
-        firefox.wait("!document.querySelector('#sync').classList.contains('running')", 'an idle state')
+        browser.wait("!document.querySelector('#sync').classList.contains('running')", 'an idle state')
         page.js("tab('settings'); press('Renommer cette cave', 'main'); $('dialog input').value = 'Erreur'")
         data = hub.branch('cave/grange')
         now = time.strftime('%Y-%m-%dT%H:%M:%S.999Z', time.gmtime())
         data['cellar'].update(deletedAt=now, updatedAt=now)
         hub.branches['cave/grange'] = (base64.b64encode(json.dumps(data).encode()).decode(), 99)
         page.js("$('#sync').click()")
-        firefox.wait("document.querySelector('#toast')?.textContent.startsWith('Cette cave a été supprimée')", 'the explanation')
+        browser.wait("document.querySelector('#toast')?.textContent.startsWith('Cette cave a été supprimée')", 'the explanation')
         equal([page.js("return $('dialog').open && Boolean($('dialog form'))"), cellars()], [False, ['Ma cave', 'Maison de campagne']])
 
 
-def wines(firefox):
-    page = Page(firefox)
+def wines(browser):
+    page = Page(browser)
     at = '2026-12-01T10:00:00.000Z'
 
     def bottle(n, **fields):
@@ -529,8 +526,8 @@ def wines(firefox):
         equal(page.js("tab('list'); return document.querySelectorAll('main .row').length"), 2)
 
 
-def wishlist(firefox):
-    page = Page(firefox)
+def wishlist(browser):
+    page = Page(browser)
     wishes = "tab('wishes'); return [...document.querySelectorAll('.wish')].map(title)"
     more = "const fill = (fields) => { for (const [k, v] of Object.entries(fields)) $(`dialog [name=${k}]`).value = v; };"
 
@@ -594,11 +591,11 @@ PHOTO = """const photo = (lines) => {
 STATUS = "document.querySelector('dialog [role=status]').textContent"
 
 
-def label_photo(firefox):
+def label_photo(browser):
     folder = Path(tempfile.mkdtemp(prefix='cave-e2e-photo-'))
     shutil.copytree(ROOT / 'app', folder / 'app')
     site = static(folder / 'app')
-    page, url = Page(firefox), f'http://localhost:{site.port}/'
+    page, url = Page(browser), f'http://localhost:{site.port}/'
     try:
         page.open(url)
         page.js("localStorage.setItem('secret', 'x')")
@@ -608,13 +605,13 @@ def label_photo(firefox):
           press("Photographier l'étiquette"); press('Choisir une photo')""")
         equal(page.js('return window.opened'), ['environment', None])
         page.js(PHOTO + "$('dialog [name=quantity]').value = '2'; photo([['DOMAINE FICTIF', 60], ['Les Trois Chouettes', 80], ['CHABLIS', 70], ['2021', 60]])")
-        firefox.wait(f"{STATUS}.startsWith('Champs remplis')", 'the photo to be read', 60)
+        browser.wait(f"{STATUS}.startsWith('Champs remplis')", 'the photo to be read', 60)
         equal(page.js("const f = $('dialog form').elements; return [f.name.value, f.producer.value, f.appellation.value, f.vintage.value, f.color.value, f.quantity.value, document.querySelectorAll('iframe').length]"),
               ['Les Trois Chouettes', 'Domaine Fictif', 'Chablis', '2021', 'blanc', '2', 0])
 
         # Another photo takes back what the first one filled in, except what was corrected by hand.
         page.js(PHOTO + "$('dialog [name=producer]').value = 'Domaine corrigé'; photo([['TAVEL', 90]])")
-        firefox.wait("document.querySelector('dialog [name=name]').value === 'Tavel'", 'the second photo to be read', 60)
+        browser.wait("document.querySelector('dialog [name=name]').value === 'Tavel'", 'the second photo to be read', 60)
         equal(page.js("const f = $('dialog form').elements; return [f.producer.value, f.appellation.value, f.vintage.value, f.color.value]"),
               ['Domaine corrigé', 'Tavel', '', 'rose'])
 
@@ -631,7 +628,7 @@ def label_photo(firefox):
             const empty = () => new ArrayBuffer(1);
             source.postMessage({ reader: attack, engine: '', wasm: empty(), detection: empty(), recognition: empty(), image: { data: new Uint8ClampedArray(4) } }, '*', [port2]); });
           document.body.append(frame);""")
-        firefox.wait('window.attack', 'the answer of the sandbox')
+        browser.wait('window.attack', 'the answer of the sandbox')
         equal(page.js('return window.attack'), {'origin': 'null', 'passed': []})
 
         # A file that is not the expected one is refused.
@@ -639,29 +636,49 @@ def label_photo(firefox):
             file.write('// altered')
         page.open(url)  # now through the service worker, which asks again for every file
         page.js(PHOTO + "slot(0).click(); photo([['TAVEL', 90]])")
-        firefox.wait(f"{STATUS}.includes('pas celui attendu')", 'the altered file to be refused')
+        browser.wait(f"{STATUS}.includes('pas celui attendu')", 'the altered file to be refused')
     finally:
         site.close()
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def run(scenario):
-    firefox = None
+def run(browser_class, scenario):
+    browser, started = None, time.time()
     try:
-        firefox = Firefox()
-        scenario(firefox)
-        return f'OK     {scenario.__name__}', True
+        browser = browser_class()
+        scenario(browser)
+        result, ok = 'OK    ', True
     except Exception:
-        return f'FAIL   {scenario.__name__}\n{traceback.format_exc()}', False
+        result, ok = 'FAIL  ', False
+        reason = traceback.format_exc()
     finally:
-        if firefox:
-            firefox.close()
+        if browser:
+            browser.close()
+    text = f'{result} {browser_class.__name__}: {scenario.__name__} ({time.time() - started:.0f} s)'
+    return text if ok else f'{text}\n{reason}', ok
+
+
+SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, wishlist, wines)
+
+
+def main(names):
+    if unknown := set(names) - set(BROWSERS):
+        sys.exit(f"Unknown browser: {', '.join(sorted(unknown))}. Choose from: {', '.join(BROWSERS)}.")
+    missing = {name: reason for name in names or BROWSERS if (reason := BROWSERS[name].missing())}
+    outcomes = []
+    for name in names or BROWSERS:
+        if name in missing:
+            continue
+        browser = BROWSERS[name]
+        with ThreadPoolExecutor(max_workers=browser.parallel) as pool:
+            outcomes += pool.map(lambda scenario, browser=browser: run(browser, scenario), SCENARIOS)
+        outcomes.append(run(browser, label_photo))  # reading a photo takes the whole processor: the others would time out
+    for text, _ in outcomes:
+        print(text)
+    for name, reason in missing.items():
+        print(f'NOT TESTED in {name}: {reason}')
+    sys.exit(not outcomes or not all(ok for _, ok in outcomes) or bool(names and missing))
 
 
 if __name__ == '__main__':
-    with ThreadPoolExecutor(max_workers=5) as pool:  # more browsers starting together can time out
-        outcomes = list(pool.map(run, (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, wishlist, wines)))
-    outcomes.append(run(label_photo))  # reading a photo takes the whole processor: the others would time out
-    for text, _ in outcomes:
-        print(text)
-    sys.exit(not all(ok for _, ok in outcomes))
+    main(sys.argv[1:])

@@ -30,7 +30,8 @@ The `idea` label is added when nothing is decided yet. Work only starts once the
 1. Choose or open the issue, then create a branch from `main`, named after the kind of change and the subject, such as
    `feature/label-photo` or `fix/search-accents`.
 2. Change the code, and add a unit test for any new rule. Add an end-to-end test for a new user journey.
-3. Check that the tests pass (see the [README](../README.md#tests)).
+3. Check that the tests pass (see the [README](../README.md#tests)). The pull request then runs the end-to-end tests in
+   Chrome, Firefox and Safari: a failure in any of them blocks the merge.
 4. Update `docs/` if needed, and the "Unreleased" section of the [changelog](../CHANGELOG.md).
    End each entry with a full link to its issue: `([#N](https://github.com/caveavin/caveavin.github.io/issues/N))`.
    GitHub does not turn a bare `#N` into a link in a file.
