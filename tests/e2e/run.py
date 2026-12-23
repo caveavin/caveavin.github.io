@@ -171,11 +171,17 @@ def everyday_use(browser):
         browser.wait("document.querySelector('#title').textContent === 'Réglages'", 'the settings, after going back')
 
         # A tap on "+" just after typing a number, with a real mouse.
-        page.js("tab('shelves'); $('fieldset input').select()")
+        page.js("""tab('shelves'); $('fieldset input').select(); window.events = [];
+          for (const type of ['mousedown', 'mouseup', 'click', 'change', 'focusin', 'focusout']) {
+            document.addEventListener(type, ({ target }) => events.push(`${type} ${target.dataset?.key ?? target.tagName} ${$('fieldset input')?.value}`), true);
+          }""")
         browser.type('fieldset input', '10')
         typed = page.js("return $('fieldset input').value")
         browser.click('[data-key^=more]')
-        equal(page.js("return $('fieldset input').value"), str(int(typed) + 1))
+        try:
+            browser.wait(f"document.querySelector('fieldset input').value === '{int(typed) + 1}'", 'the tap on "+" to count', 5)
+        except AssertionError as error:
+            raise AssertionError(f'{error}, after typing {typed}: {page.js("return events")}') from None
         page.js("const i = $('fieldset input'); i.value = 8; i.dispatchEvent(new Event('change'))")
 
         # Leaving a screen of the settings through a tab leaves nothing behind in the browser's history.

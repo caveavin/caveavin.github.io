@@ -240,7 +240,14 @@ class Safari(WebDriver):
     def __init__(self):
         self.downloads = Path.home() / 'Downloads'  # Safari has no option to choose another folder
         self.before = set(self.downloads.glob('*'))
-        super().__init__('safaridriver', {'browserName': 'safari'})
+        for attempt in range(3):
+            try:
+                super().__init__('safaridriver', {'browserName': 'safari'})
+                return
+            except (OSError, http.client.HTTPException):  # safaridriver sometimes stops when a session follows another
+                if attempt == 2:
+                    raise
+                time.sleep(2)
 
 
 BROWSERS = {'chrome': Chrome, 'firefox': Firefox, 'safari': Safari}
