@@ -5,7 +5,7 @@ import { ask, openCellars, openForm, openMessage, openWishForm } from './dialogs
 import { $, $$, closeDialog, el, toast } from './dom.js';
 import { codeOf } from './errors.js';
 import { isLanguage, language, preferredLanguage, setLanguage, t } from './i18n.js';
-import { COLORS, isDue, stock } from './model.js';
+import { COLORS, grapesInStock, isDue, stock } from './model.js';
 import { VERSION } from './version.js';
 import { views } from './views.js';
 
@@ -45,6 +45,8 @@ function render() {
   const moving = bottles.find((b) => b.id === ui.moving);
   if (!moving) ui.moving = null; // drunk or deleted on the other phone
   const withBottles = ['plan', 'list'].includes(ui.view);
+  // The last bottle of this variety is gone, or another cellar is shown.
+  if (!grapesInStock(store.state).some(({ key }) => key === ui.filters.grape)) ui.filters.grape = '';
   $('#summary').hidden = ui.view !== 'plan';
   $('#count').replaceChildren(el('strong', { textContent: bottles.length }), ` ${t('summary.bottles', bottles.length)}`);
   $('#due-count').replaceChildren(el('strong', { textContent: due }), ` ${t('summary.due')}`);
@@ -54,12 +56,27 @@ function render() {
     const { color } = node.dataset;
     node.setAttribute('aria-pressed', String(color ? ui.filters.color === color : ui.filters.due));
   }
+  renderGrapes();
   $('#add').hidden = !(withBottles || ui.view === 'wishes') || Boolean(moving);
   $('#moving').hidden = !moving;
   if (moving) $('#moving-text').textContent = t('plan.moving', label(moving));
   $('main').replaceChildren(...views[ui.view]());
   if (focused) $(`[data-key="${focused}"]`)?.focus();
   renderSync();
+}
+
+// The grape varieties to choose from are those in the cellar. The list is only rebuilt when they change, to keep it open.
+function renderGrapes() {
+  const list = $('#grapes');
+  const grapes = grapesInStock(store.state);
+  const known = JSON.stringify(grapes);
+  if (list.dataset.known !== known) {
+    list.dataset.known = known;
+    list.replaceChildren(el('option', { value: '', textContent: t('filter.grape') }), ...grapes.map(({ key, name }) => el('option', { value: key, textContent: name })));
+  }
+  list.value = ui.filters.grape;
+  list.hidden = !grapes.length;
+  list.classList.toggle('active', Boolean(ui.filters.grape));
 }
 
 const mustUpdate = () => store.blocked || codeOf(syncer.error) === 'newerShared';
@@ -90,12 +107,13 @@ function translatePage() {
   for (const node of $$('[data-i18n-label]')) node.setAttribute('aria-label', t(node.dataset.i18nLabel ?? ''));
   $('#search').placeholder = t('filter.search');
   $('#add').replaceChildren(icon('add'), el('span', { textContent: t('header.add') }));
+  const grapes = el('select', { id: 'grapes', ariaLabel: t('filter.grape'), onchange: () => { ui.filters.grape = grapes.value; render(); } });
   $('#chips').replaceChildren(el('button', { type: 'button', textContent: t('filter.due'), onclick: toggleDue }), ...COLORS.map((color) => {
     const chip = el('button', { type: 'button', onclick: () => { ui.filters.color = ui.filters.color === color ? '' : color; render(); } },
       el('span', { className: `dot ${color}` }), t(`color.${color}`));
     chip.dataset.color = color;
     return chip;
-  }));
+  }), grapes);
 }
 
 function toggleDue() {

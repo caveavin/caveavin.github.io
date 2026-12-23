@@ -63,8 +63,8 @@ const storedAt = (state, shelfId, level, slot) => stored(state).find(
 function describe(state, bottles) {
   const byId = new Map(state.wines.map((wine) => [wine.id, wine]));
   return bottles.map((bottle) => {
-    const { name, producer, appellation, vintage, drinkFrom, drinkTo, color, notes } = /** @type {Wine} */ (byId.get(bottle.wineId));
-    return { ...bottle, name, producer, appellation, vintage, drinkFrom, drinkTo, color, wineNotes: notes };
+    const { name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes, notes } = /** @type {Wine} */ (byId.get(bottle.wineId));
+    return { ...bottle, name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes, wineNotes: notes };
   });
 }
 
@@ -212,7 +212,7 @@ const wineKey = (wine) => WINE_KEY.map((field) => fold(wine[field] ?? '').trim()
 const wineId = (wine) => `wine/${wineKey(wine)}`;
 
 /** @param {BottleDetails} data */
-const wineDetails = ({ name, producer, appellation, vintage, drinkFrom, drinkTo, color }) => ({ name, producer, appellation, vintage, drinkFrom, drinkTo, color });
+const wineDetails = ({ name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes }) => ({ name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes });
 
 /**
  * @param {Cellar} state
@@ -227,7 +227,7 @@ const bottlesOf = (state, id) => state.bottles.filter((b) => b.wineId === id && 
  */
 function assign(item, data) {
   const known = /** @type {Record<string, any>} */ (item);
-  const changes = Object.fromEntries(Object.entries(data).filter(([key, value]) => (known[key] ?? '') !== (value ?? '')));
+  const changes = Object.fromEntries(Object.entries(data).filter(([key, value]) => canonical(known[key] ?? '') !== canonical(value ?? '')));
   if (Object.keys(changes).length) {
     Object.assign(item, changes);
     stamp(item);
@@ -235,7 +235,7 @@ function assign(item, data) {
   return changes;
 }
 
-// The known wine with these details, or a new one. A drinking window completes or replaces the known one.
+// The known wine with these details, or a new one. A drinking window or grape varieties complete or replace the known ones.
 /**
  * @param {Cellar} state
  * @param {BottleDetails} data
@@ -245,12 +245,13 @@ function wineFor(state, data) {
   const same = state.wines.filter((w) => wineKey(w) === key);
   const known = same.find((w) => bottlesOf(state, w.id).length) ?? same[0];
   if (known) {
-    assign(known, { drinkFrom: data.drinkFrom ?? known.drinkFrom, drinkTo: data.drinkTo ?? known.drinkTo });
+    assign(known, { drinkFrom: data.drinkFrom ?? known.drinkFrom, drinkTo: data.drinkTo ?? known.drinkTo, grapes: data.grapes ?? known.grapes });
     return known;
   }
   // The id may belong to a wine that was renamed since.
   const id = state.wines.some((w) => w.id === wineId(data)) ? newId() : wineId(data);
-  const wine = { id, ...wineDetails(data), notes: '', updatedAt: now() };
+  const { grapes, ...details } = wineDetails(data);
+  const wine = { id, ...details, ...(grapes && { grapes }), notes: '', updatedAt: now() };
   state.wines.push(wine);
   return wine;
 }
@@ -272,6 +273,7 @@ export function updateWine(state, id, fields) {
     ...data,
     drinkFrom: data.drinkFrom ?? twin.drinkFrom,
     drinkTo: data.drinkTo ?? twin.drinkTo,
+    grapes: data.grapes ?? twin.grapes,
     notes: [...new Set([twin.notes, data.notes])].filter(Boolean).join('\n'),
   });
   for (const bottle of bottlesOf(state, id)) assign(bottle, { wineId: twin.id });
@@ -386,12 +388,50 @@ export const fold = (text) => String(text).normalize('NFD').replace(/\p{Diacriti
  * @param {string} query
  * @param {string} color
  * @param {boolean} dueOnly
+ * @param {string} grape as given by grapesInStock
  */
-export function matches(bottle, query, color = '', dueOnly = false) {
+export function matches(bottle, query, color = '', dueOnly = false, grape = '') {
   if (color && bottle.color !== color) return false;
   if (dueOnly && !isDue(bottle)) return false;
-  const haystack = fold([bottle.name, bottle.producer, bottle.appellation, bottle.vintage, bottle.notes, bottle.wineNotes].join(' '));
+  const grapes = grapesOf(bottle);
+  if (grape && !grapes.some(({ name }) => fold(name) === grape)) return false;
+  const haystack = fold([bottle.name, bottle.producer, bottle.appellation, bottle.vintage, bottle.notes, bottle.wineNotes, ...grapes.map(({ name }) => name)].join(' '));
   return fold(query).split(/\s+/).every((word) => haystack.includes(word));
+}
+
+// Grape varieties. A file can contain any value: what is not valid is ignored, but left as is in the data.
+/**
+ * @param {{ grapes?: unknown }} wine
+ * @returns {Grape[]}
+ */
+export const grapesOf = ({ grapes }) => (Array.isArray(grapes) ? grapes : [])
+  .filter((grape) => typeof grape?.name === 'string' && grape.name.trim())
+  .map(({ name, percent }) => ({ name, percent: Number.isFinite(percent) && percent > 0 && percent <= 100 ? percent : null }));
+
+// The varieties of the bottles in the cellar, once each. "key" is the same whatever the capitals and accents.
+/** @param {Cellar} state */
+export function grapesInStock(state) {
+  const names = stock(state).flatMap(grapesOf).map(({ name }) => name).sort(compare);
+  return [...new Map(names.map((name) => [fold(name), name]))].map(([key, name]) => ({ key, name })).sort((a, b) => compare(a.key, b.key));
+}
+
+// Reads "Merlot 60 %, Cabernet franc" or "60% Merlot; ...". A comma inside a number is a decimal one. Null if there is none.
+/** @param {unknown} value */
+function cleanGrapes(value) {
+  if (Array.isArray(value)) return value.length ? grapesOf({ grapes: value }) : null; // already saved
+  const grapes = String(value ?? '').split(/[;\n]|,(?!\d)|(?<!\d),/).map((part) => {
+    const text = part.trim().replace(/\s+/g, ' ');
+    const [, first, middle, last] = text.match(/^(?:(\d+(?:[.,]\d+)?) ?%? )?(.*?)(?: (\d+(?:[.,]\d+)?) ?%?)?$/) ?? [];
+    if (first && last) return { name: '', percent: null, text };
+    const number = first ?? last;
+    return { name: (middle ?? '').trim(), percent: number === undefined ? null : Number(number.replace(',', '.')), text };
+  }).filter(({ text }) => text).map(({ name, percent }) => ({ name, percent }));
+  const total = grapes.reduce((sum, { percent }) => sum + (percent ?? 0), 0);
+  // The margin is for the rounding of decimals.
+  const valid = grapes.every(({ name, percent }) => /\p{L}/u.test(name) && !name.includes('%') && percent !== 0) && total <= 100.001
+    && new Set(grapes.map(({ name }) => fold(name))).size === grapes.length;
+  if (!valid) throw new AppError('grapes');
+  return grapes.length ? grapes : null;
 }
 
 // Same text for two equivalent states, whatever the order of records and keys.
@@ -723,6 +763,7 @@ function clean(fields) {
     data[key] = value === '' || value == null || !Number.isFinite(Number(value)) ? null : Number(value);
   }
   data.color = COLORS.includes(String(fields.color)) ? fields.color : 'autre';
+  data.grapes = cleanGrapes(fields.grapes);
   if (!data.name) throw new AppError('nameRequired');
   return data;
 }

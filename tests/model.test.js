@@ -60,6 +60,52 @@ await test('a bottle can have been drunk another day, corrected later', () => {
   equal([a.consumedAt, untouched.consumedAt, untouched.rating], ['2026-02-28T12:00:00.000Z', undefined, undefined]);
   throws(() => cave.changeDrinkDate(c, untouched.id, '2025-01-01'), 'noBottle');
 });
+await test('grape varieties: typed freely, kept with the wine, found again', () => {
+  const c = cave.createCellar(1, 8);
+  const typed = (grapes) => { const state = cave.createCellar(1, 8); cave.addBottles(state, { name: 'X', color: 'rouge', grapes }); return state.wines[0].grapes?.map(({ name, percent }) => [name, percent]); };
+  equal(typed('Merlot 60 %, Cabernet  franc 27,5%; 12.5 % Petit Verdot'), [['Merlot', 60], ['Cabernet franc', 27.5], ['Petit Verdot', 12.5]]);
+  equal(typed('Syrah,Grenache noir\nMourvèdre 5'), [['Syrah', null], ['Grenache noir', null], ['Mourvèdre', 5]]);
+  equal(typed('33,3 % A, 33,3 % B, 33,4 % C').length, 3);
+  equal([typed(''), typed(' , ;'), typed(undefined)], [undefined, undefined, undefined]);
+  for (const wrong of ['Merlot 60, Syrah 41', 'Merlot 101 %', 'Merlot, MERLOT 10', '60 %', '0 % Merlot', 'Merlot %', '20 % Merlot 30 %', 'Merlot 20 % Syrah']) throws(() => typed(wrong), 'grapes');
+
+  const [a, b] = cave.addBottles(c, { ...wine, grapes: 'Grenache 80, Syrah 20' }, 2);
+  // Buying again without them keeps them, with others replaces them.
+  cave.addBottles(c, wine);
+  equal([c.wines.length, cave.stock(c)[2].grapes.length], [1, 2]);
+  cave.addBottles(c, { ...wine, grapes: 'Grenache' });
+  equal(cave.stock(c)[0].grapes, [{ name: 'Grenache', percent: null }]);
+  // Nothing is sent if nothing changes. A price alone does not touch them.
+  const { updatedAt } = c.wines[0];
+  cave.updateWine(c, c.wines[0].id, { ...wine, grapes: 'Grenache' });
+  cave.updateBottle(c, a.id, { price: 3 });
+  equal([c.wines[0].updatedAt, c.wines[0].grapes.length], [updatedAt, 1]);
+  // A bottle that becomes another wine takes them along.
+  cave.updateBottle(c, b.id, { vintage: 2001 });
+  equal(c.wines[1].grapes, c.wines[0].grapes);
+  // Two wines brought together keep the known ones.
+  cave.updateWine(c, c.wines[1].id, { ...wine, grapes: '' });
+  equal(cave.stock(c).map((x) => x.grapes?.[0].name), ['Grenache', 'Grenache', 'Grenache', 'Grenache']);
+  cave.updateWine(c, c.wines[0].id, { ...wine, grapes: '' });
+  equal([c.wines[0].grapes, cave.grapesInStock(c)], [null, []]);
+  equal(cave.parseBackup(JSON.stringify(c)).wines.length, 2);
+});
+await test('grape varieties: filter and search, whatever the capitals and accents', () => {
+  const c = cave.createCellar(1, 8);
+  const [a] = cave.addBottles(c, { ...wine, grapes: 'Mourvèdre 10, Syrah' });
+  cave.addBottles(c, { name: 'Autre', color: 'rouge', grapes: 'mourvedre' });
+  const [gone] = cave.addBottles(c, { name: 'Bu', color: 'rouge', grapes: 'Gamay' });
+  cave.drinkBottle(c, gone.id);
+  equal(cave.grapesInStock(c), [{ key: 'mourvedre', name: 'mourvedre' }, { key: 'syrah', name: 'Syrah' }]);
+  const find = (query, grape) => cave.stock(c).filter((b) => cave.matches(b, query, '', false, grape)).length;
+  equal([find('', 'mourvedre'), find('', 'syrah'), find('', 'gamay'), find('MOURVEDRE', ''), find('', 'mour')], [2, 1, 0, 2, 0]);
+  // Unexpected values from a file are ignored, and stay in the data.
+  c.wines[0].grapes = [null, { name: 5 }, { name: ' ' }, { name: 'Syrah', percent: 'x' }];
+  equal([cave.grapesOf(cave.stock(c)[0]), cave.parseBackup(JSON.stringify(c)).wines[0].grapes.length], [[{ name: 'Syrah', percent: null }], 4]);
+  c.wines[0].grapes = 'Syrah';
+  equal([cave.grapesOf(c.wines[0]), find('', 'syrah')], [[], 0]);
+  equal(cave.stock(c).some((b) => b.id === a.id), true);
+});
 await test('shrinking an occupied level is rejected', () => {
   const c = cave.createCellar();
   cave.addBottles(c, wine, 10, first(c));

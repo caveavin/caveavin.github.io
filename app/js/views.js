@@ -15,7 +15,7 @@ export const views = { plan: renderPlan, list: renderList, wishes: renderWishes,
 
 // The name search only applies to the list, where its field is.
 /** @param {BottleView} b */
-const chosen = (b) => cave.matches(b, '', ui.filters.color, ui.filters.due);
+const chosen = (b) => cave.matches(b, '', ui.filters.color, ui.filters.due, ui.filters.grape);
 /** @param {string} text */
 const section = (text) => el('h2', { className: 'section', textContent: text });
 /** @param {string} text */
@@ -63,7 +63,7 @@ function renderSlot(position) {
     node.classList.add('full', bottle.color);
     if (cave.isDue(bottle)) node.classList.add('due');
     if (target) node.classList.add('target');
-    else if (ui.filters.color || ui.filters.due) node.classList.add(chosen(bottle) ? 'found' : 'dimmed');
+    else if (ui.filters.color || ui.filters.due || ui.filters.grape) node.classList.add(chosen(bottle) ? 'found' : 'dimmed');
   }
   return node;
 }
@@ -79,10 +79,10 @@ function bottleList(bottles) {
 
 // One line per wine: those in the cellar, then those with no bottle left.
 function renderList() {
-  const { query, color, due } = ui.filters;
+  const { query, color, due, grape } = ui.filters;
   const all = cave.wines(store.state).sort((a, b) => compareNames(a.wine, b.wine));
   /** @param {BottleView} b */
-  const found = (b) => cave.matches(b, query, color, due);
+  const found = (b) => cave.matches(b, query, color, due, grape);
   const present = all.filter(({ stock }) => stock.some(found));
   const finished = all.filter(({ stock, drunk }) => !stock.length && !due && drunk.some(found));
   if (!present.length && !finished.length) return [empty(t('list.empty'))];

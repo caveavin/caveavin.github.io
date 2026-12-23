@@ -94,7 +94,8 @@ Update every device before creating a cellar: an older version of the app only s
 Bottles with the same name, vintage, color, estate and appellation belong to the same wine. In "Wines", tap a wine to see
 its bottles, in the cellar and consumed, and its average rating. From a bottle, use "See the wine".
 
-- **Common to all the bottles**: the name, vintage, color, estate, appellation, drinking window and "Notes about the wine".
+- **Common to all the bottles**: the name, vintage, color, estate, appellation, grape varieties, drinking window and "Notes
+  about the wine".
   Tap "Edit" in the wine to change them everywhere.
 - **Specific to each bottle**: the slot, price, notes, rating and impressions.
 - **Bring two wines together**: if the same wine was typed in two ways, edit one of them to match the other.
@@ -108,7 +109,9 @@ next year at the latest.
 
 - **Filters**: "Drink soon" and the colors work in "Cellar", where the other bottles fade, and in "Wines". Tap a filter
   again to remove it.
-- **Search**: in "Wines", it covers the name, estate, appellation, vintage and notes, and ignores accents. Tap a wine,
+- **Grape variety**: at the end of the filters, once a wine in the cellar has one. Type them under "More details", separated by
+  commas, with or without a percentage: `Merlot 60%, Cabernet franc`.
+- **Search**: in "Wines", it covers the name, estate, appellation, vintage, grape varieties and notes, and ignores accents. Tap a wine,
   then "See in the cellar" to find its bottles.
 
 ## Wishlist

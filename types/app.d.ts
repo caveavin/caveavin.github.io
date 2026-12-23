@@ -4,10 +4,13 @@ interface Position { shelfId: string; level: number; slot: number }
 
 interface Shelf { id: string; name: string; levels: number[]; updatedAt: string; deletedAt?: string }
 
+/** A grape variety of a wine. */
+interface Grape { name: string; percent: number | null }
+
 interface BottleDetails {
   name: string; producer: string; appellation: string; notes: string;
   vintage: number | null; price: number | null; drinkFrom: number | null; drinkTo: number | null;
-  color: string;
+  color: string; grapes?: Grape[] | null;
 }
 
 /** What the bottles of a wine have in common. */
@@ -27,7 +30,7 @@ interface BottleView extends Bottle, WineDetails { wineNotes: string }
 interface WineView { wine: Wine; stock: BottleView[]; drunk: BottleView[] }
 
 /** A wine to buy. "price" is the maximum price. */
-interface Wish extends Omit<BottleDetails, 'drinkFrom' | 'drinkTo'> {
+interface Wish extends Omit<BottleDetails, 'drinkFrom' | 'drinkTo' | 'grapes'> {
   id: string; where: string; quantity: number; updatedAt: string; deletedAt?: string;
 }
 
@@ -106,7 +109,7 @@ interface Interface {
   view: string;
   moving: string | null;
   highlight: string | null;
-  filters: { query: string; color: string; due: boolean };
+  filters: { query: string; color: string; due: boolean; grape: string };
   go(view: string): void;
   refresh(): void;
   changeLanguage(code: string): void;

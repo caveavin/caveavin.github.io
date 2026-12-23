@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+### Added
+
+- The grape varieties of a wine, with their percentages if known, and a filter by variety.
+  ([#68](https://github.com/caveavin/caveavin.github.io/issues/68))
+
 ### Changed
 
 - The day a bottle was drunk can be chosen, then corrected from its record.
