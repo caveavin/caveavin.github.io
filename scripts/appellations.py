@@ -59,6 +59,10 @@ def only_color(products):
     return found.pop() if len(found) == 1 else ''
 
 
+def wine_names():
+    return {name for row in rows() if row['Signe UE'].strip() in ('AOP', 'IGP') for name in names(row['Aire geographique'].strip())}
+
+
 def lines(values, indent='   '):
     text, line = [], indent
     for value in values:
@@ -70,13 +74,17 @@ def lines(values, indent='   '):
     return '\n'.join([*text, line])
 
 
-def main():
+def rows():
     with urllib.request.urlopen(ADDRESS, timeout=60) as response:
         data = response.read()
     if hashlib.sha256(data).hexdigest() != FINGERPRINT:
         sys.exit('This is not the expected list: nothing was written.')
+    return csv.DictReader(io.StringIO(data.decode('cp1252')), delimiter=';')
+
+
+def main():
     products, signs = defaultdict(list), {}
-    for row in csv.DictReader(io.StringIO(data.decode('cp1252')), delimiter=';'):
+    for row in rows():
         area, product, sign = (row[column].strip() for column in ('Aire geographique', 'Produit', 'Signe UE'))
         if sign not in ('AOP', 'IGP') or FOOD.match(area):
             continue

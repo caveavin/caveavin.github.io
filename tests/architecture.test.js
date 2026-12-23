@@ -9,7 +9,7 @@ await test('the logic knows nothing about the interface or the language', () => 
   const allowed = {
     errors: [], version: [], dom: [], i18n: [],
     model: ['errors'],
-    appellations: [], label: ['appellations', 'model'],
+    appellations: [], label: ['appellations', 'model'], wines: ['label', 'model'],
     sync: ['errors', 'model'],
     store: ['errors', 'model'],
     syncer: ['model'],
@@ -24,7 +24,7 @@ await test('no circular import', () => {
   visit('js/main.js', []);
 });
 await test('the browser page and storage are only used where expected', async () => {
-  for (const module of ['errors', 'model', 'appellations', 'label', 'sync', 'store', 'syncer', 'i18n']) {
+  for (const module of ['errors', 'model', 'appellations', 'label', 'wines', 'sync', 'store', 'syncer', 'i18n']) {
     const source = (await read(`../app/js/${module}.js`)).replace(/\/\/.*$/gm, '');
     equal([module, /\b(document|window|localStorage)\.|\b(alert|confirm)\(/.test(source)], [module, false]);
   }

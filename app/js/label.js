@@ -79,7 +79,7 @@ function tidy(text) {
  * @param {string} b
  * @param {number} most
  */
-function distance(a, b, most) {
+export function distance(a, b, most) {
   if (Math.abs(a.length - b.length) > most) return Infinity;
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
@@ -121,6 +121,8 @@ function findAppellation(lines) {
   const short = lines.map((line) => line.replace(/[\s,-]*(appellation\b.*|\bA\.?O\.?[CP]\.?)$/i, ''));
   // Two lines first: "Crémant de / Bourgogne" is not a Bourgogne.
   const texts = [...short.slice(1).map((line, i) => ({ text: `${short[i]} ${line}`, from: [i, i + 1] })), ...short.map((text, i) => ({ text, from: [i] }))];
+  // "Grand vin de Bordeaux" is often written above a more precise appellation.
+  texts.sort((a, b) => Number(/^(grand )?vin d/i.test(a.text)) - Number(/^(grand )?vin d/i.test(b.text)));
   if (legal) texts.unshift({ text: legal, from: [] });
   /** @type {[boolean, typeof KNOWN][]} */
   const attempts = [[false, KNOWN], [true, KNOWN], [false, REGIONS]];
@@ -173,7 +175,7 @@ export function readLabel(label) {
   const name = cuvee ?? producer ?? origin?.name;
   return {
     ...(name && { name: tidy(name) }),
-    ...(cuvee && producer && { producer: tidy(producer) }),
+    ...(producer && { producer: tidy(producer) }),
     ...(origin && { appellation: origin.name }),
     ...(vintage && { vintage }),
     ...(color && { color }),

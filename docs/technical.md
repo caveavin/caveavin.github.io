@@ -3,8 +3,8 @@
 ## Overview
 
 The app is a static site: HTML, CSS and JavaScript modules, with no framework and
-nothing to compile. The only dependency reads photos, in a sandbox. The names of the French appellations are
-open data, generated once and kept in the repository.
+nothing to compile. The only dependency reads photos, in a sandbox. The names of the French appellations and
+the list of French wines are open data, generated once and kept in the repository.
 Before deploying, `scripts/vendor.py` downloads the files of this dependency. The rest of `app/` is deployed as is.
 
 | Path | Role |
@@ -17,6 +17,7 @@ Before deploying, `scripts/vendor.py` downloads the files of this dependency. Th
 | `tests/e2e/` | End-to-end tests in the real Chrome, Firefox and Safari. `browsers.py` drives them |
 | `scripts/vendor.py` | Downloads the third-party files of `app/ocr/vendor/`, and refuses any that is not the expected one |
 | `scripts/appellations.py` | Writes `app/js/appellations.js` again from the official list of INAO |
+| `app/wines.txt`, `scripts/wines.py` | French wines the app can suggest, and the script that writes them from the LWIN database |
 | `scripts/mutate.py` | Measures which errors the unit tests detect |
 | `types/app.d.ts` | Types of the data and services, used for checking only |
 | `eslint.config.js`, `tsconfig.json` | Configuration of the development tools |
@@ -32,7 +33,7 @@ Modules are layered, and each one only uses the layers below it.
 | Shared by the screens | `context.js` | Creates the store and the syncer, state of the interface, common texts |
 | Interface tools | `components.js`, `dom.js`, `i18n.js`, `photo.js` | Icons and list rows, building elements, displayed text in each language, reading a photo |
 | Services | `store.js`, `syncer.js` | Saving on the device; when to synchronize |
-| Logic | `model.js`, `label.js`, `sync.js` | Cellar rules, validation, migration and merging; sorting the lines read on a label; exchanges with the GitHub API |
+| Logic | `model.js`, `label.js`, `wines.js`, `sync.js` | Cellar rules, validation, migration and merging; sorting the lines read on a label; suggesting wines from a list; exchanges with the GitHub API |
 | Base | `errors.js`, `version.js`, `appellations.js` | Expected errors, generated version number, generated list of the French appellations |
 
 Rules, checked by `tests/architecture.test.js`:
@@ -181,6 +182,22 @@ as "Les Teurons" is more useful as the name of the wine.
 - `label.js` adds other countries, usual spellings, and the color when an appellation has a single one, or nearly.
 - A misread name gives the closest appellation, unless two are as close.
 - The IGP often bear the name of a region, also found in addresses: they are only used without any other appellation.
+
+### Suggested wines
+
+`wines.txt` holds about 63,000 French wines of 14,000 estates, from the [LWIN](https://www.liv-ex.com/lwin/) database of Liv-ex
+(December 2026), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): the source, the license and the changes have to
+be named, which the file, "About" and the README do. It is about 0.5 MB once compressed, and is only downloaded when a wine is
+typed or photographed, then kept by the service worker.
+
+- `wines.js` looks for the closest estates, by groups of three letters and by number of wrong letters, then for the wine among theirs.
+- A name can be spread over three lines, and large letters count more. A second wine is also looked for by its own name, in the
+  appellation read on the label.
+- Nothing is filled in without a tap, and nothing leaves the device.
+- LWIN has no accents: `scripts/wines.py` adds those of the official places and of common words. Those typed or read are kept.
+- LWIN has no grape varieties or drinking windows, and few supermarket wines.
+- To update it, download the database by hand from [Liv-ex](https://www.liv-ex.com/lwin-database-download/), run
+  `python3 scripts/wines.py LWINdatabase.xlsx`, then change the date in the README, in "About" and here.
 
 ## Languages
 

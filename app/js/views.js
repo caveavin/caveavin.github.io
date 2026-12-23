@@ -246,6 +246,7 @@ function renderAbout() {
     section(t('about.links')),
     group(
       link(t('about.licenseLink'), '/blob/main/LICENSE'),
+      link(t('about.dataLink'), '#license'),
       link(t('about.guideLink'), '/blob/main/docs/user-guide.md'),
       link(t('about.releasesLink'), '/releases'),
       link(t('about.sourceLink'), ''),

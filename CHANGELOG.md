@@ -7,11 +7,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ### Added
 
+- After a photo of the label or while typing, the closest French wines are suggested, from the LWIN list of Liv-ex.
+  ([#69](https://github.com/caveavin/caveavin.github.io/issues/69))
 - The grape varieties of a wine, with their percentages if known, and a filter by variety.
   ([#68](https://github.com/caveavin/caveavin.github.io/issues/68))
 
 ### Changed
 
+- The photo of a label fills in the estate even when the wine bears its name, and prefers a precise appellation to "Grand vin de
+  Bordeaux". ([#69](https://github.com/caveavin/caveavin.github.io/issues/69))
 - The photo of a label recognizes the French appellations of the official list of INAO, about 700.
   ([#69](https://github.com/caveavin/caveavin.github.io/issues/69))
 - The day a bottle was drunk can be chosen, then corrected from its record.

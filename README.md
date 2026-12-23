@@ -99,4 +99,7 @@ The app itself uses no AI and sends no data to any AI service.
 - The names of the French appellations, in `app/js/appellations.js`: INAO,
   [Aires et produits AOC/AOP et IGP](https://www.data.gouv.fr/datasets/aires-et-produits-aoc-aop-et-igp), March 2025,
   [Licence Ouverte](https://www.etalab.gouv.fr/wp-content/uploads/2014/05/Licence_Ouverte.pdf).
+- The suggested wines, in `app/wines.txt`: [LWIN](https://www.liv-ex.com/lwin/) by Liv-ex, December 2026,
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), reduced to the French wines, with fewer fields and accents
+  added. Liv-ex does not endorse this app.
 - The files that read photos, published with the app: MIT and Apache 2.0, [listed here](docs/technical.md#reading-the-photo-of-a-label).
