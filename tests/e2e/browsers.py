@@ -254,5 +254,15 @@ class Safari(WebDriver):
                     raise
                 time.sleep(2)
 
+    def click(self, selector):
+        # macOS keeps the first click on a window that is not in front.
+        subprocess.run(['open', '-a', 'Safari'], check=True)
+        try:
+            self.wait('document.hasFocus()', 'the window of Safari to come to the front', 10)
+        except AssertionError as error:
+            front = subprocess.run('lsappinfo info -only name "$(lsappinfo front)"', shell=True, capture_output=True, text=True).stdout.strip()
+            raise AssertionError(f'{error}. In front: {front}') from None
+        super().click(selector)
+
 
 BROWSERS = {'chrome': Chrome, 'firefox': Firefox, 'safari': Safari}
