@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+## 0.12.1 - 2026-12-23
+
 ### Fixed
 
 - The photo of a label is read in Chrome too, on Android and on a computer: the reader never started there.
