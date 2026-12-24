@@ -13,9 +13,9 @@ const CAPACITY = 8; // slots per row on an added wine shelf
 /** @type {Record<string, () => Node[]>} */
 export const views = { plan: renderPlan, list: renderList, wishes: renderWishes, history: renderHistory, settings: renderSettings, shelves: renderShelves, about: renderAbout };
 
-// The name search only applies to the list, where its field is.
+// The search and the filters are shared by the map and the list.
 /** @param {BottleView} b */
-const chosen = (b) => cave.matches(b, '', ui.filters.color, ui.filters.due, ui.filters.grape);
+const chosen = (b) => cave.matches(b, ui.filters.query, ui.filters.color, ui.filters.due, ui.filters.grape);
 /** @param {string} text */
 const section = (text) => el('h2', { className: 'section', textContent: text });
 /** @param {string} text */
@@ -63,7 +63,7 @@ function renderSlot(position) {
     node.classList.add('full', bottle.color);
     if (cave.isDue(bottle)) node.classList.add('due');
     if (target) node.classList.add('target');
-    else if (ui.filters.color || ui.filters.due || ui.filters.grape) node.classList.add(chosen(bottle) ? 'found' : 'dimmed');
+    else if (ui.filters.query.trim() || ui.filters.color || ui.filters.due || ui.filters.grape) node.classList.add(chosen(bottle) ? 'found' : 'dimmed');
   }
   return node;
 }
@@ -79,12 +79,10 @@ function bottleList(bottles) {
 
 // One line per wine: those in the cellar, then those with no bottle left.
 function renderList() {
-  const { query, color, due, grape } = ui.filters;
+  const { due } = ui.filters;
   const all = cave.wines(store.state).sort((a, b) => compareNames(a.wine, b.wine));
-  /** @param {BottleView} b */
-  const found = (b) => cave.matches(b, query, color, due, grape);
-  const present = all.filter(({ stock }) => stock.some(found));
-  const finished = all.filter(({ stock, drunk, given }) => !stock.length && !due && [...drunk, ...given].some(found));
+  const present = all.filter(({ stock }) => stock.some(chosen));
+  const finished = all.filter(({ stock, drunk, given }) => !stock.length && !due && [...drunk, ...given].some(chosen));
   const shown = [...present, ...finished];
   if (!shown.length) return [empty(t('list.empty'))];
   return compact([
