@@ -1,5 +1,5 @@
 // In the browser: http://localhost:8000/tests/ - on the command line: npm test
-import * as cave from '../app/js/model.js';
+import * as cave from './cave.js';
 import { equal, read, test, throws } from './harness.js';
 
 const wine = { name: 'Château Test', color: 'rouge', vintage: '2019' };
@@ -267,6 +267,36 @@ await test('a given bottle leaves the cellar without counting as drunk', () => {
   for (const x of [b, untouched]) cave.deleteBottle(c, x.id);
   equal([cave.wines(c).length, cave.parseBackup(JSON.stringify(cave.backup(c))).bottles[0].given], [1, true]);
 });
+await test('two devices give the same id to the same new wine, whatever else they hold', () => {
+  const [a, b] = ['Autre vin', 'Encore un autre'].map((name) => {
+    const c = cave.createCellar(1, 8);
+    cave.addBottles(c, { ...wine, name });
+    const [bottle] = cave.addBottles(c, wine);
+    return bottle.wineId;
+  });
+  equal(a, b);
+});
+await test('a day is the one of the device, and today keeps the time', () => {
+  equal([cave.localDay(new Date(2026, 0, 5)), cave.localDay(new Date(2026, 11, 31, 23, 59))], ['2026-01-05', '2026-12-31']);
+  const c = cave.createCellar(1, 8);
+  const [a] = cave.addBottles(c, wine);
+  const before = new Date().toISOString();
+  cave.drinkBottle(c, a.id, null, '', cave.localDay());
+  equal(a.consumedAt >= before && a.consumedAt <= new Date().toISOString(), true);
+});
+await test('what is read on a label never replaces half of a known drinking window', () => {
+  for (const known of [{ drinkFrom: 2024 }, { drinkTo: 2030 }]) {
+    const c = cave.createCellar(1, 8);
+    const [a] = cave.addBottles(c, { ...wine, ...known });
+    cave.addBottles(c, { ...wine, drinkFrom: 2025, drinkTo: 2028, alcohol: 13 }, 1, null, ['drinkFrom', 'drinkTo', 'alcohol']);
+    const [{ drinkFrom, drinkTo, alcohol }] = c.wines.filter((w) => w.id === a.wineId);
+    equal([known, drinkFrom, drinkTo, alcohol], [known, known.drinkFrom ?? null, known.drinkTo ?? null, 13]);
+  }
+});
+await test('an impossible alcohol content is left out', () => {
+  const alcohol = (value) => { const c = cave.createCellar(1, 8); cave.addBottles(c, { ...wine, alcohol: value }); return c.wines[0].alcohol ?? null; };
+  equal([-1, 0, 13.5, 100, 101].map(alcohol), [null, 0, 13.5, 100, null]);
+});
 await test('a bottle drunk or given by mistake comes back, unplaced, on every device', () => {
   const c = cave.createCellar(1, 8);
   const [a, b] = cave.addBottles(c, { ...wine, price: 12 }, 2, first(c));
@@ -274,7 +304,9 @@ await test('a bottle drunk or given by mistake comes back, unplaced, on every de
   cave.drinkBottle(c, a.id, 4, 'Bon', cave.localDay(), 'Noël');
   cave.giveBottle(c, b.id, 'Camille', 'Mariage');
   const other = structuredClone(c);
+  const gone = a.updatedAt;
   for (const x of [a, b]) cave.putBack(c, x.id);
+  equal(a.updatedAt > gone, true); // more recent than the change it undoes, even within the same millisecond
   equal(c.bottles.map((x) => ({ ...x, updatedAt: '' })), before.map((x) => ({ ...x, position: null, updatedAt: '' })));
   for (const merged of [cave.merge(other, c), cave.merge(c, other)]) equal([cave.stock(merged).length, cave.history(merged).length], [2, 0]);
   throws(() => cave.putBack(c, a.id), 'noBottle');
@@ -482,6 +514,48 @@ await test('merge: the latest name of a cellar wins, a deletion is kept', () => 
   const c = structuredClone(b);
   cave.deleteCellar(c);
   equal([Boolean(cave.merge(c, b).cellar.deletedAt), Boolean(cave.merge(b, c).cellar.deletedAt)], [true, true]);
+});
+await test('replacing by a file made by hand hides no bottle', () => {
+  const file = cave.createCellar(1, 8);
+  const [a, b, c] = cave.addBottles(file, wine, 3, first(file));
+  b.position = { ...a.position }; // the same slot twice
+  c.position = { shelfId: 'unknown', level: 0, slot: 0 };
+  const state = cave.adopt(cave.parseBackup(JSON.stringify(file)), cave.createCellar(1, 8));
+  const onMap = cave.freeSlots(cave.createCellar(1, 8)).length - cave.freeSlots(state).length;
+  equal([cave.stock(state).length, onMap, cave.unplaced(state).length], [3, 1, 2]);
+});
+await test('replacing by a consistent file changes nothing in it', () => {
+  const file = cave.createCellar(2, 8);
+  for (let i = 0; i < 4; i++) cave.addBottles(file, { ...wine, name: `Vin ${4 - i}` }, 3, i ? null : first(file));
+  const before = JSON.stringify(file);
+  const state = cave.adopt(cave.parseBackup(before), cave.createCellar(1, 8));
+  equal([state.bottles, state.wines, state.shelves], [file.bottles, file.wines, file.shelves]);
+  equal(JSON.stringify(file), before);
+});
+await test('the bottle of each slot', () => {
+  const state = cave.createCellar(2, 8);
+  const [a, b] = cave.addBottles(state, wine, 2, first(state));
+  cave.drinkBottle(state, b.id);
+  const bottleAt = cave.bottleFinder(state);
+  equal([bottleAt(first(state)).name, bottleAt({ ...first(state), slot: 1 }), bottleAt({ ...first(state), shelfId: state.shelves[1].id })], [wine.name, undefined, undefined]);
+  equal(bottleAt(first(state)).id, a.id);
+});
+await test('a drinking window cannot end before it starts', () => {
+  const state = cave.createCellar(1, 8);
+  throws(() => cave.addBottles(state, { ...wine, drinkFrom: 2035, drinkTo: 2030 }), 'drinkWindow');
+  const [bottle] = cave.addBottles(state, { ...wine, drinkFrom: '2030', drinkTo: '2030' });
+  throws(() => cave.updateBottle(state, bottle.id, { ...wine, drinkFrom: '2030', drinkTo: '2029' }), 'drinkWindow');
+  cave.updateBottle(state, bottle.id, { ...wine, drinkFrom: '', drinkTo: '2029' });
+  equal([state.wines[0].drinkFrom, state.wines[0].drinkTo], [null, 2029]);
+  const [other] = cave.addBottles(state, wine);
+  // Data already saved this way by an earlier version is still accepted.
+  Object.assign(state.wines[0], { drinkFrom: 2035, drinkTo: 2030 });
+  equal(cave.stock(cave.parseBackup(JSON.stringify(state))).length, 2);
+  // One of its bottles can be changed alone, as the years are then not given. They are checked again once they are.
+  cave.updateBottle(state, bottle.id, { price: '12' });
+  equal([cave.stock(state).map((b) => b.price), state.wines[0].drinkFrom], [[12, null], 2035]);
+  throws(() => cave.updateBottle(state, other.id, { price: '12', drinkFrom: '2035', drinkTo: '2030' }), 'drinkWindow');
+  throws(() => cave.updateBottle(state, other.id, { price: '12', drinkFrom: '2040' }), 'drinkWindow');
 });
 await test('export: no deleted bottle or shelf, but consumed bottles and unknown sections are kept', () => {
   const state = { ...cave.createCellar(2, 8), purchases: [{ id: 'p1' }] };

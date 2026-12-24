@@ -2,8 +2,8 @@
 // languages, and letters may be wrong: what is not clear is left out, and the person checks the form afterwards.
 
 import { GRAPES } from './grapes.js';
-import { distance } from './label.js';
-import { fold, grapesOf } from './model.js';
+import { grapesOf } from './records.js';
+import { distance, fold } from './text.js';
 
 /** @type {Record<string, string>} */
 const OTHER_NAMES = {

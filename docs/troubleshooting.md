@@ -11,11 +11,22 @@ Tap the message at the top of the screen to read it in full.
 | "Repository not found" | Wrong repository name, or the token does not cover this repository |
 | "The token does not allow writing" | Set the *Contents* permission to *Read and write* on GitHub |
 | "this repository is public" | Make the data repository private, then try again |
-| "Access denied by GitHub" | Insufficient permissions or too many requests. Check the token, or wait |
-| "The file cave.json in the repository cannot be read" | The shared file is damaged. The app leaves it untouched. See [Restoring an earlier state](#restoring-an-earlier-state) |
-| "The branch of this cellar no longer exists" | The `cave/` branch was deleted on GitHub. Export the cellar if you want to keep it, then delete it in "Settings" and create it again |
+| "Access denied by GitHub" | The token does not have enough permissions. Check it, as described in the [user guide](user-guide.md#sharing-the-cellar-between-devices) |
+| "GitHub is limiting the number of requests" | Wait a few minutes. The token is fine, and changes are sent later |
+| "The file cave.json in the repository cannot be read" | The shared file is damaged. The app leaves it untouched, and still shares the other cellars. For another cellar than the first one, the message names its branch. See [Restoring an earlier state](#restoring-an-earlier-state) |
+| "This cellar is larger than what the app can share" | It reached 1 MB, which is well over a thousand bottles. It stays complete on this device but is no longer shared. Export it, and [open an issue](#reporting-a-problem) |
+| "The branch of this cellar no longer exists" | The `cave/` branch was deleted on GitHub, or a new cellar with the same name took its place. Export the cellar if you want to keep it, then delete it in "Settings" and create it again |
 | "This cellar was deleted on another device" | It disappeared while a window was open here. The first cellar is shown, and nothing was changed |
 | "Update the app" | Another device uses a newer data format. Nothing is lost: changes are sent after the update. See [Updating the app](#updating-the-app) |
+
+## Messages when the app opens
+
+| Message | Meaning and solution |
+|---|---|
+| "The saved data cannot be read" | See [The cellar is empty](#the-cellar-is-empty) |
+| "The list of the cellars of this device could not be read" | It was made again from the cellars saved on the device: check that they are all there. Those that are shared are linked to GitHub again with the next synchronization. If one is missing, do not clear the data of the browser, and [open an issue](#reporting-a-problem) |
+| "Another cellar saved on this device cannot be read" | It is listed as "Unreadable cellar" and was not changed. If it is shared, it is still on GitHub |
+| "The space reserved for the app on this device is full" | Nothing was saved. Free some space on the device, then open the app again. Do not clear the data of the app |
 
 ## Replacing a token
 
@@ -34,7 +45,8 @@ With one token per device, the other phone keeps working.
 ## Updating the app
 
 Close the app completely and open it again with a connection. A new version can take about ten minutes to become
-available. Check the number at the bottom of the screen.
+available. When the connection is slow, the app opens with the version it has and prepares the new one: wait a little, then close and
+open it once more. Check the number at the bottom of the screen.
 
 Do not uninstall the app or clear its data to update it: changes not yet synchronized would be lost.
 

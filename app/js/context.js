@@ -2,16 +2,17 @@
 import { createAlbum } from './album.js';
 import { AppError } from './errors.js';
 import { language, locale, t } from './i18n.js';
-import { address, grapesOf } from './model.js';
-import { createStore } from './store.js';
+import { address, grapesOf } from './records.js';
+import { createStore, deviceStorage } from './store.js';
 import { branches, download, publish, synchronize, synchronizePhotos } from './sync.js';
 import { createSyncer } from './syncer.js';
 import { toast } from './dom.js';
 
-export const store = createStore(localStorage);
+export const storage = deviceStorage(localStorage);
+export const store = createStore(storage);
 export const album = createAlbum(() => indexedDB);
 export const syncer = createSyncer({
-  store, storage: localStorage, synchronize, remote: { publish, branches, download },
+  store, storage, synchronize, remote: { publish, branches, download },
   photos: (state, config, branch, stop) => synchronizePhotos(state, album, config, branch, stop),
 });
 
@@ -52,11 +53,17 @@ export function tried(work) {
 // The wishlist is saved with the first cellar, whatever the one displayed.
 export const FIRST = 'main';
 
-/** @param {string | null} name the first cellar has no name until it is renamed */
-export const cellarLabel = (name) => name ?? t('cellar.main');
+/** @param {CellarName | undefined} cellar */
+const cellarLabel = (cellar) => cellar?.name ?? (cellar?.unreadable ? t('cellar.unreadable') : t('cellar.main'));
+export const cellarNames = () => store.cellars().map((cellar) => ({ id: cellar.id, text: cellarLabel(cellar) }));
+/** @param {string} id */
+export const cellarNamed = (id) => cellarLabel(store.cellars().find((cellar) => cellar.id === id));
 
 /** @param {BottleView | Wine | Wish} bottle */
 export const label = (bottle) => [bottle.name, bottle.vintage].filter(Boolean).join(' ');
+// What tells two wines with the same name apart.
+/** @param {{ name: string, producer: string, appellation: string }} wine */
+export const origin = (wine) => [wine.producer !== wine.name && wine.producer, wine.appellation].filter(Boolean).join(' · ');
 /** @param {Position | null} position */
 export const place = (position) => address(store.state, position) ?? t('plan.unplacedOne');
 // The main variety first, one per line.

@@ -5,6 +5,59 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+### Changed
+
+- The app opens in about three seconds at most on a weak connection, with the version already on the device. The new version is then
+  given at the next opening.
+  ([#121](https://github.com/caveavin/caveavin.github.io/issues/121))
+- The map of a large cellar is drawn faster.
+  ([#127](https://github.com/caveavin/caveavin.github.io/issues/127))
+- The technical documentation is split by subject, corrected, and describes how a change travels between devices.
+  ([#132](https://github.com/caveavin/caveavin.github.io/issues/132))
+- Two UML diagrams show the layers and the deployment of the app in the technical documentation.
+  ([#134](https://github.com/caveavin/caveavin.github.io/issues/134))
+- The code of the cellar and of the dialogs is split into smaller modules, and the tests check the layer of each one. What a photo
+  fills in a form now has unit tests. The measurement of the tests, which always reported a perfect result, works again and covers all
+  the logic and services.
+  ([#128](https://github.com/caveavin/caveavin.github.io/issues/128), [#129](https://github.com/caveavin/caveavin.github.io/issues/129), [#130](https://github.com/caveavin/caveavin.github.io/issues/130), [#131](https://github.com/caveavin/caveavin.github.io/issues/131))
+
+### Fixed
+
+- A cellar created again under the name of a deleted one, on another device, could be missed or mixed with the old one. A cellar is
+  now recognized by its identifier.
+  ([#115](https://github.com/caveavin/caveavin.github.io/issues/115))
+- A problem with one cellar no longer hides the new cellars of the other devices, and the message tells which file is concerned.
+  ([#116](https://github.com/caveavin/caveavin.github.io/issues/116))
+- Replacing a cellar by a backup could hide a bottle when the file placed two in the same slot. One of them is now unplaced.
+  ([#117](https://github.com/caveavin/caveavin.github.io/issues/117))
+- Synchronization could stay "in progress" until the app was closed, when GitHub stopped answering.
+  ([#118](https://github.com/caveavin/caveavin.github.io/issues/118))
+- Too many requests to GitHub are no longer reported as a problem of the token, nor a file over 1 MB as damaged.
+  ([#119](https://github.com/caveavin/caveavin.github.io/issues/119))
+- The app opens and explains the problem when the storage of the device is full, or when the list of cellars or the synchronization
+  settings are damaged. A damaged list is made again from the cellars saved on the device. A cellar that cannot be read is no longer
+  listed under the name of the first one, and can be renamed without losing its synchronization.
+  ([#120](https://github.com/caveavin/caveavin.github.io/issues/120))
+- After an update, the app could run with files of two versions. A version is now kept and given as a whole, with its own files to read
+  photos, and the files that are no longer used are erased.
+  ([#121](https://github.com/caveavin/caveavin.github.io/issues/121))
+- Saving the form while the photo of the front label was being prepared lost this photo. The label of a lying bottle no longer has to be
+  read before the form can be saved, and a download that stopped ends after one minute.
+  ([#122](https://github.com/caveavin/caveavin.github.io/issues/122))
+- A drinking window can no longer end before it starts.
+  ([#123](https://github.com/caveavin/caveavin.github.io/issues/123))
+- Buying a wine of the wishlist could add the bottles twice.
+  ([#124](https://github.com/caveavin/caveavin.github.io/issues/124))
+- The name of an exported file has the date of the device, no longer the one in UTC.
+  ([#125](https://github.com/caveavin/caveavin.github.io/issues/125))
+- Screen readers announce the title of each dialog.
+  ([#126](https://github.com/caveavin/caveavin.github.io/issues/126))
+
+### Security
+
+- The page that reads the photos only works in its sandbox, and app files changed on the device are replaced at the next opening.
+  ([#133](https://github.com/caveavin/caveavin.github.io/pull/133))
+
 ## 0.16.0 - 2026-12-24
 
 ### Added

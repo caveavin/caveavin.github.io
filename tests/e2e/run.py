@@ -7,11 +7,13 @@
 No external network access: GitHub is replaced by a local server.
 """
 import base64
+import hashlib
 import json
 import os
 import shutil
 import sys
 import tempfile
+import threading
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
@@ -146,6 +148,10 @@ def everyday_use(browser):
                    add(12, { name: 'Blanc <b>Imaginaire</b>', color: 'blanc', quantity: '3' });""")
         equal(page.js("return [$('#count').textContent, document.querySelectorAll('.slot.due').length, document.querySelectorAll('.slot b').length]"),
               ['9 bouteilles', 6, 0])
+        # A screen reader announces what each dialog is about. A window that ends before it starts is refused, and the form stays.
+        equal(page.js("$('#add').click(); return $('dialog').getAttribute('aria-label')"), 'Ajouter sans emplacement')
+        page.js("$('dialog [name=name]').value = 'Erreur'; $('dialog [name=drinkFrom]').value = '2035'; $('dialog [name=drinkTo]').value = '2030'; press('Enregistrer')")
+        equal(page.js("const kept = [$('dialog').open, $('#toast').textContent.includes('À boire avant'), $('#count').textContent]; press('Annuler'); return kept"), [True, True, '9 bouteilles'])
         page.js("slot(0).click(); press('Déplacer'); slot(31).click()")
         equal(page.js("return [slot(0).title, slot(31).title, $('#moving').hidden]"), ['A-1-01 : libre', 'A-4-08 : Domaine Fictif 2018', True])
         page.js("slot(1).click(); press(\"J'ai bu cette bouteille\"); $('dialog .star:nth-of-type(5) input').click(); press('Valider'); tab('history')")
@@ -566,6 +572,185 @@ def several_cellars(browser):
         equal([page.js("return $('dialog').open && Boolean($('dialog form'))"), cellars()], [False, ['Ma cave', 'Maison de campagne']])
 
 
+def damaged_storage(browser):
+    """The app starts whatever it finds on the device, and says what is wrong."""
+    page = Page(browser)
+    site = static(ROOT / 'app')
+    url = f'http://localhost:{site.port}/'
+    said = "const text = $('dialog[open] .message').textContent; $('dialog').close(); return text"
+    toast = "return $('#toast').textContent"
+    try:
+        # A cellar of the first version, and no room left to copy it before its format changes.
+        page.open(url)
+        old = json.dumps({'version': 1, 'shelves': [{'id': 's', 'name': 'A', 'levels': [8], 'updatedAt': '2026-12-01T10:00:00.000Z'}],
+                          'bottles': [{'id': 'b', 'name': 'Vin ancien', 'color': 'rouge', 'notes': 'x' * 5000, 'updatedAt': '2026-12-01T10:00:00.000Z'}]})
+        page.js(f"localStorage.setItem('cave-a-vin', {json.dumps(old)});" + """
+          for (let size = 2 ** 22, n = 0; size > 100; ) { try { localStorage.setItem(`filler-${n++}`, 'x'.repeat(size)); } catch { size /= 2; } }""")
+        page.open(url)
+        page.count(1, 'the cellar, with a full storage')
+        equal('plein' in page.js(said), True)
+        page.js("$('main .bottle').click(); press('Supprimer')")
+        page.confirm('Supprimer')
+        equal(['plein' in page.js(toast), page.js("return JSON.parse(localStorage.getItem('cave-a-vin')).version")], [True, 1])
+        page.js("localStorage.removeItem('filler-0')")
+        page.open(url)
+        page.js("add(0, { name: 'Vin récent' })")
+        equal(page.js("return ['cave-a-vin', 'cave-a-vin-v1'].map((key) => JSON.parse(localStorage.getItem(key)).bottles.length)"), [2, 1])
+
+        # Another cellar that became unreadable has its own name, and is left alone.
+        page.js("localStorage.clear()")
+        page.open(url)
+        page.js("$('#cellar').click(); press('Nouvelle cave'); $('dialog input').value = 'Chalet'; press('Enregistrer'); tab('plan'); $('#cellar').click(); press('Ma cave')")
+        other = page.js("const key = Object.keys(localStorage).find((k) => k.startsWith('cave-a-vin:')); localStorage.setItem(key, 'abîmé'); return key")
+        page.open(url)
+        equal(page.js("$('#cellar').click(); return [$('dialog').getAttribute('aria-label'), ...[...document.querySelectorAll('dialog .cellar')].map(title)]"), ['Mes caves', 'Ma cave', 'Cave illisible'])
+        page.js("press('Cave illisible')")
+        equal(['illisibles' in page.js(said), page.js(f"return localStorage.getItem('{other}-illisible')")], [True, 'abîmé'])
+
+        # A damaged list of cellars, then damaged settings: every cellar is still there.
+        page.js("tab('plan'); $('#cellar').click(); press('Ma cave'); add(0, { name: 'Vin' }); $('#cellar').click(); press('Nouvelle cave'); $('dialog input').value = 'Grange'; press('Enregistrer'); tab('plan'); $('#cellar').click(); press('Ma cave')")
+        page.js("localStorage.setItem('cave-a-vin-caves', '[]'); localStorage.setItem('cave-a-vin-synchro', '{')")
+        page.open(url)
+        page.count(1, 'the first cellar')
+        equal('liste des caves' in page.js(said), True)
+        listed = "$('#cellar').click(); const names = [...document.querySelectorAll('dialog .cellar')].map(title).sort(); $('dialog').close(); return names"
+        equal(page.js(listed), ['Cave illisible', 'Grange', 'Ma cave'])
+        page.open(url)
+        equal(page.js("return $('dialog').open"), False)
+        equal(page.js(listed), ['Cave illisible', 'Grange', 'Ma cave'])
+
+        # What another tab changes is read again. A problem found then never replaces a form, and is said once.
+        other_tab = "dispatchEvent(new StorageEvent('storage', { key: 'cave-a-vin' }));"
+        page.js("slot(1).click(); $('dialog [name=name]').value = 'Vin en cours'; localStorage.setItem('cave-a-vin', 'abîmé');" + other_tab * 2)
+        equal(page.js("return [$('dialog').open, $('dialog [name=name]')?.value]"), [True, 'Vin en cours'])
+        page.js("$('dialog').close()")
+        browser.wait("document.querySelector('dialog[open] .message')", 'the problem to be said once the form is closed')
+        equal('illisibles' in page.js(said), True)
+        page.js(other_tab)
+        equal(page.js("return $('dialog').open"), False)
+    finally:
+        site.close()
+
+
+def updates(browser):
+    """The app is given as a whole version, whatever happens to the connection while a new one arrives."""
+    folder = Path(tempfile.mkdtemp(prefix='cave-e2e-updates-'))
+    shutil.copytree(ROOT / 'app', folder / 'app')
+    lost, held, released = set(), set(), threading.Event()
+    late, given_up = set(), threading.Event()
+
+    def before(path):
+        if path in late:
+            given_up.wait(30)
+            raise ConnectionError
+        if path in lost:
+            raise ConnectionError
+        if path in held:
+            released.wait(30)
+
+    def publish(n):
+        # The first file and the last one of a page: both have to be of the same version.
+        for name, old, new in (('index.html', '<html ', f'<html data-n="{n}" '), ('js/version.js', f"'{VERSION}'", f"'{VERSION}+{n}'")):
+            path = folder / 'app' / name
+            path.write_text((ROOT / 'app' / name).read_text().replace(old, new))
+            os.utime(path, (time.time() + 60 * n,) * 2)  # the server compares dates to the second
+
+    page, site = Page(browser), static(folder / 'app', before)
+    url = f'http://localhost:{site.port}/'
+    shown = "return [document.documentElement.dataset.n ?? null, document.querySelector('#version').textContent]"
+
+    try:
+        page.open(url)
+        browser.wait('navigator.serviceWorker.controller', 'the service worker')
+        old = [None, f'Version {VERSION}']
+        equal(page.js(shown), old)
+
+        # One file is lost: the kept version is given, not a mix.
+        publish(1)
+        lost.add('/js/version.js')
+        page.open(url)
+        equal(page.js(shown), old)
+
+        # The loss is only noticed after a while, once the app was opened again: that opening must not count on the same download.
+        lost.clear()
+        late.add('/js/version.js')
+        page.open(url)
+        equal(page.js(shown), old)
+        late.clear()
+
+        # One file is very slow: the kept version is given after a short wait. The new one is for the next opening.
+        held.add('/js/version.js')
+        started = time.time()
+        page.open(url)
+        equal([page.js(shown), time.time() - started < 12], [old, True])
+        given_up.set()
+        released.set()
+        held.clear()
+        browser.wait("(caches.keys().then((names) => { window.names = names.filter((n) => n.startsWith('cave-a-vin-app-')); }), window.names?.length === 2)", 'the new version to arrive')
+        page.open(url)
+        equal(page.js(shown), ['1', f'Version {VERSION}+1'])
+
+        # With a good connection, a new version is given at once, and the former one is erased.
+        publish(2)
+        page.open(url)
+        equal(page.js(shown), ['2', f'Version {VERSION}+2'])
+        browser.wait("(caches.keys().then((names) => { window.names = names.filter((n) => n.startsWith('cave-a-vin-app-')); }), window.names?.length === 1)", 'a single version to be kept')
+
+        # A file changed on the device, whatever the reason, is replaced as well.
+        page.js("caches.keys().then((names) => caches.open(names.find((n) => n.startsWith('cave-a-vin-app-')))).then((c) => c.put('js/version.js', new Response(\"export const VERSION = 'x';\", { headers: { 'Content-Type': 'text/javascript' } }))).then(() => { window.changed = true; })")
+        browser.wait('window.changed', 'the file to be changed')
+        page.open(url)
+        equal(page.js(shown), ['2', f'Version {VERSION}+2'])
+
+        # The version given keeps its own files of the photo reader, whatever is published since.
+        characters = folder / 'app/ocr/vendor/characters.txt'
+        first = characters.read_bytes()
+
+        def characters_for(content):
+            page.js(f"window.got = null; fetch('ocr/vendor/characters.txt?{hashlib.sha256(content).hexdigest()}').then((r) => r.arrayBuffer()).then((bytes) => {{ window.got = String(bytes.byteLength); }})")
+            browser.wait('window.got', 'a file of the photo reader')
+            return int(page.js('return window.got')) - len(first)
+
+        kept = f"(caches.open('cave-a-vin-v1').then((c) => c.match('ocr/vendor/characters.txt')).then((r) => r?.arrayBuffer()).then((bytes) => {{ window.kept = (bytes?.byteLength ?? NaN) - {len(first)}; }}), window.kept)"
+        equal(characters_for(first), 0)
+        browser.wait(f'{kept} === 0', 'the file to be kept')
+        characters.write_bytes(first + b'new')
+        os.utime(characters, (time.time() + 60,) * 2)
+        equal([characters_for(first), characters_for(first + b'other')], [0, 3])
+        time.sleep(.5)
+        browser.wait(f'{kept} === 0', 'the right file to stay')
+        equal(characters_for(first + b'new'), 3)
+        browser.wait(f'{kept} === 3', 'the new file to be kept once a version needs it')
+
+        # What earlier versions of the app kept file by file is erased, except the large files.
+        page.js("caches.open('cave-a-vin-v1').then((c) => Promise.all(['js/main.js', 'js/removed.js', 'wines.txt'].map((f) => c.put(f, new Response('old'))))).then(() => { window.put = true; })")
+        browser.wait('window.put', 'the files of an earlier version')
+        with (folder / 'app/sw.js').open('a') as file:
+            file.write('// newer')
+        os.utime(folder / 'app/sw.js', (time.time() + 60,) * 2)
+        page.open(url)
+        browser.wait("(navigator.serviceWorker.getRegistration().then((r) => { r.update(); window.next = Boolean(r.waiting); }), window.next)", 'the new service worker')
+        browser.close_tab()
+        time.sleep(1)  # the browser needs a moment to notice that the app is closed
+        page.open(url)
+        browser.wait("(caches.open('cave-a-vin-v1').then((c) => c.keys()).then((all) => { window.left = all.map((r) => new URL(r.url).pathname).sort().join(); }), window.left === '/ocr/vendor/characters.txt,/wines.txt')", 'the old files to be erased')
+
+        # Offline, the whole version is there, reader of photos included.
+        site.close()
+        site = None
+        page.open(url)
+        equal(page.js(shown), ['2', f'Version {VERSION}+2'])
+        page.js("Promise.all(['ocr/frame.html', 'ocr/reader.js', 'js/main.js'].map((f) => fetch(f))).then((all) => { window.answers = all.map((r) => r.ok); }, () => { window.answers = 'lost'; })")
+        browser.wait('window.answers', 'the files of the app')
+        equal(page.js('return window.answers'), [True, True, True])
+    finally:
+        released.set()
+        given_up.set()
+        if site:
+            site.close()
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def wines(browser):
     page = Page(browser)
     at = '2026-12-01T10:00:00.000Z'
@@ -697,6 +882,19 @@ def wishlist(browser):
 
         wait_for(lambda: any(w.get('deletedAt') for w in shared()), 'the removal to be sent')
 
+        # The bottles bought are added once, even when the wish cannot be removed.
+        page.js(more + "tab('wishes'); $('#add').click(); fill({ name: 'Achat' }); press('Enregistrer')")
+        page.js("""let left = 1; window.save = Storage.prototype.setItem; Storage.prototype.setItem = function (key, value) {
+          if (key === 'cave-a-vin' && left-- < 1) throw new Error('full'); save.call(this, key, value); };
+          press('Achat', 'main'); press("Je l'ai acheté"); press('Enregistrer')""")
+        equal(page.js("return [$('dialog').open, $('#toast').textContent.includes('plein')]"), [False, True])
+        page.js("Storage.prototype.setItem = save; press('Achat', 'main'); press('Supprimer')")
+        page.confirm('Supprimer')
+        equal(page.names(), ['Vin maison 2020'])
+        page.count(2, 'the bottle bought, unplaced')
+        page.js("tab('plan'); $('main .bottle').click(); press('Supprimer')")
+        page.confirm('Supprimer')
+
         # Bought on the other device, for the other cellar.
         page.open(second)
         page.js(SET_UP)
@@ -723,6 +921,7 @@ PHOTO = """const photo = (lines) => {
     data.items.add(new File([blob], 'label.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change'));
   });
 };"""
+SAVE = "document.querySelector('dialog form .actions .primary')"
 STATUS = "document.querySelector('dialog [role=status]').textContent"
 
 
@@ -925,9 +1124,35 @@ def back_label(browser):
 def label_photo(browser):
     folder = Path(tempfile.mkdtemp(prefix='cave-e2e-photo-'))
     shutil.copytree(ROOT / 'app', folder / 'app')
-    site = static(folder / 'app')
+    held, released = {'/ocr/vendor/recognition.onnx'}, threading.Event()
+    site = static(folder / 'app', lambda path: path.split('?')[0] in held and released.wait(60))
     page, url = Page(browser), f'http://localhost:{site.port}/'
+    lying = """const canvas = Object.assign(document.createElement('canvas'), { width: 1200, height: 900 }), c = canvas.getContext('2d');
+      c.fillStyle = '#222'; c.fillRect(0, 0, 1200, 900); c.translate(600, 450); c.rotate(WAY * Math.PI / 2); c.fillStyle = '#eee'; c.beginPath();
+      c.ellipse(0, -200, 270, 60, 0, Math.PI, 0); c.ellipse(0, 300, 270, 60, 0, 0, Math.PI, true); c.fill();
+      c.fillStyle = '#222'; c.textAlign = 'center'; c.font = '90px serif'; c.fillText('TAVEL', 0, 0); c.font = '70px serif'; c.fillText('2021', 0, 150);
+      canvas.toBlob((blob) => { const input = document.querySelectorAll('dialog input[type=file]')[1], data = new DataTransfer();
+        data.items.add(new File([blob], 'lying.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change')); });"""
+    # Upright, the vintage is low on this label, and nothing is as high.
+    dark = """((from) => { const c = document.querySelector('dialog .choice canvas'); if (!c) return false;
+      const { data } = c.getContext('2d').getImageData(c.width / 4, c.height * from, c.width / 2, c.height * 0.12);
+      return data.filter((v, i) => i % 4 === 0 && v < 100).length > 100; })"""
     try:
+        # Saving never waits for the reader, which can take minutes to arrive the first time: the photo is kept as it is.
+        page.open(url)
+        page.js("slot(0).click();" + lying.replace('WAY', '1'))
+        browser.wait(f"document.querySelector('dialog .choice')?.checkVisibility() && !{SAVE}.disabled", 'the photo to be ready before it is read')
+        equal(page.js("return [$('dialog .check input').checkVisibility(), $('dialog [name=name]').value]"), [True, ''])
+        page.js("$('dialog [name=name]').value = 'Vin couché'; press('Enregistrer')")
+        browser.wait("JSON.parse(localStorage.getItem('cave-a-vin')).photos?.length === 1", 'the photo to be kept')
+        released.set()
+        held.clear()
+
+        # From the screen of the wine, the label is shown at once too, then turned upright.
+        page.js("tab('list'); $('main .row').click(); press('Étiquette avant');" + lying.replace('WAY', '-1'))
+        browser.wait("document.querySelector('dialog .choice')?.checkVisibility()", 'the label to be shown')
+        browser.wait(f"{dark}(0.72) && !{dark}(0.16) && !document.querySelector('dialog [role=status]').textContent", 'the label to be turned', 60)
+        page.js("localStorage.clear()")
         page.open(url)
         page.js("localStorage.setItem('secret', 'x')")
         # Each button opens its own field, and only the first one asks for the camera.
@@ -935,8 +1160,10 @@ def label_photo(browser):
           for (const input of document.querySelectorAll('dialog input[type=file]')) input.addEventListener('click', (e) => { e.preventDefault(); opened.push(input.getAttribute('capture')); });
           press("Photographier l'étiquette"); press('Choisir une photo')""")
         equal(page.js('return window.opened'), ['environment', None])
-        page.js(PHOTO + "$('dialog [name=quantity]').value = '2'; photo([['DOMAINE FICTIF', 60], ['Les Trois Chouettes', 80], ['CHABLIS', 70], ['2021', 60]])")
+        page.js(PHOTO + "$('dialog [name=quantity]').value = '2'; photo([['DOMAINE FICTIF', 60], ['Les Trois Chouettes', 80], ['CHABLIS', 70], ['2021', 60]]);"
+                f"window.early = null; const until = setInterval(() => {{ if ({SAVE}.disabled) {{ window.early = true; clearInterval(until); }} }}, 1)")
         browser.wait(f"{STATUS}.startsWith('Champs remplis')", 'the photo to be read', 60)
+        equal(page.js(f"return [window.early, {SAVE}.disabled]"), [True, False])  # saving waits for the photo, to keep it
         equal(page.js("const f = $('dialog form').elements; return [f.name.value, f.producer.value, f.appellation.value, f.vintage.value, f.color.value, f.quantity.value, document.querySelectorAll('iframe').length]"),
               ['Les Trois Chouettes', 'Domaine Fictif', 'Chablis', '2021', 'blanc', '2', 0])
 
@@ -949,20 +1176,11 @@ def label_photo(browser):
         # The label of a lying bottle is read and shown upright, whichever way it lies.
         for way in (1, -1):
             page.js("$('dialog').close(); slot(0).click()")
-            page.js("""const canvas = Object.assign(document.createElement('canvas'), { width: 1200, height: 900 }), c = canvas.getContext('2d');
-              c.fillStyle = '#222'; c.fillRect(0, 0, 1200, 900); c.translate(600, 450); c.rotate(WAY * Math.PI / 2); c.fillStyle = '#eee'; c.beginPath();
-              c.ellipse(0, -200, 270, 60, 0, Math.PI, 0); c.ellipse(0, 300, 270, 60, 0, 0, Math.PI, true); c.fill();
-              c.fillStyle = '#222'; c.textAlign = 'center'; c.font = '90px serif'; c.fillText('TAVEL', 0, 0); c.font = '70px serif'; c.fillText('2021', 0, 150);
-              canvas.toBlob((blob) => { const input = document.querySelectorAll('dialog input[type=file]')[1], data = new DataTransfer();
-                data.items.add(new File([blob], 'lying.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change')); });""".replace('WAY', str(way)))
+            page.js(lying.replace('WAY', str(way)))
             browser.wait(f"{STATUS}.startsWith('Champs remplis')", 'the lying label to be read', 60)
             equal(page.js("const f = $('dialog form').elements; return [f.appellation.value, f.vintage.value]"), ['Tavel', '2021'])
             equal(page.js("return [...document.querySelectorAll('dialog .choice button')].map((b) => [title(b), b.getAttribute('aria-pressed')])"), [['Étiquette à plat', 'true'], ['Photo entière', 'false']])
-            # Upright, the vintage is low on this label, and nothing is as high.
-            equal(page.js("""const c = $('dialog .photo canvas'), dark = (from) => {
-              const { data } = c.getContext('2d').getImageData(c.width / 4, c.height * from, c.width / 2, c.height * 0.12);
-              return data.filter((v, i) => i % 4 === 0 && v < 100).length > 100; };
-              return [dark(0.72), dark(0.16)]"""), [True, False])
+            equal(page.js(f'return [{dark}(0.72), {dark}(0.16)]'), [True, False])
 
         # Wines of the reference list are suggested, from a photo or while typing. Only a tap fills in the form.
         rows = "[...document.querySelectorAll('.suggestions:not([hidden]) .row')]"
@@ -985,7 +1203,7 @@ def label_photo(browser):
             (async () => { const passed = []; for (const [name, run] of Object.entries(tries)) { try { await run(); passed.push(name); } catch { /* blocked */ } }
               await WebAssembly.instantiate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); postMessage({ origin: self.origin, passed }); })();`;
           const frame = document.createElement('iframe'); if (SEALED) frame.setAttribute('sandbox', 'allow-scripts'); frame.src = 'ocr/frame.html';
-          addEventListener('message', ({ source }) => { if (source !== frame.contentWindow) return;
+          addEventListener('message', ({ source }) => { if (source !== frame.contentWindow) return; window.ready = true;
             const { port1, port2 } = new MessageChannel(); port1.onmessage = ({ data }) => { window.attack = data; };
             const empty = () => new ArrayBuffer(1);
             source.postMessage({ reader: attack, engine: '', wasm: empty(), detection: empty(), recognition: empty(), image: { data: new Uint8ClampedArray(4) } }, '*', [port2]); });
@@ -994,10 +1212,20 @@ def label_photo(browser):
         browser.wait('window.attack', 'the answer of the sandbox')
         equal(page.js('return window.attack'), {'origin': 'null', 'passed': []})
 
+        # Shown by another site, outside any sandbox and without the service worker, the reader runs nothing.
+        (folder / 'app/other.html').write_text('<!DOCTYPE html><title>Other site</title>')
+        browser.open(f'{url}other.html')
+        page.js(attack.replace('SEALED', 'false').replace("'ocr/frame.html'", f"'http://127.0.0.1:{site.port}/ocr/frame.html'"))
+        browser.wait('window.ready', 'the reader to be shown')
+        time.sleep(2)
+        equal(page.js('return window.attack ?? null'), None)
+
         # A file that is not the expected one is refused.
         with (folder / 'app/ocr/vendor/ort.js').open('a') as file:
             file.write('// altered')
-        page.open(url)  # now through the service worker, which asks again for every file
+        page.open(url)
+        page.js("caches.open('cave-a-vin-v1').then((c) => c.delete('ocr/vendor/ort.js')).then((found) => { window.gone = found; })")
+        browser.wait('window.gone', 'the right file to be forgotten')
         page.js(PHOTO + "slot(0).click(); photo([['TAVEL', 90]])")
         browser.wait(f"{STATUS}.includes('pas celui attendu')", 'the altered file to be refused')
 
@@ -1007,11 +1235,6 @@ def label_photo(browser):
         page.open(url)
         page.js(PHOTO + "slot(0).click(); photo([['TAVEL', 90]])")
         browser.wait("document.querySelector('dialog [name=name]').value === 'Tavel'", 'the photo to be kept', 60)
-        # The small files of the reader follow the app when it opens, even without a photo.
-        page.js("caches.open('cave-a-vin-v1').then((c) => c.delete('ocr/frame.html')).then((done) => { window.gone = done; })")
-        browser.wait('window.gone', 'the old frame to be removed')
-        page.open(url)
-        browser.wait("(caches.match('ocr/frame.html').then((kept) => { window.kept = Boolean(kept); }), window.kept)", 'the frame to be kept again')
         site.close()
         site = None
         page.open(url)
@@ -1025,10 +1248,9 @@ def label_photo(browser):
         # The back label is kept too, unless it is given up.
         back = PHOTO.replace('[1], data', '[3], data') + "press(\"Ajouter l'étiquette arrière\"); photo([['MIS EN BOUTEILLE', 60]])"
         chosen = "[...document.querySelectorAll('dialog .choice')].filter((c) => c.checkVisibility()).length"
-        save = "[...document.querySelectorAll('dialog form .actions button')].find((b) => title(b) === 'Enregistrer').disabled"
-        page.js(back + f"; window.early = null; const until = setInterval(() => {{ if ({save}) {{ window.early = true; clearInterval(until); }} }}, 1)")
+        page.js(back + f"; window.early = null; const until = setInterval(() => {{ if ({SAVE}.disabled) {{ window.early = true; clearInterval(until); }} }}, 1)")
         browser.wait(f"{chosen} === 2", 'the back label to be shown')
-        equal(page.js(f"return [window.early, {save}]"), [True, False])  # saving waits for the photo
+        equal(page.js(f"return [window.early, {SAVE}.disabled]"), [True, False])  # saving waits for the photo
         page.js("press(\"Sans l'étiquette arrière\")")
         equal(page.js(f"return {chosen}"), 1)
         page.js("press('Enregistrer')")
@@ -1075,7 +1297,7 @@ def run(browser_class, scenario):
     return text if ok else f'{text}\n{reason}', ok
 
 
-SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, wishlist, wines, two_photos)
+SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, damaged_storage, wishlist, updates, wines, two_photos)
 
 
 def main(names):

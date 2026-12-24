@@ -60,11 +60,17 @@ interface Cellar { version: number; shelves: Shelf[]; wines: Wine[]; bottles: Bo
 /** Where another cellar than the first one is shared. */
 interface CellarEntry { id: string; repo?: string; branch?: string }
 
+/** A cellar to choose from. The first one has no name until it is renamed. */
+interface CellarName { id: string; name: string | null; unreadable: boolean }
+
 interface CellarIndex { current: string; others: CellarEntry[]; ignored: string[] }
+
+/** A branch of the data repository, with its latest commit. */
+interface Branch { name: string; sha: string }
 
 interface Remote {
   publish(state: Cellar, config: SyncConfig): Promise<string>;
-  branches(config: SyncConfig): Promise<string[]>;
+  branches(config: SyncConfig): Promise<Branch[]>;
   download(config: SyncConfig, branch: string): Promise<Cellar | null>;
 }
 
@@ -73,10 +79,14 @@ type Fields = Record<string, unknown>;
 
 interface SyncConfig { repo: string; token: string }
 
+/** The label cut out of a photo. "turn" is there for a lying bottle only. */
+interface FlatLabel { photo: ArrayBuffer; turn: (() => Promise<{ photo: ArrayBuffer; lines: LabelLine[] | null }>) | null }
+
 /** A line of text read on a label. "size" is the height of the letters. */
 interface LabelLine { text: string; size: number }
 
-type DeviceStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+/** "setItem" throws the "storageFull" error when there is no room left: see "deviceStorage" in store.js. */
+type DeviceStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> & { keys(): string[] };
 
 type ChangeOrigin = 'user' | 'sync' | 'reload';
 
@@ -89,15 +99,15 @@ interface Store {
   entry(id: string): CellarEntry | undefined;
   stateOf(id: string): Cellar;
   replaceIn(id: string, next: Cellar, origin: ChangeOrigin): void;
-  cellars(): { id: string; name: string | null }[];
+  cellars(): CellarName[];
   select(id: string): void;
   create(name: string): void;
   rename(name: string): void;
   remove(): void;
   add(state: Cellar, repo: string, branch: string): void;
   publish(id: string, repo: string, branch: string): void;
-  ignore(repo: string, branch: string): void;
-  isIgnored(repo: string, branch: string): boolean;
+  ignore(repo: string, branch: Branch): void;
+  isIgnored(repo: string, branch: Branch): boolean;
   forget(id: string): void;
   subscribe(listener: (origin: ChangeOrigin) => void): void;
   change(action: (state: Cellar) => void): void;

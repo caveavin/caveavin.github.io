@@ -23,8 +23,8 @@ Open <https://caveavin.github.io/> with an internet connection, then:
 
 The app needs iOS 16, Chrome 108, Firefox 121 or a later version.
 
-Once opened, the app also works offline. It updates itself when opened with a connection. The version number is at the
-bottom of every page. "About", in "Settings", shows the license, privacy information and useful links.
+Once opened, the app also works offline. It updates itself when opened with a connection, or the next time if the connection is slow.
+The version number is at the bottom of every page. "About", in "Settings", shows the license, privacy information and useful links.
 
 ## Finding your way around
 
@@ -131,8 +131,8 @@ its bottles, in the cellar or gone, and its average rating. From a bottle, use "
   even light and some glass around it. A slight
   view from above or below is corrected. When its edges are not clear, only the whole photo is shown and kept. A label made of several colors can
   lose a part: check the picture before saving. The label of a lying bottle is
-  turned upright by reading it, which takes a few more seconds and downloads the photo reader the first time. What goes behind the
-  bottle stays missing.
+  turned upright by reading it, which takes a few more seconds and downloads the photo reader the first time. You can save without
+  waiting: the label then stays lying. What goes behind the bottle stays missing.
 - **Photos on the other devices**: with synchronization, each device downloads all the photos, about 0.1 to 0.2 MB each, after
   the cellar itself. They then show without a connection. A deleted photo goes away everywhere, but stays in the history of the
   private repository. Devices with an earlier version of the app do not show photos, and lose nothing.

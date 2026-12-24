@@ -1,12 +1,27 @@
 // Holds the cellars, saves them on the device and tells listeners when the current one changes.
 import { AppError, codeOf } from './errors.js';
-import { createCellar, createNamedCellar, deleteCellar, parseBackup, renameCellar } from './model.js';
+import { parseBackup } from './format.js';
+import { createCellar, createNamedCellar, deleteCellar, renameCellar } from './model.js';
+import { spaced } from './text.js';
 
 const KEY = 'cave-a-vin';
 const INDEX = 'cave-a-vin-caves'; // the other cellars, and the one displayed
 const MAIN = 'main'; // the first cellar, on the default branch of the data repository
 const keyOf = (/** @type {string} */ id) => (id === MAIN ? KEY : `${KEY}:${id}`);
+const COPY = /-(v\d+|illisible)$/; // the end of the key of a copy, made before a migration or of what could not be read
 const newCellar = () => createCellar(1, 8); // one shelf, 8 slots per level
+
+// The storage of the browser, with an expected error when it is full.
+/**
+ * @param {Pick<Storage, 'length' | 'key' | 'getItem' | 'setItem' | 'removeItem'>} storage
+ * @returns {DeviceStorage}
+ */
+export const deviceStorage = (storage) => ({
+  getItem: (key) => storage.getItem(key),
+  setItem(key, value) { try { storage.setItem(key, value); } catch { throw new AppError('storageFull'); } },
+  removeItem: (key) => storage.removeItem(key),
+  keys: () => Array.from({ length: storage.length }, (_, i) => storage.key(i) ?? ''),
+});
 
 /**
  * @param {DeviceStorage} storage
@@ -17,17 +32,32 @@ export function createStore(storage) {
   const listeners = [];
   /** @param {ChangeOrigin} origin */
   const notify = (origin) => listeners.forEach((listener) => listener(origin));
+  /** @returns {CellarIndex | null} null if it is damaged */
+  const readIndex = () => {
+    try {
+      const saved = JSON.parse(storage.getItem(INDEX) ?? '{"current":"main","others":[],"ignored":[]}');
+      return Array.isArray(saved?.others) && Array.isArray(saved.ignored) ? saved : null;
+    } catch { return null; }
+  };
+  // A damaged list is made again from the cellars saved on the device: none is hidden, nor taken for a new one. Only their branches are
+  // missing, which synchronization finds again.
+  const savedIds = () => storage.keys().filter((key) => key.startsWith(keyOf('')) && !COPY.test(key)).map((key) => key.slice(keyOf('').length));
   /** @returns {CellarIndex} */
-  const index = () => JSON.parse(storage.getItem(INDEX) ?? '{"current":"main","others":[],"ignored":[]}');
-  const saveIndex = (/** @type {CellarIndex} */ next) => storage.setItem(INDEX, JSON.stringify(next));
+  const index = () => readIndex() ?? { current: MAIN, others: savedIds().map((id) => ({ id })), ignored: [] };
+  // A damaged list is copied first. Without room for the copy, nothing is written.
+  const saveIndex = (/** @type {CellarIndex} */ next) => {
+    const saved = storage.getItem(INDEX);
+    if (saved && !readIndex()) storage.setItem(`${INDEX}-illisible`, saved);
+    storage.setItem(INDEX, JSON.stringify(next));
+  };
   let current = index().current;
 
   /** @type {Store} */
   const store = {
     state: newCellar(),
     problem: null, // error met while reading the saved data
-    // Data saved by a newer app must not be overwritten.
-    get blocked() { return codeOf(store.problem) === 'newerData'; },
+    // Neither data saved by a newer app, nor an original that could not be copied, may be overwritten.
+    get blocked() { return ['newerData', 'storageFull'].includes(codeOf(store.problem) ?? ''); },
     get current() { return current; },
     subscribe(listener) { listeners.push(listener); },
 
@@ -68,7 +98,11 @@ export function createStore(storage) {
     stateOf(id) {
       if (id === current) return store.state;
       const saved = storage.getItem(keyOf(id));
-      return saved ? parseBackup(saved) : newCellar();
+      try {
+        return saved ? parseBackup(saved) : newCellar();
+      } catch (error) {
+        throw codeOf(error) === 'newerData' ? error : new AppError('unreadableCellar');
+      }
     },
 
     replaceIn(id, next, origin) {
@@ -82,14 +116,14 @@ export function createStore(storage) {
       return store.ids().map((id) => {
         let info;
         try { info = store.stateOf(id).cellar; } catch { info = undefined; }
-        return { id, name: info?.name ?? null, deleted: Boolean(info?.deletedAt) };
+        return { id, name: info?.name ?? null, unreadable: id !== MAIN && !info, deleted: Boolean(info?.deletedAt) };
       }).filter((cellar) => !cellar.deleted);
     },
 
     select(id) {
       if (!store.ids().includes(id)) return;
+      saveIndex({ ...index(), current: id }); // first: if it fails, the cellar displayed stays the current one
       current = id;
-      saveIndex({ ...index(), current });
       read();
       notify('reload');
     },
@@ -97,18 +131,13 @@ export function createStore(storage) {
     create(name) {
       const state = createNamedCellar(name);
       checkName(state.cellar?.name ?? '', null);
-      const { id } = /** @type {CellarInfo} */ (state.cellar);
-      storage.setItem(keyOf(id), JSON.stringify(state));
-      const next = index();
-      next.others.push({ id });
-      saveIndex(next);
-      store.select(id);
+      store.select(register(state));
       notify('user');
     },
 
     rename(name) {
       checkName(name, current);
-      store.change((state) => renameCellar(state, name));
+      store.change((state) => renameCellar(state, name, current));
     },
 
     // The first cellar stays. A cellar that was never shared is erased, a shared one is marked as deleted.
@@ -123,11 +152,7 @@ export function createStore(storage) {
     },
 
     add(state, repo, branch) {
-      const { id } = /** @type {CellarInfo} */ (state.cellar);
-      storage.setItem(keyOf(id), JSON.stringify(state));
-      const next = index();
-      next.others.push({ id, repo, branch });
-      saveIndex(next);
+      register(state, { repo, branch });
       notify('sync');
     },
 
@@ -137,19 +162,18 @@ export function createStore(storage) {
       saveIndex(next);
     },
 
+    // A deleted cellar is not downloaded again. Its branch is remembered with its content: the same name can be given to a new cellar.
     ignore(repo, branch) {
       const next = index();
-      next.ignored.push(`${repo}#${branch}`);
+      next.ignored = [...next.ignored.filter((known) => known.split('@')[0] !== `${repo}#${branch.name}`), ignored(repo, branch)];
       saveIndex(next);
     },
 
-    isIgnored: (repo, branch) => index().ignored.includes(`${repo}#${branch}`),
+    isIgnored: (repo, branch) => index().ignored.includes(ignored(repo, branch)),
 
     // Removes the copy kept on this device.
     forget(id) {
       if (id === MAIN) return;
-      const entry = store.entry(id);
-      if (entry?.repo && entry.branch) store.ignore(entry.repo, entry.branch);
       const next = index();
       next.others = next.others.filter((other) => other.id !== id);
       saveIndex(next);
@@ -166,6 +190,27 @@ export function createStore(storage) {
 
     isSavedUnder: (key) => key === keyOf(current) || key === KEY || key === INDEX,
   };
+
+  const ignored = (/** @type {string} */ repo, /** @type {Branch} */ { name, sha }) => `${repo}#${name}@${sha}`;
+
+  // Saves a new cellar and adds it to the list: both or nothing.
+  /**
+   * @param {Cellar} state
+   * @param {Omit<CellarEntry, 'id'>} shared
+   */
+  function register(state, shared = {}) {
+    const { id } = /** @type {CellarInfo} */ (state.cellar);
+    const next = index();
+    next.others.push({ id, ...shared });
+    storage.setItem(keyOf(id), JSON.stringify(state));
+    try {
+      saveIndex(next);
+    } catch (error) {
+      storage.removeItem(keyOf(id));
+      throw error;
+    }
+    return id;
+  }
 
   // Saves a cellar that is not displayed. It is migrated only now: keep a copy of the original first.
   /**
@@ -186,27 +231,33 @@ export function createStore(storage) {
    * @param {string | null} own the cellar being renamed, which may keep its name
    */
   function checkName(name, own) {
-    const wanted = name.trim().replace(/\s+/g, ' ').toLowerCase();
+    const wanted = spaced(name).toLowerCase();
     if (store.cellars().some((c) => c.id !== own && c.name?.toLowerCase() === wanted)) throw new AppError('cellarExists');
   }
 
+  // Whatever is read, the app starts. An original is copied before anything is written over it: without that copy, nothing is.
   function read() {
     const key = keyOf(current);
-    store.problem = null;
+    const list = storage.getItem(INDEX);
     const saved = storage.getItem(key);
-    if (saved) {
-      try {
-        const data = parseBackup(saved);
-        const { version } = JSON.parse(saved);
-        if (version < data.version) storage.setItem(`${key}-v${version}`, saved); // keep a copy before migrating
-        store.state = data;
-        return;
-      } catch (error) {
-        store.problem = codeOf(error) === 'newerData' ? new AppError('newerData') : new AppError('unreadableLocal');
-        if (!store.blocked) storage.setItem(`${key}-illisible`, saved); // never lose the original
-      }
-    }
+    const keep = (/** @type {string} */ name, /** @type {string} */ text) => {
+      try { storage.setItem(name, text); } catch { store.problem = new AppError('storageFull'); }
+    };
+    store.problem = null;
     store.state = newCellar();
+    if (list && !readIndex()) {
+      store.problem = new AppError('unreadableList');
+      try { saveIndex({ ...index(), current }); } catch { store.problem = new AppError('storageFull'); }
+    }
+    if (!saved) return;
+    try {
+      store.state = parseBackup(saved);
+      const { version } = JSON.parse(saved);
+      if (version < store.state.version) keep(`${key}-v${version}`, saved);
+    } catch (error) {
+      store.problem = codeOf(error) === 'newerData' ? new AppError('newerData') : new AppError('unreadableLocal');
+      if (!store.blocked) keep(`${key}-illisible`, saved);
+    }
   }
 
   if (!store.ids().includes(current)) current = MAIN;

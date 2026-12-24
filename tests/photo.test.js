@@ -1,8 +1,9 @@
 // The photo reader: its published files, its sandbox and what is accepted from it.
 import { fingerprint } from '../app/js/album.js';
-import { checkLines, FILES, withoutDescriptions } from '../app/js/photo.js';
+import { checkLines, download, FILES, withoutDescriptions } from '../app/js/photo.js';
 import { decode, findLines } from '../app/ocr/reader.js';
 import { equal, read, readBytes, rejects, test, throws } from './harness.js';
+import { modules } from './modules.js';
 
 await test('the third-party files are the expected ones, with their licenses', async () => {
   for (const [name, expected] of Object.values(FILES)) equal([name, await fingerprint(await readBytes(`../app/ocr/vendor/${name}`))], [name, expected]);
@@ -15,17 +16,42 @@ await test('the sandbox stays closed', async () => {
   const hash = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(script)))));
   equal(page.match(/Content-Security-Policy" content="([^"]+)"/)[1],
     `default-src 'none'; script-src 'sha256-${hash}' blob: 'wasm-unsafe-eval'; worker-src blob:; base-uri 'none'; form-action 'none'`);
+  equal(script.match(/.*addEventListener/g), ["  if (self.origin === 'null') addEventListener"]); // elsewhere, nothing it receives is run
   // Offline, the service worker gives the same sandbox, and nothing is sent to a frame that has an origin.
   equal((await read('../app/sw.js')).match(/sandbox [^'"]*/g), ['sandbox allow-scripts']);
   equal((await read('../app/js/photo.js')).includes("if (origin !== 'null') return"), true);
   equal((await read('../app/js/photo.js')).match(/setAttribute\('(sandbox|allow)', '([^']*)'\)/g), ["setAttribute('sandbox', 'allow-scripts')", "setAttribute('allow', '')"]);
 });
 await test('the app never runs the third-party code itself', async () => {
-  for (const name of ['photo', 'label', 'dialogs']) equal([name, /import\(|from '[^']*ocr/.test(await read(`../app/js/${name}.js`))], [name, false]);
+  for (const path of (await modules()).keys()) equal([path, /import\(|from '[^']*ocr/.test(await read(`../app/${path}`))], [path, false]);
 });
 await test('what the sandbox answers is checked', () => {
   equal(checkLines({ lines: [{ text: 'x'.repeat(500), size: 3, other: 1 }, { text: 5, size: 1 }, { text: 'a' }, null] }), [{ text: 'x'.repeat(200), size: 3 }]);
   for (const answer of [null, 'text', { error: 'x' }, { lines: 'x' }]) throws(() => checkLines(answer), 'scanner');
+});
+await test('a slow download goes on, one that stopped ends', async () => {
+  const { fetch } = globalThis;
+  const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+  // Four parts, one every "pause" ms, unless the connection is lost after the first one.
+  const site = (pause, lost = false) => async (_url, { signal }) => new Response(new ReadableStream({
+    async start(stream) {
+      signal.addEventListener('abort', () => stream.error(signal.reason));
+      for (let i = 0; i < 4 && !signal.aborted && !(lost && i); i++) { stream.enqueue(new Uint8Array([i])); await wait(pause); }
+      if (!lost && !signal.aborted) stream.close();
+    },
+  }));
+  try {
+    globalThis.fetch = site(50);
+    equal([...new Uint8Array(await download('x', 150))], [0, 1, 2, 3]);
+    globalThis.fetch = site(1, true);
+    await rejects(download('x', 100), 'scannerOffline');
+    globalThis.fetch = (_url, { signal }) => new Promise((_, reject) => { signal.addEventListener('abort', () => reject(signal.reason)); });
+    await rejects(download('x', 20), 'scannerOffline');
+    globalThis.fetch = async () => new Response('missing', { status: 404 });
+    await rejects(download('x'), 'scannerOffline');
+  } finally {
+    globalThis.fetch = fetch;
+  }
 });
 await test('a tilted line is found, specks are not', () => {
   const [width, height] = [120, 80];

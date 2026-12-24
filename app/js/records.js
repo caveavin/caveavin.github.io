@@ -1,0 +1,204 @@
+// What a cellar holds, and how to read it. Every record carries "updatedAt", and deletions are marked ("deletedAt"), so that two
+// phones can be merged. Records are only changed in model.js, and by merging.
+
+import { compare, fold } from './text.js';
+
+export const COLORS = ['rouge', 'blanc', 'rose', 'bulles', 'autre']; // stored values, translated by the interface
+export const SIZES = [37.5, 50, 75, 150]; // usual bottles, in cl
+export const LEVELS = 4;
+export const MAX_CAPACITY = 20;
+
+// Photos of the labels: one record for each side of a wine, in an optional section. It is not in the record of the wine, so that a
+// change of the wine on another device cannot bring back a deleted photo. The files themselves are elsewhere: see album.js.
+export const SIDES = ['front', 'back'];
+
+export const now = () => new Date().toISOString();
+
+// Always later than the previous change, even if a phone's clock is behind.
+/** @param {string} previous */
+export const after = (previous) => new Date(Date.parse(previous) + 1).toISOString();
+
+/** @param {Shelf | Wine | Bottle | CellarInfo | Wish | LabelPhoto} item */
+export const stamp = (item) => {
+  const next = item.updatedAt ? after(item.updatedAt) : '';
+  item.updatedAt = now() > next ? now() : next;
+};
+
+export const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`);
+
+// The day of a date on this device, such as "2026-12-31".
+export const localDay = (date = new Date()) => [String(date.getFullYear()).padStart(4, '0'), ...[date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0'))].join('-');
+
+// Same text for two equivalent states, whatever the order of records and keys.
+/**
+ * @param {any} value
+ * @returns {string}
+ */
+export function canonical(value) {
+  if (Array.isArray(value)) {
+    const items = value.map(canonical);
+    return `[${(value[0]?.id ? items.sort() : items).join()}]`;
+  }
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).filter((k) => value[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`).join()}}`;
+  }
+  return JSON.stringify(value);
+}
+
+/** @param {Cellar} state */
+export const shelves = (state) => state.shelves.filter((s) => !s.deletedAt);
+
+// The first name that no shelf has: A, B, C...
+/** @param {Cellar} state */
+export function freeShelfName(state) {
+  const used = new Set(shelves(state).map((s) => s.name));
+  let n = 0;
+  while (used.has(shelfName(n))) n++;
+  return shelfName(n);
+}
+
+/** @param {number} n */
+const shelfName = (n) => (n < 26 ? String.fromCharCode(65 + n) : `E${n + 1}`);
+
+// Bottles as saved, to change them.
+/** @param {Cellar} state */
+export const stored = (state) => state.bottles.filter((b) => !b.deletedAt && !b.consumedAt);
+
+/** @param {Position} position */
+export const slotKey = ({ shelfId, level, slot }) => `${shelfId}/${level}/${slot}`;
+
+// To look for many slots without going through the whole cellar for each.
+/**
+ * @template {Bottle} T
+ * @param {T[]} bottles
+ */
+export const bySlot = (bottles) => new Map(bottles.flatMap((b) => (b.position ? [[slotKey(b.position), b]] : [])));
+
+// Bottles as displayed, with the details of their wine. These are copies: changing them has no effect.
+/**
+ * @param {Cellar} state
+ * @param {Bottle[]} bottles
+ * @returns {BottleView[]}
+ */
+function describe(state, bottles) {
+  const byId = new Map(state.wines.map((wine) => [wine.id, wine]));
+  return bottles.map((bottle) => {
+    const { name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes, town, pairings, alcohol, notes } = /** @type {Wine} */ (byId.get(bottle.wineId));
+    return { ...bottle, name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes, town, pairings, alcohol, wineNotes: notes };
+  });
+}
+
+/** @param {Cellar} state */
+export const stock = (state) => describe(state, stored(state));
+
+// The bottles that left the cellar, drunk or given away.
+/** @param {Cellar} state */
+export const history = (state) => describe(state, state.bottles.filter((b) => !b.deletedAt && b.consumedAt))
+  .sort((a, b) => compare(b.consumedAt ?? '', a.consumedAt ?? ''));
+
+/** @param {Cellar} state */
+export const unplaced = (state) => stock(state).filter((b) => !b.position);
+
+// Returns what gives the bottle of a slot, if any.
+/**
+ * @param {Cellar} state
+ * @returns {(position: Position) => BottleView | undefined}
+ */
+export function bottleFinder(state) {
+  const found = bySlot(stock(state));
+  return (position) => found.get(slotKey(position));
+}
+
+// The wines with their bottles. A wine whose bottles were all deleted is not listed.
+/**
+ * @param {Cellar} state
+ * @returns {WineView[]}
+ */
+export function wines(state) {
+  /** @type {Map<string, WineView>} */
+  const views = new Map(state.wines.map((wine) => [wine.id, { wine, stock: [], drunk: [], given: [] }]));
+  for (const bottle of stock(state)) views.get(bottle.wineId)?.stock.push(bottle);
+  for (const bottle of history(state)) views.get(bottle.wineId)?.[bottle.given ? 'given' : 'drunk'].push(bottle);
+  return [...views.values()].filter((view) => view.stock.length || view.drunk.length || view.given.length);
+}
+
+// The average of the ratings given, or null.
+/** @param {Bottle[]} drunk */
+export function averageRating(drunk) {
+  const ratings = drunk.map(stars).filter(Boolean);
+  return ratings.length ? { value: ratings.reduce((sum, n) => sum + n, 0) / ratings.length, count: ratings.length } : null;
+}
+
+/**
+ * @param {Cellar} state
+ * @param {Position | null} position
+ */
+export function address(state, position) {
+  if (!position) return null;
+  const shelf = shelves(state).find((s) => s.id === position.shelfId);
+  if (!shelf) return null;
+  return `${shelf.name}-${position.level + 1}-${String(position.slot + 1).padStart(2, '0')}`;
+}
+
+// What makes two bottles the same wine.
+export const WINE_KEY = ['name', 'vintage', 'color', 'producer', 'appellation'];
+
+// Ignores case and accents. "/" separates the fields, so it is replaced inside them.
+/** @param {any} wine */
+export const wineKey = (wine) => WINE_KEY.map((field) => fold(wine[field] ?? '').trim().replace(/%/g, '%25').replace(/\//g, '%2F')).join('/');
+
+// The same wine gets the same id on every device.
+/** @param {any} wine */
+export const wineIdFor = (wine) => `wine/${wineKey(wine)}`;
+
+/**
+ * @param {Cellar} state
+ * @param {string} id
+ */
+export const bottlesOf = (state, id) => state.bottles.filter((b) => b.wineId === id && !b.deletedAt);
+
+// Grape varieties. A file can contain any value: what is not valid is ignored, but left as is in the data.
+/**
+ * @param {{ grapes?: unknown }} wine
+ * @returns {Grape[]}
+ */
+export const grapesOf = ({ grapes }) => (Array.isArray(grapes) ? grapes : [])
+  .filter((grape) => typeof grape?.name === 'string' && grape.name.trim())
+  .map(({ name, percent }) => ({ name, percent: Number.isFinite(percent) && percent > 0 && percent <= 100 ? percent : null }))
+  // The main one first. Those without a percentage come last, in alphabetical order.
+  .sort((a, b) => (b.percent ?? 0) - (a.percent ?? 0) || compare(fold(a.name), fold(b.name)));
+
+// A file can contain any value: an invalid rating is ignored, but left as is in the data.
+/** @param {Bottle} bottle */
+export const stars = ({ rating }) => (Number.isInteger(rating) && Number(rating) >= 1 && Number(rating) <= 5 ? Number(rating) : 0);
+
+/** @param {{ drinkTo: number | null }} bottle */
+export const isDue = (bottle, year = new Date().getFullYear()) => Boolean(bottle.drinkTo && bottle.drinkTo <= year + 1);
+
+// Wishlist: the wines to buy, for all the cellars. It is an optional section of the first cellar.
+/** @param {Cellar} state */
+export const wishes = (state) => (state.wishes ?? []).filter((w) => !w.deletedAt);
+
+// A file name also becomes an address: only what the app writes is accepted.
+/** @param {LabelPhoto} photo */
+export const hasFile = ({ file, deletedAt }) => !deletedAt && typeof file === 'string' && /^[0-9a-f]{64}$/.test(file);
+
+/** @type {(state: Cellar, id: string, side: string) => LabelPhoto | undefined} */
+export const photoRecord = (state, id, side) => state.photos?.find((p) => p.id === `${side}/${id}`);
+
+/**
+ * @param {Cellar} state
+ * @param {string} id of the wine
+ * @param {string} side
+ */
+export function photoOf(state, id, side) {
+  const photo = photoRecord(state, id, side);
+  return photo && hasFile(photo) ? /** @type {string} */ (photo.file) : null;
+}
+
+// The files still needed. Those of a wine without any bottle left are not: nothing shows them.
+/** @param {Cellar} state */
+export function usedPhotos(state) {
+  const wineIds = new Set(state.bottles.filter((b) => !b.deletedAt).map((b) => b.wineId));
+  return new Set((state.photos ?? []).filter((p) => hasFile(p) && wineIds.has(p.wineId)).map((p) => /** @type {string} */ (p.file)));
+}

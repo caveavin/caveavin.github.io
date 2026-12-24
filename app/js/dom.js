@@ -58,6 +58,8 @@ export const button = (text, onclick, className = '') => el('button', { type: 'b
 export function showDialog(...content) {
   const dialog = $('dialog');
   dialog.replaceChildren(el('div', { className: 'sheet' }, ...content));
+  // What a screen reader announces: the title, or the question.
+  dialog.setAttribute('aria-label', dialog.querySelector('h2, .message')?.textContent ?? '');
   if (!dialog.open) dialog.showModal();
 }
 

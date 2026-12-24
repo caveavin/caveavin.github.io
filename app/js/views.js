@@ -1,10 +1,17 @@
 // The screens. Each function returns the elements to display.
 import { cap, givenTag, group, icon, iconButton, row, rowText, shortVintage, starRating } from './components.js';
-import { attempt, cellarLabel, compareNames, errorText, FIRST, formatDate, formatMonth, formatPrice, formatRating, label, place, store, syncer, tried, ui } from './context.js';
-import { ask, openBottle, openCellarName, openGone, openForm, openSyncForm, openWine, openWish } from './dialogs.js';
+import { attempt, cellarNamed, compareNames, errorText, FIRST, formatDate, formatMonth, formatPrice, formatRating, label, place, store, syncer, tried, ui } from './context.js';
+import { openCellarName, openSyncForm } from './cellardialogs.js';
+import { openBottle, openForm, openGone, openWine, openWish } from './dialogs.js';
+import { ask } from './sheets.js';
 import { button, compact, el, toast } from './dom.js';
 import { LANGUAGES, language, t } from './i18n.js';
+import { matches } from './filters.js';
+import { adopt, backup, parseBackup } from './format.js';
+import { merge } from './merge.js';
 import * as cave from './model.js';
+import * as records from './records.js';
+import { slug } from './text.js';
 import { VERSION } from './version.js';
 
 const PROJECT = 'https://github.com/caveavin/caveavin.github.io';
@@ -15,7 +22,7 @@ export const views = { plan: renderPlan, list: renderList, wishes: renderWishes,
 
 // The search and the filters are shared by the map and the list.
 /** @param {BottleView} b */
-const chosen = (b) => cave.matches(b, ui.filters.query, ui.filters);
+const chosen = (b) => matches(b, ui.filters.query, ui.filters);
 const filtering = () => Boolean(ui.filters.query.trim()) || ui.filters.due || Object.values(ui.filters.values).some((keys) => keys.length);
 /** @param {string} text */
 const section = (text) => el('h2', { className: 'section', textContent: text });
@@ -24,19 +31,24 @@ const empty = (text) => el('p', { className: 'empty', textContent: text });
 
 function renderPlan() {
   const cellar = el('div', { className: 'shelves' });
-  for (const shelf of cave.shelves(store.state)) {
-    const bottles = cave.stock(store.state).filter((b) => b.position?.shelfId === shelf.id).length;
+  const bottles = records.stock(store.state);
+  const bottleAt = records.bottleFinder(store.state);
+  for (const shelf of records.shelves(store.state)) {
+    const placed = bottles.filter((b) => b.position?.shelfId === shelf.id).length;
     const slots = shelf.levels.reduce((sum, n) => sum + n, 0);
-    const card = el('section', { className: 'shelf' }, el('h2', { textContent: t('plan.shelf', shelf.name) }, el('small', { textContent: `${bottles} / ${slots}` })));
+    const card = el('section', { className: 'shelf' }, el('h2', { textContent: t('plan.shelf', shelf.name) }, el('small', { textContent: `${placed} / ${slots}` })));
     shelf.levels.forEach((capacity, level) => {
       const slotsOfRow = el('div', { className: 'level' });
       slotsOfRow.style.setProperty('--slots', String(capacity));
-      for (let slot = 0; slot < capacity; slot++) slotsOfRow.append(renderSlot({ shelfId: shelf.id, level, slot }));
+      for (let slot = 0; slot < capacity; slot++) {
+        const position = { shelfId: shelf.id, level, slot };
+        slotsOfRow.append(renderSlot(position, bottleAt(position)));
+      }
       card.append(el('div', { className: 'board' }, el('span', { textContent: level + 1 }), slotsOfRow));
     });
     cellar.append(card);
   }
-  const loose = cave.unplaced(store.state);
+  const loose = records.unplaced(store.state);
   return compact([
     cellar,
     loose.length > 0 && section(t('plan.unplaced', loose.length)),
@@ -44,9 +56,11 @@ function renderPlan() {
   ]);
 }
 
-/** @param {Position} position */
-function renderSlot(position) {
-  const bottle = cave.bottleAt(store.state, position.shelfId, position.level, position.slot);
+/**
+ * @param {Position} position
+ * @param {BottleView | undefined} bottle
+ */
+function renderSlot(position, bottle) {
   const where = place(position);
   const node = button('', () => {
     const { moving } = ui;
@@ -62,7 +76,7 @@ function renderSlot(position) {
   if (bottle) {
     const target = [bottle.id, bottle.wineId].includes(ui.highlight ?? '') || bottle.id === ui.moving;
     node.classList.add('full', bottle.color);
-    if (cave.isDue(bottle)) node.classList.add('due');
+    if (records.isDue(bottle)) node.classList.add('due');
     if (target) node.classList.add('target');
     else if (filtering()) node.classList.add(chosen(bottle) ? 'found' : 'dimmed');
   }
@@ -75,13 +89,13 @@ function bottleList(bottles) {
   return group(...bottles.map((b) => el('button', { type: 'button', className: 'row bottle', onclick: () => openBottle(b) },
     cap(b),
     rowText(label(b), [b.appellation, b.producer, place(b.position)].filter(Boolean).join(' · ')),
-    cave.isDue(b) && el('span', { className: 'tag', textContent: t('list.due') }))));
+    records.isDue(b) && el('span', { className: 'tag', textContent: t('list.due') }))));
 }
 
 // One line per wine: those in the cellar, then those with no bottle left.
 function renderList() {
   const { due } = ui.filters;
-  const all = cave.wines(store.state).sort((a, b) => compareNames(a.wine, b.wine));
+  const all = records.wines(store.state).sort((a, b) => compareNames(a.wine, b.wine));
   const present = all.filter(({ stock }) => stock.some(chosen));
   const finished = all.filter(({ stock, drunk, given }) => !stock.length && !due && [...drunk, ...given].some(chosen));
   const shown = [...present, ...finished];
@@ -101,7 +115,7 @@ const counts = ({ stock, drunk, given }) => compact([stock.length > 0 && t('wine
 
 /** @param {WineView} view */
 function renderWine({ wine, stock, drunk, given }) {
-  const average = cave.averageRating(drunk);
+  const average = records.averageRating(drunk);
   const rating = average && el('span', { className: 'stars', textContent: `★ ${formatRating(average.value)}` });
   if (average && rating) {
     rating.setAttribute('role', 'img');
@@ -111,7 +125,7 @@ function renderWine({ wine, stock, drunk, given }) {
     cap(wine),
     rowText(label(wine), [wine.appellation, wine.producer, stock.length === 1 && place(stock[0].position)].filter(Boolean).join(' · ')),
     el('span', { className: 'amount' },
-      stock.length > 0 && cave.isDue(wine) && el('span', { className: 'tag', textContent: t('list.due') }),
+      stock.length > 0 && records.isDue(wine) && el('span', { className: 'tag', textContent: t('list.due') }),
       ...counts({ stock, drunk, given }).map((text) => el('span', { textContent: text })),
       rating));
 }
@@ -120,7 +134,7 @@ function renderWishes() {
   /** @type {Wish[]} */
   let wishes;
   try {
-    wishes = cave.wishes(store.stateOf(FIRST));
+    wishes = records.wishes(store.stateOf(FIRST));
   } catch (error) {
     return [empty(errorText(error))];
   }
@@ -132,7 +146,7 @@ function renderWishes() {
 }
 
 function renderHistory() {
-  const gone = cave.history(store.state);
+  const gone = records.history(store.state);
   if (!gone.length) return [empty(t('history.empty'))];
   /** @type {Map<string, BottleView[]>} */
   const months = new Map();
@@ -149,7 +163,7 @@ function renderGone(b) {
     rowText(label(b), [formatDate(b.consumedAt ?? ''), b.givenTo, b.occasion, b.comment].filter(Boolean).join(' · ')), b.given ? givenTag() : starRating(b));
 }
 
-const currentName = () => cellarLabel(store.cellars().find((c) => c.id === store.current)?.name ?? null);
+const currentName = () => cellarNamed(store.current);
 
 function renderSettings() {
   const file = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: importBackup });
@@ -158,7 +172,7 @@ function renderSettings() {
   languages.value = language();
   const about = row('about', t('tab.about'), null, () => ui.go('about'));
   about.dataset.view = 'about';
-  const shelves = row('plan', t('settings.shelves'), t('settings.shelfCount', cave.shelves(store.state).length), () => ui.go('shelves'));
+  const shelves = row('plan', t('settings.shelves'), t('settings.shelfCount', records.shelves(store.state).length), () => ui.go('shelves'));
   shelves.dataset.view = 'shelves';
   return compact([
     section(t('cellar.section')),
@@ -187,7 +201,7 @@ function confirmDeleteCellar() {
 function renderShelves() {
   return [
     el('p', { className: 'help', textContent: t('settings.shelvesHelp') }),
-    ...cave.shelves(store.state).map((shelf) => el('fieldset', { className: 'shelf' },
+    ...records.shelves(store.state).map((shelf) => el('fieldset', { className: 'shelf' },
       el('legend', { textContent: t('plan.shelf', shelf.name) }),
       ...shelf.levels.map((capacity, level) => renderCapacity(shelf, capacity, level)),
       button(t('settings.removeShelf'), () => ask(t('settings.confirmRemoveShelf', shelf.name), t('common.delete'),
@@ -217,9 +231,9 @@ function renderCapacity(shelf, capacity, level) {
   less.dataset.key = `less-${shelf.id}-${level}`;
   more.dataset.key = `more-${shelf.id}-${level}`;
   less.disabled = capacity <= 1;
-  more.disabled = capacity >= cave.MAX_CAPACITY;
+  more.disabled = capacity >= records.MAX_CAPACITY;
   const field = el('input', {
-    type: 'number', inputMode: 'numeric', min: 1, max: cave.MAX_CAPACITY, value: capacity, onchange: (e) => resize(Number(e.target.value)),
+    type: 'number', inputMode: 'numeric', min: 1, max: records.MAX_CAPACITY, value: capacity, onchange: (e) => resize(Number(e.target.value)),
   });
   field.setAttribute('aria-label', t('settings.row', level + 1));
   return el('div', { className: 'capacity' }, el('span', { textContent: t('settings.row', level + 1) }), less, field, more);
@@ -253,8 +267,8 @@ function renderAbout() {
 }
 
 function exportBackup() {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(cave.backup(store.state), null, 2)], { type: 'application/json' }));
-  el('a', { href: url, download: `cave-${cave.slug(store.state.cellar?.name ?? '')}-${new Date().toISOString().slice(0, 10)}.json` }).click();
+  const url = URL.createObjectURL(new Blob([JSON.stringify(backup(store.state), null, 2)], { type: 'application/json' }));
+  el('a', { href: url, download: `cave-${slug(store.state.cellar?.name ?? '')}-${records.localDay()}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
@@ -265,8 +279,8 @@ async function importBackup(event) {
   event.target.value = ''; // so that the same file can be chosen again
   const replace = (/** @type {Cellar} */ next) => tried(() => store.replace(next, 'user'));
   try {
-    const data = cave.adopt(cave.parseBackup(await file.text()), store.state);
-    if (syncer.config) ask(t('backup.confirmMerge'), t('backup.merge'), () => replace(cave.merge(data, store.state)));
+    const data = adopt(parseBackup(await file.text()), store.state);
+    if (syncer.config) ask(t('backup.confirmMerge'), t('backup.merge'), () => replace(merge(data, store.state)));
     else ask(t('backup.confirmReplace'), t('backup.replace'), () => replace(data));
   } catch (error) {
     toast(errorText(error));
