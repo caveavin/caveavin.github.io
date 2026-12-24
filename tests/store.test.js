@@ -1,6 +1,6 @@
 // Saving on the device, with an in-memory storage.
 import { addBottles, addWish, createCellar, FORMAT, stock, wishes } from '../app/js/model.js';
-import { createStore } from '../app/js/store.js';
+import { createStore, deviceStorage } from '../app/js/store.js';
 import { equal, test, throws } from './harness.js';
 
 const KEY = 'cave-a-vin';
@@ -8,7 +8,8 @@ const wine = { name: 'Fictional wine', color: 'rouge' };
 
 function memory(initial = {}) {
   const items = new Map(Object.entries(initial));
-  return { items, full: false, getItem: (k) => items.get(k) ?? null, setItem(k, v) { if (this.full) throw new Error('storage full'); items.set(k, v); }, removeItem: (k) => items.delete(k) };
+  const browser = { full: false, getItem: (k) => items.get(k) ?? null, setItem(k, v) { if (this.full) throw new Error('QuotaExceededError'); items.set(k, v); }, removeItem: (k) => items.delete(k) };
+  return Object.assign(deviceStorage(browser), { items, fill: (full = true) => { browser.full = full; } });
 }
 
 await test('store: a change is saved, announced and read back', () => {
@@ -26,8 +27,8 @@ await test('store: a failed change leaves nothing behind', () => {
   store.change((state) => addBottles(state, wine));
   const before = storage.getItem(KEY);
   throws(() => store.change((state) => { addBottles(state, wine); addBottles(state, wine, 0); }), 'quantity');
-  storage.full = true;
-  throws(() => store.change((state) => addBottles(state, wine)), undefined);
+  storage.fill();
+  throws(() => store.change((state) => addBottles(state, wine)), 'storageFull');
   equal([stock(store.state).length, storage.getItem(KEY) === before], [1, true]);
 });
 await test('store: data from a newer app is never overwritten', () => {
@@ -88,7 +89,66 @@ await test('store: an unshared cellar is erased, a shared one is only marked, th
   store.remove();
   equal([store.current, store.ids(), store.cellars().length, Boolean(store.stateOf(barn).cellar.deletedAt)], ['main', ['main', barn], 1, true]);
   store.forget(barn);
-  equal([store.ids(), store.isIgnored('a/b', 'cave/grange'), storage.getItem(`${KEY}:${barn}`)], [['main'], true, null]);
+  equal([store.ids(), storage.getItem(`${KEY}:${barn}`)], [['main'], null]);
+});
+await test('store: a deleted cellar is remembered with the content of its branch', () => {
+  const store = createStore(memory());
+  const branch = (sha, name = 'cave/grange') => ({ name, sha });
+  store.ignore('a/b', branch('1'));
+  store.ignore('a/b', branch('5', 'cave/grange-2'));
+  const known = () => [['a/b', branch('1')], ['a/b', branch('2')], ['a/c', branch('1')], ['a/b', branch('5', 'cave/grange-2')]].map(([repo, one]) => store.isIgnored(repo, one));
+  equal(known(), [true, false, false, true]);
+  store.ignore('a/b', branch('2'));
+  equal(known(), [false, true, false, true]);
+});
+await test('store: what older versions remembered, a name alone, does not hide a new cellar', () => {
+  const store = createStore(memory({ [`${KEY}-caves`]: '{"current":"main","others":[],"ignored":["a/b#cave/grange"]}' }));
+  equal(store.isIgnored('a/b', { name: 'cave/grange', sha: '1' }), false);
+});
+await test('store: a damaged list of cellars is kept aside, and the first cellar is shown', () => {
+  for (const damaged of ['{oops', '[]', 'null', '{"others":{}}']) {
+    const storage = memory({ [`${KEY}-caves`]: damaged });
+    const store = createStore(storage);
+    equal([store.problem.code, store.blocked, store.ids(), storage.getItem(`${KEY}-caves-illisible`)], ['unreadableList', false, ['main'], damaged]);
+    store.create('Chalet');
+    store.reload();
+    equal([store.problem, store.cellars().length], [null, 2]);
+  }
+});
+await test('store: with a full storage, the app starts and no original is lost', () => {
+  const old = JSON.stringify({ version: 1, shelves: [], bottles: [{ id: 'b', name: 'Vin', color: 'rouge', updatedAt: '2026-12-01T10:00:00.000Z' }] });
+  for (const [saved, shown, copy] of [[old, 1, `${KEY}-v1`], ['damaged', 0, `${KEY}-illisible`]]) {
+    const storage = memory({ [KEY]: saved });
+    storage.fill();
+    const store = createStore(storage);
+    equal([store.problem.code, store.blocked, stock(store.state).length], ['storageFull', true, shown]);
+    storage.fill(false); // without the copy, nothing is written even if there is room again
+    throws(() => store.change((state) => addBottles(state, wine)), 'storageFull');
+    equal(storage.getItem(KEY), saved);
+    store.reload();
+    store.change((state) => addBottles(state, wine));
+    equal([storage.getItem(copy), stock(createStore(storage).state).length], [saved, shown + 1]);
+  }
+});
+await test('store: a cellar is added as a whole or not at all', () => {
+  const items = new Map();
+  const storage = { getItem: (k) => items.get(k) ?? null, setItem: (k, v) => { if (k === `${KEY}-caves`) throw new Error('full'); items.set(k, v); }, removeItem: (k) => items.delete(k) };
+  const store = createStore(deviceStorage(storage));
+  throws(() => store.create('Chalet'), 'storageFull');
+  equal([store.current, store.ids(), items.size], ['main', ['main'], 0]);
+});
+await test('store: another cellar that cannot be read is named as such, and left as it is', () => {
+  const storage = memory();
+  const store = createStore(storage);
+  store.create('Chalet');
+  const chalet = store.current;
+  store.select('main');
+  storage.setItem(`${KEY}:${chalet}`, 'damaged');
+  equal(store.cellars().map(({ name, unreadable }) => [name, unreadable]), [[null, false], [null, true]]);
+  throws(() => store.changeIn(chalet, (state) => addBottles(state, wine)), 'unreadableCellar');
+  equal(storage.getItem(`${KEY}:${chalet}`), 'damaged');
+  storage.setItem(`${KEY}:${chalet}`, JSON.stringify({ ...createCellar(1, 8), version: FORMAT + 1 }));
+  throws(() => store.stateOf(chalet), 'newerData');
 });
 await test('store: the screen is told about every change of cellar', () => {
   const storage = memory();

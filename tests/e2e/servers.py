@@ -79,7 +79,7 @@ class FakeGitHub:
                     else:
                         self.reply(404)
                 elif '/git/matching-refs/' in path:
-                    self.reply(200, [{'ref': f'refs/heads/{name}'} for name in hub.branches])
+                    self.reply(200, [{'ref': f'refs/heads/{name}', 'object': {'sha': f'{name}@{sha}'}} for name, (_, sha) in hub.branches.items()])
                 elif '/contents/' not in path:
                     self.reply(200, {'private': hub.private})
                 elif ref:

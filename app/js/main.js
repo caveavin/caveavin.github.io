@@ -1,6 +1,6 @@
 // Starts the app: language, redrawing and events.
 import { icon } from './components.js';
-import { album, cellarLabel, errorText, formatTime, label, store, syncer, ui } from './context.js';
+import { album, cellarNamed, errorText, formatTime, label, storage, store, syncer, tried, ui } from './context.js';
 import { ask, choiceText, clearFilters, openCellars, openFilters, openForm, openMessage, openWishForm } from './dialogs.js';
 import { $, $$, closeDialog, el, toast } from './dom.js';
 import { codeOf } from './errors.js';
@@ -23,14 +23,13 @@ const TITLES = {
 const INSIDE_SETTINGS = ['shelves', 'about']; // screens opened from the settings, with a "back" button
 
 function renderHeader() {
-  const cellars = store.cellars();
-  const name = cellarLabel(cellars.find((c) => c.id === store.current)?.name ?? null);
+  const name = cellarNamed(store.current);
   const onPlan = ui.view === 'plan';
   $('#back').hidden = !INSIDE_SETTINGS.includes(ui.view);
   $('#cellar').hidden = !onPlan;
   $('#cellar').replaceChildren(el('span', { textContent: name }), icon('down'));
   $('#title').textContent = onPlan ? '' : TITLES[ui.view]();
-  $('#subtitle').textContent = cellars.length > 1 && ['list', 'history'].includes(ui.view) ? name : '';
+  $('#subtitle').textContent = store.cellars().length > 1 && ['list', 'history'].includes(ui.view) ? name : '';
   for (const tab of $$('nav button')) {
     const active = tab.dataset.view === (INSIDE_SETTINGS.includes(ui.view) ? 'settings' : ui.view);
     if (active) tab.setAttribute('aria-current', 'page');
@@ -94,7 +93,7 @@ function renderFilters() {
   $('#chips').hidden = !chips.length;
 }
 
-const mustUpdate = () => store.blocked || codeOf(syncer.error) === 'newerShared';
+const mustUpdate = () => codeOf(store.problem) === 'newerData' || codeOf(syncer.error) === 'newerShared';
 
 // Only a problem is written in full. Otherwise the icon is enough, and the text is for screen readers.
 function renderSync() {
@@ -109,6 +108,7 @@ function renderSync() {
 function syncState() {
   if (syncer.running) return ['syncing', t('sync.running'), false];
   if (mustUpdate()) return ['warning', t('sync.update'), true];
+  if (store.blocked) return ['warning', t('sync.failed'), true];
   if (codeOf(syncer.error) === 'unreachable') return ['offline', t('sync.offline'), true];
   if (syncer.error) return ['warning', t('sync.failed'), true];
   return ['synced', syncer.last ? t('sync.done', formatTime(syncer.last)) : t('sync.now'), false];
@@ -132,7 +132,7 @@ function toggleDue() {
 ui.refresh = render;
 ui.changeLanguage = (code) => {
   setLanguage(code);
-  localStorage.setItem(LANGUAGE_KEY, code);
+  tried(() => storage.setItem(LANGUAGE_KEY, code));
   translatePage();
   render();
 };
@@ -193,7 +193,7 @@ $('#sync').onclick = () => {
     ask(t('sync.confirmReload', errorText(store.problem ?? syncer.error)), t('sync.reload'), () => location.reload());
     return;
   }
-  if (syncer.error) openMessage(errorText(syncer.error));
+  if (store.blocked || syncer.error) openMessage(errorText(store.blocked ? store.problem : syncer.error));
   syncer.run();
 };
 // A tap beside a dialog closes it, except a form: what has been typed would be lost.
@@ -215,16 +215,25 @@ store.subscribe(() => {
   }
   shown = store.current;
   render();
+  tellProblem();
 });
 syncer.subscribe(renderSync);
 
-const savedLanguage = localStorage.getItem(LANGUAGE_KEY);
+// What is wrong with the data read on this device is said once: when the app opens, or when another cellar is chosen.
+/** @type {unknown} */
+let told = null;
+function tellProblem() {
+  if (store.problem && store.problem !== told) openMessage(errorText(store.problem));
+  told = store.problem;
+}
+
+const savedLanguage = storage.getItem(LANGUAGE_KEY);
 setLanguage(savedLanguage && isLanguage(savedLanguage) ? savedLanguage : preferredLanguage(navigator.languages));
 $('#version').textContent = `Version ${VERSION}`;
 history.replaceState({ view: ui.view }, '');
 translatePage();
 render();
-if (store.problem) openMessage(errorText(store.problem));
+tellProblem();
 syncer.schedule();
 // The keyboard of an iPhone covers the page instead of resizing it: the open dialog is told what remains visible.
 function followKeyboard() {

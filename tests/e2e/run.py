@@ -566,6 +566,50 @@ def several_cellars(browser):
         equal([page.js("return $('dialog').open && Boolean($('dialog form'))"), cellars()], [False, ['Ma cave', 'Maison de campagne']])
 
 
+def damaged_storage(browser):
+    """The app starts whatever it finds on the device, and says what is wrong."""
+    page = Page(browser)
+    site = static(ROOT / 'app')
+    url = f'http://localhost:{site.port}/'
+    said = "const text = $('dialog[open] .message').textContent; $('dialog').close(); return text"
+    toast = "return $('#toast').textContent"
+    try:
+        # A cellar of the first version, and no room left to copy it before its format changes.
+        page.open(url)
+        old = json.dumps({'version': 1, 'shelves': [{'id': 's', 'name': 'A', 'levels': [8], 'updatedAt': '2026-12-01T10:00:00.000Z'}],
+                          'bottles': [{'id': 'b', 'name': 'Vin ancien', 'color': 'rouge', 'notes': 'x' * 5000, 'updatedAt': '2026-12-01T10:00:00.000Z'}]})
+        page.js(f"localStorage.setItem('cave-a-vin', {json.dumps(old)});" + """
+          for (let size = 2 ** 22, n = 0; size > 100; ) { try { localStorage.setItem(`filler-${n++}`, 'x'.repeat(size)); } catch { size /= 2; } }""")
+        page.open(url)
+        page.count(1, 'the cellar, with a full storage')
+        equal('plein' in page.js(said), True)
+        page.js("$('main .bottle').click(); press('Supprimer')")
+        page.confirm('Supprimer')
+        equal(['plein' in page.js(toast), page.js("return JSON.parse(localStorage.getItem('cave-a-vin')).version")], [True, 1])
+        page.js("localStorage.removeItem('filler-0')")
+        page.open(url)
+        page.js("add(0, { name: 'Vin récent' })")
+        equal(page.js("return ['cave-a-vin', 'cave-a-vin-v1'].map((key) => JSON.parse(localStorage.getItem(key)).bottles.length)"), [2, 1])
+
+        # Another cellar that became unreadable has its own name, and is left alone.
+        page.js("localStorage.clear()")
+        page.open(url)
+        page.js("$('#cellar').click(); press('Nouvelle cave'); $('dialog input').value = 'Chalet'; press('Enregistrer'); tab('plan'); $('#cellar').click(); press('Ma cave')")
+        other = page.js("const key = Object.keys(localStorage).find((k) => k.startsWith('cave-a-vin:')); localStorage.setItem(key, 'abîmé'); return key")
+        page.open(url)
+        equal(page.js("$('#cellar').click(); return [...document.querySelectorAll('dialog .cellar')].map(title)"), ['Ma cave', 'Cave illisible'])
+        page.js("press('Cave illisible')")
+        equal(['illisibles' in page.js(said), page.js(f"return localStorage.getItem('{other}-illisible')")], [True, 'abîmé'])
+
+        # A damaged list of cellars, then damaged settings: the first cellar is still there.
+        page.js("tab('plan'); $('#cellar').click(); press('Ma cave'); add(0, { name: 'Vin' }); localStorage.setItem('cave-a-vin-caves', '[]'); localStorage.setItem('cave-a-vin-synchro', '{')")
+        page.open(url)
+        page.count(1, 'the first cellar')
+        equal('liste des caves' in page.js(said), True)
+    finally:
+        site.close()
+
+
 def wines(browser):
     page = Page(browser)
     at = '2026-12-01T10:00:00.000Z'
@@ -696,6 +740,19 @@ def wishlist(browser):
         equal(page.js(wishes), ['Rêve'])
 
         wait_for(lambda: any(w.get('deletedAt') for w in shared()), 'the removal to be sent')
+
+        # The bottles bought are added once, even when the wish cannot be removed.
+        page.js(more + "tab('wishes'); $('#add').click(); fill({ name: 'Achat' }); press('Enregistrer')")
+        page.js("""let left = 1; window.save = Storage.prototype.setItem; Storage.prototype.setItem = function (key, value) {
+          if (key === 'cave-a-vin' && left-- < 1) throw new Error('full'); save.call(this, key, value); };
+          press('Achat', 'main'); press("Je l'ai acheté"); press('Enregistrer')""")
+        equal(page.js("return [$('dialog').open, $('#toast').textContent.includes('plein')]"), [False, True])
+        page.js("Storage.prototype.setItem = save; press('Achat', 'main'); press('Supprimer')")
+        page.confirm('Supprimer')
+        equal(page.names(), ['Vin maison 2020'])
+        page.count(2, 'the bottle bought, unplaced')
+        page.js("tab('plan'); $('main .bottle').click(); press('Supprimer')")
+        page.confirm('Supprimer')
 
         # Bought on the other device, for the other cellar.
         page.open(second)
@@ -1075,7 +1132,7 @@ def run(browser_class, scenario):
     return text if ok else f'{text}\n{reason}', ok
 
 
-SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, wishlist, wines, two_photos)
+SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, damaged_storage, wishlist, wines, two_photos)
 
 
 def main(names):

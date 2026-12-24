@@ -1,6 +1,6 @@
 // When synchronization runs, with a fake exchange.
 import { AppError } from '../app/js/errors.js';
-import { addBottles, merge, slug, stock } from '../app/js/model.js';
+import { addBottles, canonical, createNamedCellar, merge, slug, stock } from '../app/js/model.js';
 import { createStore } from '../app/js/store.js';
 import { createSyncer } from '../app/js/syncer.js';
 import { equal, test } from './harness.js';
@@ -104,10 +104,11 @@ await test('syncer: a cellar erased during the exchanges leaves nothing behind',
 
 // Several cellars: a fake repository holding one file per branch (null is the default branch).
 function repository() {
-  const hub = { files: new Map(), down: new Set(), during: null, published: 0 };
+  const hub = { files: new Map(), down: new Set(), during: null, published: 0, downloads: 0 };
   hub.synchronize = async (state, _config, _request, _parse, branch = null) => {
     if (hub.down.has(branch)) throw new AppError('unreadableShared', 'cave.json');
     if (branch && !hub.files.has(branch)) throw new AppError('noCellar');
+    if (branch && hub.files.get(branch).cellar.id !== state.cellar.id) throw new AppError('noCellar');
     const result = hub.files.has(branch) ? merge(state, hub.files.get(branch)) : structuredClone(state);
     hub.files.set(branch, structuredClone(result));
     await hub.during?.(branch);
@@ -120,8 +121,12 @@ function repository() {
       hub.files.set(branch, structuredClone(state));
       return branch;
     },
-    branches: async () => [...hub.files.keys()].filter(Boolean),
-    download: async (_config, branch) => structuredClone(hub.files.get(branch)),
+    branches: async () => [...hub.files].filter(([name]) => name).map(([name, state]) => ({ name, sha: canonical(state) })),
+    download: async (_config, branch) => {
+      hub.downloads++;
+      if (hub.down.has(branch)) throw new AppError('unreadableShared', 'cave.json');
+      return structuredClone(hub.files.get(branch));
+    },
   };
   hub.device = () => {
     const items = new Map();
@@ -187,6 +192,55 @@ await test('several cellars: a missing branch keeps the copy, a failure does not
   await a.sync();
   equal([a.syncer.error, names(a), a.store.ids().length], [null, [null, 'Grange'], 2]);
 });
+await test('several cellars: a deleted one is not downloaded again, a new one with the same name is', async () => {
+  const hub = repository();
+  const [a, b] = [hub.device(), hub.device()];
+  a.store.create('Chalet');
+  await a.sync();
+  await b.sync();
+  a.store.remove();
+  for (const device of [a, b, a, b]) await device.sync();
+  const { downloads } = hub;
+  for (const device of [a, b]) await device.sync();
+  equal([names(a), names(b), hub.downloads], [[null], [null], downloads]);
+  // The branch is erased on GitHub, then its name is used again.
+  hub.files.delete('cave/chalet');
+  a.store.create('Chalet');
+  a.store.change((state) => addBottles(state, wine));
+  for (const device of [a, b, b]) await device.sync();
+  equal([names(b), stock(b.store.stateOf(b.store.ids()[1])).length], [[null, 'Chalet'], 1]);
+});
+await test('several cellars: a device that still has the old one does not mix it with the new one', async () => {
+  const hub = repository();
+  const [a, b] = [hub.device(), hub.device()];
+  a.store.create('Chalet');
+  await a.sync();
+  await b.sync();
+  a.store.remove();
+  await a.sync();
+  hub.files.delete('cave/chalet');
+  a.store.create('Chalet');
+  await a.sync();
+  const [, old] = b.store.ids();
+  b.store.changeIn(old, (state) => addBottles(state, wine));
+  await b.sync();
+  equal([names(b), b.syncer.error.code, stock(hub.files.get('cave/chalet')).length], [[null, 'Chalet', 'Chalet'], 'noCellar', 0]);
+  b.store.select(old);
+  b.store.remove();
+  await b.sync();
+  equal([names(b), b.syncer.error, b.store.ids().includes(old), Boolean(hub.files.get('cave/chalet').cellar.deletedAt)], [[null, 'Chalet'], null, false, false]);
+});
+await test('several cellars: one that fails does not hide the new ones', async () => {
+  const hub = repository();
+  const a = hub.device();
+  a.store.create('Chalet');
+  await a.sync();
+  hub.files.set('cave/abime', createNamedCellar('Abîmé'));
+  hub.files.set('cave/grange', createNamedCellar('Grange'));
+  hub.down.add(null).add('cave/chalet').add('cave/abime');
+  await a.sync();
+  equal([names(a), a.syncer.error.code], [[null, 'Chalet', 'Grange'], 'unreadableShared']);
+});
 await test('several cellars: shared again in another repository', async () => {
   const hub = repository();
   const a = hub.device();
@@ -216,7 +270,54 @@ await test('several cellars: without network, the other cellars are not tried', 
   equal([a.syncer.error.code, hub.published], ['unreachable', 0]);
 });
 
+await test('several cellars: nothing more is tried once GitHub refuses everything', async () => {
+  for (const code of ['token', 'tooManyRequests', 'publicRepo']) {
+    const hub = repository();
+    const a = hub.device();
+    a.store.create('Chalet');
+    hub.during = () => { throw new AppError(code); };
+    await a.sync();
+    equal([a.syncer.error.code, hub.published], [code, 0]);
+  }
+});
+
 timers.forEach((syncer) => syncer.stop());
+
+await test('syncer: an unexpected error does not keep it running for ever', async () => {
+  let damaged = false;
+  const { store, syncer } = setUp(async (state) => state);
+  const { ids } = store;
+  store.ids = () => { if (damaged) throw new Error('unexpected'); return ids(); };
+  damaged = true;
+  await syncer.configure(config);
+  equal([syncer.running, syncer.error.message], [false, 'unexpected']);
+  damaged = false;
+  await syncer.run();
+  equal([syncer.running, syncer.error], [false, null]);
+});
+await test('syncer: a cellar that becomes unreadable does not hold back the photos of the others', async () => {
+  const items = new Map();
+  const storage = { getItem: (k) => items.get(k) ?? null, setItem: (k, v) => items.set(k, v), removeItem: (k) => items.delete(k) };
+  const store = createStore(storage);
+  store.create('Chalet');
+  const chalet = store.current;
+  store.select('main');
+  const sent = [];
+  const syncer = createSyncer({
+    store, storage, delay: 100000, synchronize: async (state) => state,
+    remote: { publish: async () => 'cave/chalet', download: async () => null, branches: async () => { items.set(`cave-a-vin:${chalet}`, 'damaged'); return []; } },
+    photos: async (_state, _config, branch) => { sent.push(branch); },
+  });
+  await syncer.configure(config);
+  equal([sent, syncer.running, syncer.error.code], [[null], false, 'unreadableCellar']);
+  syncer.stop();
+});
+await test('syncer: damaged settings are like none', async () => {
+  const { items, syncer } = setUp(async (state) => state);
+  items.set('cave-a-vin-synchro', '{damaged');
+  await syncer.run();
+  equal([syncer.config, syncer.error], [null, null]);
+});
 
 await test('syncer: the photos follow the cellar, and give way to a new change', async () => {
   const items = new Map();

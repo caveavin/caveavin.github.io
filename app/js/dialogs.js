@@ -1,6 +1,6 @@
 // Bottom sheets: records, forms, choices and confirmations.
 import { cap, givenTag, group, icon, iconButton, row, rowText, starRating } from './components.js';
-import { album, attempt, cellarLabel, compareNames, errorText, FIRST, formatDate, formatGrapes, formatAlcohol, formatPrice, formatSize, formatVolume, formatRating, label, place, store, syncer, tried, ui } from './context.js';
+import { album, attempt, cellarNamed, cellarNames, compareNames, errorText, FIRST, formatDate, formatGrapes, formatAlcohol, formatPrice, formatSize, formatVolume, formatRating, label, place, store, syncer, tried, ui } from './context.js';
 import { $, button, closeDialog, compact, el, showDialog, toast } from './dom.js';
 import { t } from './i18n.js';
 import { estimate } from './aging.js';
@@ -100,7 +100,7 @@ export function openCellars() {
   showDialog(
     heading(t('cellar.choose')),
     group(
-      ...store.cellars().map(({ id, name }) => row('plan', cellarLabel(name), null, () => {
+      ...cellarNames().map(({ id, text }) => row('plan', text, null, () => {
         closeDialog();
         if (id === store.current) return;
         store.select(id);
@@ -995,8 +995,8 @@ export function openWishForm(wish, from = null) {
 // The wine joins the chosen cellar, then leaves the wishlist. The maximum price is not the price paid: it is not copied.
 /** @param {Wish} wish */
 function openPurchase(wish) {
-  const cellars = store.cellars();
-  const choice = el('select', { name: 'cellar' }, ...cellars.map(({ id, name }) => el('option', { value: id, textContent: cellarLabel(name) })));
+  const cellars = cellarNames();
+  const choice = el('select', { name: 'cellar' }, ...cellars.map(({ id, text }) => el('option', { value: id, textContent: text })));
   choice.value = store.current;
   openWineForm({
     title: t('wish.buy'),
@@ -1009,10 +1009,12 @@ function openPurchase(wish) {
       const bought = tried(() => {
         cave.findWish(store.stateOf(FIRST), wish.id); // it may have been bought from another device
         store.changeIn(target, (state) => cave.addBottles(state, fields, Number(fields.quantity)));
-        store.changeIn(FIRST, (state) => cave.deleteWish(state, wish.id));
       });
-      if (bought) { closeDialog(); toast(t('wish.bought', cellarLabel(store.cellars().find((c) => c.id === target)?.name ?? null))); }
-      return bought;
+      if (!bought) return false;
+      // The bottles are in the cellar: the form closes even if the wish stays, so that they are not added twice.
+      closeDialog();
+      if (tried(() => store.changeIn(FIRST, (state) => cave.deleteWish(state, wish.id)))) toast(t('wish.bought', cellarNamed(target)));
+      return true;
     },
   });
 }
@@ -1025,8 +1027,8 @@ export function openSyncForm() {
       e.preventDefault();
       const config = { repo: repo.value.trim(), token: token.value.trim() };
       if (!isRepo(config.repo)) { toast(t('error.repoFormat')); return; }
+      if (!tried(() => { syncer.configure(config); })) return;
       closeDialog();
-      syncer.configure(config);
       ui.refresh();
     },
   },

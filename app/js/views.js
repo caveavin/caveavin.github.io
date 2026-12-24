@@ -1,6 +1,6 @@
 // The screens. Each function returns the elements to display.
 import { cap, givenTag, group, icon, iconButton, row, rowText, shortVintage, starRating } from './components.js';
-import { attempt, cellarLabel, compareNames, errorText, FIRST, formatDate, formatMonth, formatPrice, formatRating, label, place, store, syncer, tried, ui } from './context.js';
+import { attempt, cellarNamed, compareNames, errorText, FIRST, formatDate, formatMonth, formatPrice, formatRating, label, place, store, syncer, tried, ui } from './context.js';
 import { ask, openBottle, openCellarName, openGone, openForm, openSyncForm, openWine, openWish } from './dialogs.js';
 import { button, compact, el, toast } from './dom.js';
 import { LANGUAGES, language, t } from './i18n.js';
@@ -149,7 +149,7 @@ function renderGone(b) {
     rowText(label(b), [formatDate(b.consumedAt ?? ''), b.givenTo, b.occasion, b.comment].filter(Boolean).join(' · ')), b.given ? givenTag() : starRating(b));
 }
 
-const currentName = () => cellarLabel(store.cellars().find((c) => c.id === store.current)?.name ?? null);
+const currentName = () => cellarNamed(store.current);
 
 function renderSettings() {
   const file = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: importBackup });

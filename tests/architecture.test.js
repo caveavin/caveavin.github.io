@@ -14,7 +14,7 @@ await test('the logic knows nothing about the interface or the language', () => 
     sync: ['errors', 'model'],
     album: ['errors'],
     store: ['errors', 'model'],
-    syncer: ['model'],
+    syncer: ['errors', 'model'],
   };
   for (const [module, imports] of Object.entries(allowed)) equal([module, graph.get(`js/${module}.js`).map(name).sort()], [module, imports]);
 });

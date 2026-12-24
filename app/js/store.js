@@ -8,6 +8,17 @@ const MAIN = 'main'; // the first cellar, on the default branch of the data repo
 const keyOf = (/** @type {string} */ id) => (id === MAIN ? KEY : `${KEY}:${id}`);
 const newCellar = () => createCellar(1, 8); // one shelf, 8 slots per level
 
+// The storage of the browser, with an expected error when it is full.
+/**
+ * @param {DeviceStorage} storage
+ * @returns {DeviceStorage}
+ */
+export const deviceStorage = (storage) => ({
+  getItem: (key) => storage.getItem(key),
+  setItem(key, value) { try { storage.setItem(key, value); } catch { throw new AppError('storageFull'); } },
+  removeItem: (key) => storage.removeItem(key),
+});
+
 /**
  * @param {DeviceStorage} storage
  * @returns {Store}
@@ -17,8 +28,14 @@ export function createStore(storage) {
   const listeners = [];
   /** @param {ChangeOrigin} origin */
   const notify = (origin) => listeners.forEach((listener) => listener(origin));
-  /** @returns {CellarIndex} */
-  const index = () => JSON.parse(storage.getItem(INDEX) ?? '{"current":"main","others":[],"ignored":[]}');
+  /** @returns {CellarIndex | null} null if it is damaged */
+  const readIndex = () => {
+    try {
+      const saved = JSON.parse(storage.getItem(INDEX) ?? '{"current":"main","others":[],"ignored":[]}');
+      return Array.isArray(saved?.others) && Array.isArray(saved.ignored) ? saved : null;
+    } catch { return null; }
+  };
+  const index = () => readIndex() ?? { current: MAIN, others: [], ignored: [] };
   const saveIndex = (/** @type {CellarIndex} */ next) => storage.setItem(INDEX, JSON.stringify(next));
   let current = index().current;
 
@@ -26,8 +43,8 @@ export function createStore(storage) {
   const store = {
     state: newCellar(),
     problem: null, // error met while reading the saved data
-    // Data saved by a newer app must not be overwritten.
-    get blocked() { return codeOf(store.problem) === 'newerData'; },
+    // Neither data saved by a newer app, nor an original that could not be copied, may be overwritten.
+    get blocked() { return ['newerData', 'storageFull'].includes(codeOf(store.problem) ?? ''); },
     get current() { return current; },
     subscribe(listener) { listeners.push(listener); },
 
@@ -68,7 +85,11 @@ export function createStore(storage) {
     stateOf(id) {
       if (id === current) return store.state;
       const saved = storage.getItem(keyOf(id));
-      return saved ? parseBackup(saved) : newCellar();
+      try {
+        return saved ? parseBackup(saved) : newCellar();
+      } catch (error) {
+        throw codeOf(error) === 'newerData' ? error : new AppError('unreadableCellar');
+      }
     },
 
     replaceIn(id, next, origin) {
@@ -82,7 +103,7 @@ export function createStore(storage) {
       return store.ids().map((id) => {
         let info;
         try { info = store.stateOf(id).cellar; } catch { info = undefined; }
-        return { id, name: info?.name ?? null, deleted: Boolean(info?.deletedAt) };
+        return { id, name: info?.name ?? null, unreadable: id !== MAIN && !info, deleted: Boolean(info?.deletedAt) };
       }).filter((cellar) => !cellar.deleted);
     },
 
@@ -97,12 +118,7 @@ export function createStore(storage) {
     create(name) {
       const state = createNamedCellar(name);
       checkName(state.cellar?.name ?? '', null);
-      const { id } = /** @type {CellarInfo} */ (state.cellar);
-      storage.setItem(keyOf(id), JSON.stringify(state));
-      const next = index();
-      next.others.push({ id });
-      saveIndex(next);
-      store.select(id);
+      store.select(register(state));
       notify('user');
     },
 
@@ -123,11 +139,7 @@ export function createStore(storage) {
     },
 
     add(state, repo, branch) {
-      const { id } = /** @type {CellarInfo} */ (state.cellar);
-      storage.setItem(keyOf(id), JSON.stringify(state));
-      const next = index();
-      next.others.push({ id, repo, branch });
-      saveIndex(next);
+      register(state, { repo, branch });
       notify('sync');
     },
 
@@ -137,19 +149,18 @@ export function createStore(storage) {
       saveIndex(next);
     },
 
+    // A deleted cellar is not downloaded again. Its branch is remembered with its content: the same name can be given to a new cellar.
     ignore(repo, branch) {
       const next = index();
-      next.ignored.push(`${repo}#${branch}`);
+      next.ignored = [...next.ignored.filter((known) => known.split('@')[0] !== `${repo}#${branch.name}`), ignored(repo, branch)];
       saveIndex(next);
     },
 
-    isIgnored: (repo, branch) => index().ignored.includes(`${repo}#${branch}`),
+    isIgnored: (repo, branch) => index().ignored.includes(ignored(repo, branch)),
 
     // Removes the copy kept on this device.
     forget(id) {
       if (id === MAIN) return;
-      const entry = store.entry(id);
-      if (entry?.repo && entry.branch) store.ignore(entry.repo, entry.branch);
       const next = index();
       next.others = next.others.filter((other) => other.id !== id);
       saveIndex(next);
@@ -166,6 +177,27 @@ export function createStore(storage) {
 
     isSavedUnder: (key) => key === keyOf(current) || key === KEY || key === INDEX,
   };
+
+  const ignored = (/** @type {string} */ repo, /** @type {Branch} */ { name, sha }) => `${repo}#${name}@${sha}`;
+
+  // Saves a new cellar and adds it to the list: both or nothing.
+  /**
+   * @param {Cellar} state
+   * @param {Omit<CellarEntry, 'id'>} shared
+   */
+  function register(state, shared = {}) {
+    const { id } = /** @type {CellarInfo} */ (state.cellar);
+    const next = index();
+    next.others.push({ id, ...shared });
+    storage.setItem(keyOf(id), JSON.stringify(state));
+    try {
+      saveIndex(next);
+    } catch (error) {
+      storage.removeItem(keyOf(id));
+      throw error;
+    }
+    return id;
+  }
 
   // Saves a cellar that is not displayed. It is migrated only now: keep a copy of the original first.
   /**
@@ -190,23 +222,29 @@ export function createStore(storage) {
     if (store.cellars().some((c) => c.id !== own && c.name?.toLowerCase() === wanted)) throw new AppError('cellarExists');
   }
 
+  // Whatever is read, the app starts. An original is copied before anything is written over it: without that copy, nothing is.
   function read() {
     const key = keyOf(current);
-    store.problem = null;
+    const list = storage.getItem(INDEX);
     const saved = storage.getItem(key);
-    if (saved) {
-      try {
-        const data = parseBackup(saved);
-        const { version } = JSON.parse(saved);
-        if (version < data.version) storage.setItem(`${key}-v${version}`, saved); // keep a copy before migrating
-        store.state = data;
-        return;
-      } catch (error) {
-        store.problem = codeOf(error) === 'newerData' ? new AppError('newerData') : new AppError('unreadableLocal');
-        if (!store.blocked) storage.setItem(`${key}-illisible`, saved); // never lose the original
-      }
-    }
+    const keep = (/** @type {string} */ name, /** @type {string} */ text) => {
+      try { storage.setItem(name, text); } catch { store.problem = new AppError('storageFull'); }
+    };
+    store.problem = null;
     store.state = newCellar();
+    if (list && !readIndex()) {
+      store.problem = new AppError('unreadableList');
+      keep(`${INDEX}-illisible`, list);
+    }
+    if (!saved) return;
+    try {
+      store.state = parseBackup(saved);
+      const { version } = JSON.parse(saved);
+      if (version < store.state.version) keep(`${key}-v${version}`, saved);
+    } catch (error) {
+      store.problem = codeOf(error) === 'newerData' ? new AppError('newerData') : new AppError('unreadableLocal');
+      if (!store.blocked) keep(`${key}-illisible`, saved);
+    }
   }
 
   if (!store.ids().includes(current)) current = MAIN;

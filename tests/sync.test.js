@@ -6,11 +6,11 @@ import { equal, rejects, test } from './harness.js';
 
 const config = { repo: 'exemple/cave-data', token: 'fake-token' };
 const wine = { name: 'Château Été', color: 'rouge' };
+const reply = (status, body = {}, headers = {}) => ({ ok: status < 300, status, headers: new Headers(headers), json: async () => body });
 const cellarWith = (n) => { const c = cave.createCellar(1, 8); cave.addBottles(c, wine, n); return c; };
 
 function fakeGitHub({ isPrivate = true, putStatus = null, repoStatus = 200 } = {}) {
   const hub = { file: null, copies: {}, copyStatus: 200, sha: 0, puts: 0, beforePut: null, headers: [] };
-  const reply = (status, body = {}) => ({ ok: status < 300, status, json: async () => body });
   hub.request = async (url, options) => {
     hub.headers.push([new URL(url).origin, options.headers.Authorization]);
     if (!url.includes('/contents/')) return reply(repoStatus, { private: isPrivate });
@@ -116,7 +116,7 @@ await test('migration: untouched copy of the old format, only once, before the u
 // Answers some requests differently: "answer" returns a status, or nothing to let the request through.
 const intercept = (hub, answer) => async (url, options) => {
   const status = answer(url, options.method ?? 'GET');
-  return status ? { ok: status < 300, status, json: async () => ({}) } : hub.request(url, options);
+  return status ? reply(status) : hub.request(url, options);
 };
 
 await test('wrong repository name: no request at all', async () => {
@@ -133,9 +133,41 @@ await test('every GitHub error has its code, at every step', async () => {
     }
     return seen;
   };
-  equal(await codes((url) => !url.includes('/contents/')), ['token', 'forbidden', 'noRepo', 'forbidden', 'github 500']);
-  equal(await codes((url, method) => url.includes('/contents/') && method === 'GET'), ['token', 'forbidden', null, 'forbidden', 'github 500']);
-  equal(await codes((url, method) => method === 'PUT'), ['token', 'readOnly', 'readOnly', 'forbidden', 'github 500']);
+  equal(await codes((url) => !url.includes('/contents/')), ['token', 'forbidden', 'noRepo', 'tooManyRequests', 'github 500']);
+  equal(await codes((url, method) => url.includes('/contents/') && method === 'GET'), ['token', 'forbidden', null, 'tooManyRequests', 'github 500']);
+  equal(await codes((url, method) => method === 'PUT'), ['token', 'readOnly', 'readOnly', 'tooManyRequests', 'github 500']);
+});
+await test('a limited number of requests is not a refused token', async () => {
+  for (const headers of [{ 'Retry-After': '60' }, { 'X-RateLimit-Remaining': '0' }]) {
+    const hub = fakeGitHub();
+    await rejects(synchronize(cellarWith(1), config, async (url, options) => (options.method === 'PUT' ? reply(403, {}, headers) : hub.request(url, options))), 'tooManyRequests');
+  }
+  const hub = fakeGitHub();
+  await rejects(synchronize(cellarWith(1), config, async (url, options) => (options.method === 'PUT' ? reply(403, {}, { 'X-RateLimit-Remaining': '4999' }) : hub.request(url, options))), 'readOnly');
+});
+await test('a file larger than what GitHub gives back is neither sent nor taken for a damaged one', async () => {
+  const hub = fakeGitHub();
+  const large = cellarWith(1);
+  large.bottles[0].notes = 'x'.repeat(1_000_000);
+  await rejects(synchronize(large, config, hub.request), 'sharedTooLarge');
+  equal(hub.puts, 0);
+  hub.file = 'x';
+  await rejects(synchronize(cellarWith(1), config, async (url, options) => (url.includes('/contents/') ? reply(200, { content: '', encoding: 'none', sha: '1' }) : hub.request(url, options))), 'sharedTooLarge');
+});
+await test('the connection can be lost at any time, and no request waits for ever', async () => {
+  const lost = { ...reply(200), json: async () => { throw new TypeError('network error'); } };
+  await rejects(synchronize(cellarWith(1), config, async () => lost), 'unreachable');
+  const hub = fakeGitHub();
+  hub.file = 'x';
+  await rejects(synchronize(cellarWith(1), config, async (url, options) => (url.includes('/contents/') ? lost : hub.request(url, options))), 'unreachable');
+  const signals = [];
+  await synchronize(cellarWith(1), config, async (url, options) => { signals.push(options.signal instanceof AbortSignal); return fakeGitHub().request(url, options); });
+  equal(signals, [true, true, true]);
+});
+await test('a damaged file is named with its branch', async () => {
+  const hub = fakeBranches();
+  hub.files.set('cave/chalet', btoa('damaged'));
+  try { await download(config, 'cave/chalet', hub.request); equal('nothing', 'an error'); } catch (error) { equal([error.code, ...error.details], ['unreadableShared', 'cave.json (cave/chalet)']); }
 });
 await test('a busy file is tried four times', async () => {
   for (const status of [409, 422]) {
@@ -168,11 +200,10 @@ await test('migration: never sent if the copy cannot be checked, continues if th
 // Branches, as the GitHub API shows them.
 function fakeBranches({ isPrivate = true, taken = null } = {}) {
   const hub = { files: new Map(), trees: [], commits: [], writes: 0 };
-  const reply = (status, body = {}) => ({ ok: status < 300, status, json: async () => body });
   hub.request = async (url, options) => {
     const [path, branch] = url.split('?ref=');
     const body = options.body ? JSON.parse(options.body) : null;
-    if (path.includes('/git/matching-refs/')) return reply(200, [...hub.files.keys(), 'cave/Not valid'].map((b) => ({ ref: `refs/heads/${b}` })));
+    if (path.includes('/git/matching-refs/')) return reply(200, [...hub.files.keys(), 'cave/Not valid'].map((b) => ({ ref: `refs/heads/${b}`, object: { sha: `commit of ${b}` } })));
     if (options.method === 'POST') hub.writes++;
     if (path.endsWith('/git/trees')) return reply(201, { sha: String(hub.trees.push(body.tree[0].content) - 1) });
     if (path.endsWith('/git/commits')) { equal(body.parents, []); return reply(201, { sha: String(hub.commits.push(body.tree) - 1) }); }
@@ -193,10 +224,18 @@ await test('publish: its own branch, reused by the same cellar, numbered for ano
   const chalet = cave.createNamedCellar('Chalet');
   equal([await publish(chalet, config, hub.request), await publish(chalet, config, hub.request), hub.files.size], ['cave/chalet', 'cave/chalet', 1]);
   equal(await publish(cave.createNamedCellar('Chalet'), config, hub.request), 'cave/chalet-2');
-  equal(await branches(config, hub.request), ['cave/chalet', 'cave/chalet-2']);
+  equal(await branches(config, hub.request), ['cave/chalet', 'cave/chalet-2'].map((name) => ({ name, sha: `commit of ${name}` })));
   equal((await download(config, 'cave/chalet', hub.request)).cellar.id, chalet.cellar.id);
   equal(await download(config, 'cave/none', hub.request), null);
   equal(await publish(cave.createNamedCellar('Grange'), config, fakeBranches({ taken: 'cave/grange' }).request), 'cave/grange-2');
+});
+await test('publish: a branch that cannot be read is left alone, one from a newer app is not guessed', async () => {
+  const hub = fakeBranches();
+  hub.files.set('cave/chalet', btoa('damaged'));
+  equal([await publish(cave.createNamedCellar('Chalet'), config, hub.request), hub.files.get('cave/chalet')], ['cave/chalet-2', btoa('damaged')]);
+  hub.files.set('cave/grange', btoa(JSON.stringify({ ...cave.createNamedCellar('Grange'), version: cave.FORMAT + 1 })));
+  await rejects(publish(cave.createNamedCellar('Grange'), config, hub.request), 'newerShared');
+  equal(hub.files.size, 3);
 });
 await test('publish: nothing is written to a public repository', async () => {
   const hub = fakeBranches({ isPrivate: false });
@@ -208,6 +247,20 @@ await test('a cellar whose branch disappeared is not created again', async () =>
   await rejects(synchronize(cellarWith(1), config, hub.request, undefined, 'cave/gone'), 'noCellar');
   equal(hub.puts, 0);
 });
+await test('a branch that another cellar took is not merged with this one', async () => {
+  // The old "Chalet" was erased on GitHub, and a new one got the same branch. Nothing of one goes to the other.
+  const hub = fakeBranches();
+  const [old, recent] = [cave.createNamedCellar('Chalet'), cave.createNamedCellar('Chalet')];
+  const branch = await publish(recent, config, hub.request);
+  cave.addBottles(old, wine);
+  const written = [];
+  const request = async (url, options) => { if (options.method === 'PUT') written.push(url); return hub.request(url, options); };
+  await rejects(synchronize(old, config, request, undefined, branch), 'noCellar');
+  cave.deleteCellar(old);
+  await rejects(synchronize(old, config, request, undefined, branch), 'noCellar');
+  equal(written, []);
+  await synchronize(recent, config, request, undefined, branch);
+});
 await test('a cellar is only written to its own branch', async () => {
   const hub = fakeBranches();
   const chalet = cave.createNamedCellar('Chalet');
@@ -217,7 +270,7 @@ await test('a cellar is only written to its own branch', async () => {
   const request = async (url, options) => {
     if (options.method !== 'PUT') return hub.request(url, options);
     written.push(JSON.parse(options.body).branch);
-    return { ok: true, status: 200, json: async () => ({}) };
+    return reply(200);
   };
   await synchronize(chalet, config, request, undefined, branch);
   equal(written, ['cave/chalet']);
@@ -225,7 +278,7 @@ await test('a cellar is only written to its own branch', async () => {
 await test('publish: a read-only token is reported', async () => {
   const hub = fakeBranches();
   for (const refused of ['/git/trees', '/git/refs']) {
-    const request = async (url, options) => (url.endsWith(refused) ? { ok: false, status: 403, json: async () => ({}) } : hub.request(url, options));
+    const request = async (url, options) => (url.endsWith(refused) ? reply(403) : hub.request(url, options));
     await rejects(publish(cave.createNamedCellar('Chalet'), config, request), 'readOnly');
   }
 });
@@ -250,7 +303,6 @@ function memoryAlbum(...texts) {
 }
 function photoHub(state) {
   const hub = { state, files: new Map(), log: [], status: null, isPrivate: true, onList: null };
-  const reply = (status, body = {}) => ({ ok: status < 300, status, json: async () => body });
   hub.request = async (url, { method = 'GET', body }) => {
     const path = url.split('/contents/')[1]?.split('?')[0];
     if (!path) return reply(200, { private: hub.isPrivate });
