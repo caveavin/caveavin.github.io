@@ -1,5 +1,5 @@
 // Reads the text of a photo on this device. The library that does it is not trusted: it runs in a sandboxed frame without
-// network, storage or access to the page, and only receives the pixels of the photo. See docs/technical.md.
+// network, storage or access to the page, and only receives the pixels of the photo. See docs/labels.md.
 import { fingerprint } from './album.js';
 import { AppError } from './errors.js';
 import { findLabel, turn, unroll } from './flatten.js';

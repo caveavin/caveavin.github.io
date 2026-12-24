@@ -7,7 +7,8 @@ These rules come on top of [CONTRIBUTING.md](.github/CONTRIBUTING.md), which mus
 The repository is meant to be enough to pick up the work. Read, in this order:
 
 1. this file and [CONTRIBUTING.md](.github/CONTRIBUTING.md): rules, issues, pull requests and releases;
-2. [docs/technical.md](docs/technical.md): scope, architecture, data format, design choices and repository settings;
+2. [docs/technical.md](docs/technical.md): scope, architecture and design choices. It lists the pages to read for the data format,
+   synchronization, labels, tests and repository settings;
 3. the current state: `git status`, `gh issue list`, `gh pr list` and the "Unreleased" section of `CHANGELOG.md`.
 
 The maintainer speaks French and English: answer in the language they use, in plain words, and explain the consequences of
@@ -31,7 +32,7 @@ exists in a conversation is lost for the next person.
 - Using `innerHTML`, `eval` or an equivalent, or loosening the Content-Security-Policy in `app/index.html`.
   The only accepted exception is `connect-src https://api.github.com`, for synchronization.
 - Running third-party code outside the sandbox of `app/ocr/frame.html`, or loosening this sandbox: no `allow-same-origin`,
-  no network. See [docs/technical.md](docs/technical.md#reading-the-photo-of-a-label).
+  no network. See [docs/labels.md](docs/labels.md#reading-the-photo-of-a-label).
 - Weakening, skipping or removing a test, a lint rule or a type to make a check pass.
 - Rewriting published history or force-pushing.
 - Committing to `main` directly, or bypassing or loosening its protection. Every change goes through a pull request.

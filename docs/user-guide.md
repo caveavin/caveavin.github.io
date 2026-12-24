@@ -23,8 +23,8 @@ Open <https://caveavin.github.io/> with an internet connection, then:
 
 The app needs iOS 16, Chrome 108, Firefox 121 or a later version.
 
-Once opened, the app also works offline. It updates itself when opened with a connection. The version number is at the
-bottom of every page. "About", in "Settings", shows the license, privacy information and useful links.
+Once opened, the app also works offline. It updates itself when opened with a connection, or the next time if the connection is slow.
+The version number is at the bottom of every page. "About", in "Settings", shows the license, privacy information and useful links.
 
 ## Finding your way around
 

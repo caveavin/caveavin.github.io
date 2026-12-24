@@ -33,7 +33,11 @@ journal of the bottles drunk or given away. It works offline, with no mandatory 
 |---|---|
 | [User guide](docs/user-guide.md) | Installing the app, managing cellars and bottles, setting up synchronization |
 | [Troubleshooting](docs/troubleshooting.md) | Messages, expired token, lost phone, recovering data |
-| [Technical documentation](docs/technical.md) | Scope, architecture, data format, merge rules, design choices, repository settings |
+| [Technical documentation](docs/technical.md) | Scope, architecture, offline use, interface, design choices |
+| [Data format](docs/data-format.md) | Records, format history, merge rules, local storage |
+| [Synchronization](docs/synchronization.md) | Exchanges with GitHub, several cellars, photos, known limits |
+| [Labels](docs/labels.md) | Reading a photo, suggested wines, estimated drinking window |
+| [Maintenance](docs/maintenance.md) | Tests, workflows, repository settings |
 | [Issues](https://github.com/caveavin/caveavin.github.io/issues) | Planned work, ideas and known problems |
 | [Security](.github/SECURITY.md) | Security model, accepted risks, reporting a vulnerability |
 | [Contributing](.github/CONTRIBUTING.md) | Submitting a change, publishing a release |
@@ -52,7 +56,7 @@ Exports do not contain the photos of the labels: only synchronization keeps a se
 | `app/` | The app, deployed with the files that `scripts/vendor.py` downloads |
 | `tests/` | Tests, and one sample file per data format |
 | `docs/` | Documentation |
-| `scripts/` | Version management, measurement of the tests |
+| `scripts/` | Version numbers, download of the photo reader, lists made from public sources, measurement of the tests |
 | `types/` | Data types, for checking only |
 | `.github/` | Workflows, templates, contributing and security policies |
 
@@ -108,4 +112,4 @@ service.
 - The suggested wines, in `app/wines.txt`: [LWIN](https://www.liv-ex.com/lwin/) by Liv-ex, December 2026,
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), reduced to the French wines, with fewer fields and accents
   added. Liv-ex does not endorse this app.
-- The files that read photos, published with the app: MIT and Apache 2.0, [listed here](docs/technical.md#reading-the-photo-of-a-label).
+- The files that read photos, published with the app: MIT and Apache 2.0, [listed here](docs/labels.md#reading-the-photo-of-a-label).

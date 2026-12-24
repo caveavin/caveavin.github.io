@@ -1,5 +1,5 @@
 // Finds the label on the photo of a bottle and unrolls it, as if it were flat. Only for a label with clear edges:
-// anything else is refused rather than guessed. See docs/technical.md.
+// anything else is refused rather than guessed. See docs/labels.md.
 
 const SIDE = 400; // the label is looked for in a small copy
 const MAX_WIDTH = 1200;

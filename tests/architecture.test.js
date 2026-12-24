@@ -15,7 +15,7 @@ await test('no import escapes these checks', () => {
   }
 });
 
-// From the lowest layer to the highest, as in docs/technical.md. A module only uses its own layer and those below.
+// From the lowest layer to the highest, as in the table of docs/technical.md. A module only uses its own layer and those below.
 const LAYERS = {
   base: ['errors', 'version', 'text', 'grapes', 'appellations', 'agingtable'],
   logic: ['records', 'merge', 'format', 'model', 'filters', 'label', 'backlabel', 'details', 'completion', 'wines', 'aging', 'flatten'],
