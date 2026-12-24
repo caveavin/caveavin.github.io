@@ -676,7 +676,7 @@ def updates(browser):
         os.utime(folder / 'app/sw.js', (time.time() + 60,) * 2)
         page.open(url)
         browser.wait("(navigator.serviceWorker.getRegistration().then((r) => { r.update(); window.next = Boolean(r.waiting); }), window.next)", 'the new service worker')
-        browser.open('about:blank')
+        browser.close_tab()
         time.sleep(1)  # the browser needs a moment to notice that the app is closed
         page.open(url)
         browser.wait("(caches.open('cave-a-vin-v1').then((c) => c.keys()).then((all) => { window.left = all.map((r) => new URL(r.url).pathname).join(); }), window.left === '/wines.txt')", 'the old files to be erased')

@@ -26,6 +26,9 @@ class Browser:
     before = frozenset()  # files that were already in the download folder
     parallel = 5  # how many can run together: more browsers starting at once can time out
 
+    # "close_tab" closes the page for good, with an empty tab in its place. After opening another address, the browser can keep the
+    # page for its "back" button: Firefox then counts it as still open.
+
     def js(self, script, *args):
         return self.execute('sync', script, args)
 
@@ -110,6 +113,11 @@ class Firefox(Browser):
     def open(self, url):
         self.command('WebDriver:Navigate', url=url)
 
+    def close_tab(self):
+        other = self.command('WebDriver:NewWindow', type='tab')['handle']
+        self.command('WebDriver:CloseWindow')
+        self.command('WebDriver:SwitchToWindow', handle=other)
+
     def execute(self, kind, script, args):
         name = {'sync': 'WebDriver:ExecuteScript', 'async': 'WebDriver:ExecuteAsyncScript'}[kind]
         return self.command(name, script=script, args=list(args))['value']
@@ -182,6 +190,11 @@ class WebDriver(Browser):
 
     def open(self, url):
         self.command('POST', 'url', {'url': url})
+
+    def close_tab(self):
+        other = self.command('POST', 'window/new', {'type': 'tab'})['handle']
+        self.command('DELETE', 'window')
+        self.command('POST', 'window', {'handle': other})
 
     def execute(self, kind, script, args):
         return self.command('POST', f'execute/{kind}', {'script': script, 'args': list(args)})
