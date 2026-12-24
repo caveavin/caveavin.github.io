@@ -5,11 +5,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+## 0.16.0 - 2026-12-24
+
 ### Added
 
 - A French wine without a drinking window shows an estimate, from its vintage, its appellation and its color, or from its
   classification for the best-known estates. It is not saved and does not count in "Drink soon".
-  [The durations and their sources](docs/aging.md) can be read in the documentation.
+  [The durations and their sources](https://github.com/caveavin/caveavin.github.io/blob/main/docs/aging.md) can be read in the documentation.
   ([#70](https://github.com/caveavin/caveavin.github.io/issues/70))
 - The alcohol content of a wine and the size of each bottle can be recorded, and are read on the front or back label.
   ([#112](https://github.com/caveavin/caveavin.github.io/issues/112))
