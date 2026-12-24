@@ -9,6 +9,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 - The search is also in "Cellar": on the map, the bottles that match stand out and the others fade.
   ([#105](https://github.com/caveavin/caveavin.github.io/issues/105))
+- The filters open from a button next to the search. Besides "Drink soon", the color and the grape variety, they cover the
+  appellation, estate, vintage, food pairings and town. Several values can be chosen for each, and the active filters are
+  shown below the search, to remove them one by one or all at once.
+  ([#109](https://github.com/caveavin/caveavin.github.io/issues/109))
 
 ## 0.15.0 - 2026-12-23
 

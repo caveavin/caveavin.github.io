@@ -120,11 +120,17 @@ type ElementProperties = Record<string, any> & {
   onclick?: (event: any) => void; onchange?: (event: any) => void; onsubmit?: (event: any) => void;
 };
 
+/** What the bottles are filtered by. "values" holds the keys chosen for each filter. */
+interface Filters { due: boolean; values: Record<string, string[]> }
+
+/** A value a filter can take. "key" is the same whatever the capitals and accents. */
+interface FilterChoice { key: string; name: string }
+
 interface Interface {
   view: string;
   moving: string | null;
   highlight: string | null;
-  filters: { query: string; color: string; due: boolean; grape: string };
+  filters: Filters & { query: string };
   go(view: string): void;
   refresh(): void;
   changeLanguage(code: string): void;

@@ -139,11 +139,15 @@ its bottles, in the cellar or gone, and its average rating. From a bottle, use "
 In "Cellar", each bottle shows the last two digits of its vintage. An orange dot marks the bottles to drink by the end of
 next year at the latest.
 
-- **Filters**: "Drink soon" and the colors work in "Cellar", where the other bottles fade, and in "Wines". Tap a filter
-  again to remove it.
-- **Grape variety**: at the end of the filters, once a wine in the cellar has one. In the form of a wine, under "More details",
-  tap "Add a grape variety", type its first letters and choose it, then its percentage if you know it. A variety missing from
-  the list can be added as typed. The main one comes
+- **Filters**: tap "Filters", next to the search, in "Cellar" or "Wines". You can filter by "Drink soon", color, appellation,
+  estate, vintage, grape variety, food pairing and town. Only what is in the cellar is offered. In "Cellar", the other
+  bottles fade. In "Wines", only the wines found remain.
+  - Several values of the same filter add up: "Red" and "White" show both. Different filters narrow the result: "Red" and
+    "2019" only show the reds of 2019.
+  - The active filters are shown below the search. Tap one to remove it, or "Clear all".
+  - The food pairings of a wine are split into dishes: "Lamb, game and cheese" gives three.
+- **Grape variety**: in the form of a wine, under "More details", tap "Add a grape variety", type its first letters and
+  choose it, then its percentage if you know it. A variety missing from the list can be added as typed. The main one comes
   first, and those without a percentage last, in alphabetical order.
 - **Search**: in "Cellar", the other bottles fade. In "Wines", only the wines found remain. It covers the name, estate,
   appellation, vintage, grape varieties, food pairings, town and notes, and ignores accents. In "Wines", you can also tap a

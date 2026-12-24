@@ -20,7 +20,7 @@ export const ui = {
   view: 'plan',
   moving: null, // id of the bottle being moved
   highlight: null, // id of the bottle or wine to point out on the map
-  filters: { query: '', color: '', due: false, grape: '' },
+  filters: { query: '', due: false, values: {} },
   // All are set by main.js.
   go: () => {},
   refresh: () => {},

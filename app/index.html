@@ -24,8 +24,11 @@
     <button type="button" id="due-count"></button>
   </div>
   <div id="filters">
-    <label id="search-field"><input type="search" id="search" data-i18n-label="filter.search"></label>
-    <div id="chips" role="group" data-i18n-label="filter.title"></div>
+    <div>
+      <label id="search-field"><input type="search" id="search" data-i18n-label="filter.search"></label>
+      <button type="button" id="open-filters" aria-haspopup="dialog"></button>
+    </div>
+    <div id="chips" role="group" data-i18n-label="filter.active"></div>
   </div>
   <main></main>
   <footer id="version"></footer>

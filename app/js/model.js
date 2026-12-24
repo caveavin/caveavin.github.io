@@ -450,20 +450,59 @@ export const isDue = (bottle, year = new Date().getFullYear()) => Boolean(bottle
 /** @param {string} text */
 export const fold = (text) => String(text).normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
+// A wine has to match the search and every filter. Of the values chosen for the same filter, one is enough.
 /**
  * @param {BottleView} bottle
  * @param {string} query
- * @param {string} color
- * @param {boolean} dueOnly
- * @param {string} grape as given by grapesInStock
+ * @param {Partial<Filters>} filters values as given by filterChoices
  */
-export function matches(bottle, query, color = '', dueOnly = false, grape = '') {
-  if (color && bottle.color !== color) return false;
-  if (dueOnly && !isDue(bottle)) return false;
-  const grapes = grapesOf(bottle);
-  if (grape && !grapes.some(({ name }) => fold(name) === grape)) return false;
-  const haystack = fold([bottle.name, bottle.producer, bottle.appellation, bottle.vintage, bottle.notes, bottle.wineNotes, bottle.town, bottle.pairings, ...grapes.map(({ name }) => name)].join(' '));
+export function matches(bottle, query, { due = false, values = {} } = {}) {
+  if (due && !isDue(bottle)) return false;
+  for (const [filter, chosen] of Object.entries(values)) {
+    if (chosen.length && !VALUES[filter](bottle).some((value) => chosen.includes(filterKey(value)))) return false;
+  }
+  const haystack = fold([bottle.name, bottle.producer, bottle.appellation, bottle.vintage, bottle.notes, bottle.wineNotes, bottle.town, bottle.pairings, ...grapesOf(bottle).map(({ name }) => name)].join(' '));
   return hasWords(haystack, query);
+}
+
+// What a wine can be filtered by, besides "drink soon". The name and the notes are free text: they are only searched.
+/** @type {Record<string, (bottle: BottleView) => string[]>} */
+const VALUES = {
+  color: ({ color }) => [color],
+  appellation: ({ appellation }) => [appellation],
+  producer: ({ producer }) => [producer],
+  vintage: ({ vintage }) => (vintage ? [String(vintage)] : []),
+  grape: (bottle) => grapesOf(bottle).map(({ name }) => name),
+  pairing: ({ pairings }) => dishes(pairings),
+  town: ({ town }) => [town ?? ''],
+};
+export const FILTERS = Object.keys(VALUES);
+
+const spaced = (/** @type {string} */ text) => String(text ?? '').trim().replace(/\s+/g, ' ');
+// The same whatever the capitals, accents and spaces.
+const filterKey = (/** @type {string} */ value) => fold(spaced(value));
+
+// "Agneau rôti, gibier et fromages" is three dishes. The text can be in any language the labels are in.
+/** @param {string | null | undefined} text */
+export const dishes = (text) => String(text ?? '').normalize('NFC').split(/[,;:.…•·/+&()\n]|\s[-–]\s|\s(?:et|ou|and|or)\s/i)
+  .map((dish) => spaced(dish).replace(/^(?:(?:et|ou|and|or|avec|with) )?(?:(?:de la|du|des|les?|la|une?|the) |(?:de )?l['’])?/i, ''))
+  .filter((dish) => /\p{L}/u.test(dish) && !/^etc$/i.test(dish))
+  .map((dish) => dish[0].toUpperCase() + dish.slice(1));
+
+// The values of each filter among the bottles in the cellar, once each.
+/**
+ * @param {Cellar} state
+ * @returns {Record<string, FilterChoice[]>}
+ */
+export function filterChoices(state) {
+  const bottles = stock(state);
+  return Object.fromEntries(FILTERS.map((filter) => {
+    const names = bottles.flatMap(VALUES[filter]).map(spaced).filter(Boolean).sort(compare);
+    const choices = [...new Map(names.map((name) => [filterKey(name), name]))].map(([key, name]) => ({ key, name })).sort((a, b) => compare(a.key, b.key));
+    if (filter === 'color') choices.sort((a, b) => COLORS.indexOf(a.key) - COLORS.indexOf(b.key));
+    if (filter === 'vintage') choices.reverse(); // the latest first
+    return [filter, choices];
+  }));
 }
 
 /**
@@ -489,13 +528,6 @@ export const grapesOf = ({ grapes }) => (Array.isArray(grapes) ? grapes : [])
   .map(({ name, percent }) => ({ name, percent: Number.isFinite(percent) && percent > 0 && percent <= 100 ? percent : null }))
   // The main one first. Those without a percentage come last, in alphabetical order.
   .sort((a, b) => (b.percent ?? 0) - (a.percent ?? 0) || compare(fold(a.name), fold(b.name)));
-
-// The varieties of the bottles in the cellar, once each. "key" is the same whatever the capitals and accents.
-/** @param {Cellar} state */
-export function grapesInStock(state) {
-  const names = stock(state).flatMap(grapesOf).map(({ name }) => name).sort(compare);
-  return [...new Map(names.map((name) => [fold(name), name]))].map(([key, name]) => ({ key, name })).sort((a, b) => compare(a.key, b.key));
-}
 
 // Each variety once, for 100 % at most. Null if there is none.
 /** @param {unknown} value */

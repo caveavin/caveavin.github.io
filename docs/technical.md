@@ -142,8 +142,9 @@ change made in format 2 then wins over a device that migrates later.
 - Records, forms, choices and questions open in the single `<dialog>` of the page, a sheet at the bottom of a phone and a
   window on a wide screen. It closes if synchronization removes the cellar it is about.
 - A tap outside closes a dialog, except a form: what has been typed would be lost.
-- `render()` draws the current screen again after each change. The search field and the filters stay in place, to keep
-  the focus.
+- `render()` draws the current screen again after each change. The search field stays in place, to keep the focus.
+- What a wine can be filtered by is listed once, in `VALUES` of `model.js`. The chosen values are kept until the app is closed.
+  Those that no bottle of the displayed cellar has any more are dropped.
 - Icons are drawn in `components.js`. System font and colors declared once for each theme at the top of `style.css`.
 - The page needs container queries, `:has()` and `dvh` units: iOS 16, Chrome 108, Firefox 121 or later.
 

@@ -1,11 +1,11 @@
 // Starts the app: language, redrawing and events.
 import { icon } from './components.js';
 import { album, cellarLabel, errorText, formatTime, label, store, syncer, ui } from './context.js';
-import { ask, openCellars, openForm, openMessage, openWishForm } from './dialogs.js';
+import { ask, choiceText, clearFilters, openCellars, openFilters, openForm, openMessage, openWishForm } from './dialogs.js';
 import { $, $$, closeDialog, el, toast } from './dom.js';
 import { codeOf } from './errors.js';
 import { isLanguage, language, preferredLanguage, setLanguage, t } from './i18n.js';
-import { COLORS, grapesInStock, isDue, stock, usedPhotos } from './model.js';
+import { filterChoices, isDue, stock, usedPhotos } from './model.js';
 import { refreshReader } from './photo.js';
 import { VERSION } from './version.js';
 import { views } from './views.js';
@@ -46,37 +46,52 @@ function render() {
   const moving = bottles.find((b) => b.id === ui.moving);
   if (!moving) ui.moving = null; // drunk or deleted on the other phone
   const withBottles = ['plan', 'list'].includes(ui.view);
-  // The last bottle of this variety is gone, or another cellar is shown.
-  if (!grapesInStock(store.state).some(({ key }) => key === ui.filters.grape)) ui.filters.grape = '';
   $('#summary').hidden = ui.view !== 'plan';
   $('#count').replaceChildren(el('strong', { textContent: bottles.length }), ` ${t('summary.bottles', bottles.length)}`);
   $('#due-count').replaceChildren(el('strong', { textContent: due }), ` ${t('summary.due')}`);
   $('#filters').hidden = !withBottles;
-  for (const node of [$('#due-count'), ...$$('#chips button')]) {
-    const { color } = node.dataset;
-    node.setAttribute('aria-pressed', String(color ? ui.filters.color === color : ui.filters.due));
-  }
-  renderGrapes();
+  $('#due-count').setAttribute('aria-pressed', String(ui.filters.due));
+  renderFilters();
   $('#add').hidden = !(withBottles || ui.view === 'wishes') || Boolean(moving);
   $('#moving').hidden = !moving;
   if (moving) $('#moving-text').textContent = t('plan.moving', label(moving));
   $('main').replaceChildren(...views[ui.view]());
-  if (focused) $(`[data-key="${focused}"]`)?.focus();
+  if (focused) $(`[data-key="${CSS.escape(focused)}"]`)?.focus();
   renderSync();
 }
 
-// The grape varieties to choose from are those in the cellar. The list is only rebuilt when they change, to keep it open.
-function renderGrapes() {
-  const list = $('#grapes');
-  const grapes = grapesInStock(store.state);
-  const known = JSON.stringify(grapes);
-  if (list.dataset.known !== known) {
-    list.dataset.known = known;
-    list.replaceChildren(el('option', { value: '', textContent: t('filter.grape') }), ...grapes.map(({ key, name }) => el('option', { value: key, textContent: name })));
+// The active filters, each with a button that removes it.
+function renderFilters() {
+  const { filters } = ui;
+  const choices = filterChoices(store.state);
+  /** @type {Node[]} */
+  const chips = [];
+  /**
+   * @param {string} id
+   * @param {string} text
+   * @param {() => void} remove
+   */
+  const chip = (id, text, remove) => {
+    const node = el('button', { type: 'button', ariaLabel: t('filter.remove', text), onclick: () => {
+      remove();
+      render();
+      $('#open-filters').focus(); // the button that had the focus is gone
+    } }, el('span', { textContent: text }), icon('cross'));
+    node.dataset.key = `filter-${id}`;
+    chips.push(node);
+  };
+  if (filters.due) chip('due', t('filter.due'), () => { filters.due = false; });
+  for (const [filter, keys] of Object.entries(filters.values)) {
+    // The last bottle with this value is gone, or another cellar is shown.
+    filters.values[filter] = keys.filter((key) => choices[filter].some((choice) => choice.key === key));
+    for (const choice of choices[filter].filter(({ key }) => keys.includes(key))) {
+      chip(`${filter}-${choice.key}`, choiceText(filter, choice), () => { filters.values[filter] = filters.values[filter].filter((key) => key !== choice.key); });
+    }
   }
-  list.value = ui.filters.grape;
-  list.hidden = !grapes.length;
-  list.classList.toggle('active', Boolean(ui.filters.grape));
+  $('#open-filters').replaceChildren(icon('filter'), el('span', { textContent: t('filter.title') }), ...(chips.length ? [el('b', { textContent: chips.length })] : []));
+  if (chips.length > 1) chips.push(el('button', { type: 'button', className: 'clear', textContent: t('filter.clear'), onclick: () => { clearFilters(); $('#open-filters').focus(); } }));
+  $('#chips').replaceChildren(...chips);
+  $('#chips').hidden = !chips.length;
 }
 
 const mustUpdate = () => store.blocked || codeOf(syncer.error) === 'newerShared';
@@ -107,13 +122,6 @@ function translatePage() {
   for (const node of $$('[data-i18n-label]')) node.setAttribute('aria-label', t(node.dataset.i18nLabel ?? ''));
   $('#search').placeholder = t('filter.search');
   $('#add').replaceChildren(icon('add'), el('span', { textContent: t('header.add') }));
-  const grapes = el('select', { id: 'grapes', ariaLabel: t('filter.grape'), onchange: () => { ui.filters.grape = grapes.value; render(); } });
-  $('#chips').replaceChildren(el('button', { type: 'button', textContent: t('filter.due'), onclick: toggleDue }), ...COLORS.map((color) => {
-    const chip = el('button', { type: 'button', onclick: () => { ui.filters.color = ui.filters.color === color ? '' : color; render(); } },
-      el('span', { className: `dot ${color}` }), t(`color.${color}`));
-    chip.dataset.color = color;
-    return chip;
-  }), grapes);
 }
 
 function toggleDue() {
@@ -175,6 +183,7 @@ addEventListener('popstate', (e) => {
 });
 $('#search-field').prepend(icon('search'));
 $('#cellar').onclick = openCellars;
+$('#open-filters').onclick = openFilters;
 $('#add').onclick = () => (ui.view === 'wishes' ? openWishForm(null) : openForm(null));
 $('#due-count').onclick = toggleDue;
 $('#cancel-move').onclick = () => { ui.moving = null; render(); };
