@@ -1191,7 +1191,7 @@ def label_photo(browser):
             (async () => { const passed = []; for (const [name, run] of Object.entries(tries)) { try { await run(); passed.push(name); } catch { /* blocked */ } }
               await WebAssembly.instantiate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); postMessage({ origin: self.origin, passed }); })();`;
           const frame = document.createElement('iframe'); if (SEALED) frame.setAttribute('sandbox', 'allow-scripts'); frame.src = 'ocr/frame.html';
-          addEventListener('message', ({ source }) => { if (source !== frame.contentWindow) return;
+          addEventListener('message', ({ source }) => { if (source !== frame.contentWindow) return; window.ready = true;
             const { port1, port2 } = new MessageChannel(); port1.onmessage = ({ data }) => { window.attack = data; };
             const empty = () => new ArrayBuffer(1);
             source.postMessage({ reader: attack, engine: '', wasm: empty(), detection: empty(), recognition: empty(), image: { data: new Uint8ClampedArray(4) } }, '*', [port2]); });
@@ -1199,6 +1199,14 @@ def label_photo(browser):
         page.js(attack.replace('SEALED', 'true'))
         browser.wait('window.attack', 'the answer of the sandbox')
         equal(page.js('return window.attack'), {'origin': 'null', 'passed': []})
+
+        # Shown by another site, outside any sandbox and without the service worker, the reader runs nothing.
+        (folder / 'app/other.html').write_text('<!DOCTYPE html><title>Other site</title>')
+        browser.open(f'{url}other.html')
+        page.js(attack.replace('SEALED', 'false').replace("'ocr/frame.html'", f"'http://127.0.0.1:{site.port}/ocr/frame.html'"))
+        browser.wait('window.ready', 'the reader to be shown')
+        time.sleep(2)
+        equal(page.js('return window.attack ?? null'), None)
 
         # A file that is not the expected one is refused.
         with (folder / 'app/ocr/vendor/ort.js').open('a') as file:

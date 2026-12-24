@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ccj4Ly35m3WYZSiLUuyZpp8RkebeFJbPC4hXPX8lvhA=' blob: 'wasm-unsafe-eval'; worker-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BreB452uv6MScMjKl1SLXD6wyovWH1WXadBIF1lderw=' blob: 'wasm-unsafe-eval'; worker-src blob:; base-uri 'none'; form-action 'none'">
 <title>Reader</title>
 <script>
-  // The only code allowed here, see docs/technical.md. It starts the reader, which inherits the policy above.
+  // The only code allowed here, see docs/labels.md. It starts the reader, which inherits the policy above.
   const address = (source) => URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
-  addEventListener('message', ({ data: { reader, engine, ...input }, ports: [port] }) => {
+  // Only in a sandbox, where a page has no origin: anywhere else, nothing it receives is run.
+  if (self.origin === 'null') addEventListener('message', ({ data: { reader, engine, ...input }, ports: [port] }) => {
     // Chrome refuses to start a module worker in a sandbox, but lets a classic one import modules.
     const start = `onmessage = (event) => { onmessage = null; import('${address(reader)}').then(() => onmessage?.(event), () => postMessage({ error: 'reader' })); };`;
     const worker = new Worker(address(start));

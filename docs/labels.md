@@ -34,6 +34,7 @@ The policy of the app itself is unchanged. A plain worker would not be enough: i
 - Browsers do not let a service worker answer for a frame with a `sandbox` attribute. Without a connection, `photo.js` leaves the
   attribute out, and `sw.js` gives the same sandbox in the header of its answer. The frame then has no origin, like the other one:
   `photo.js` checks it before sending anything, and gives up otherwise. The tests attack both.
+- The script of `frame.html` only listens in a sandbox. Opened in any other way, the page does nothing.
 - With a connection, `frame.html` comes from the site even when the app was opened with an earlier version. After a change, it still has to
   work with the `photo.js` of the version before.
 - `photo.js` asks for each third-party file with its fingerprint in the address. `sw.js` gives the file it keeps if it has this

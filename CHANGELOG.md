@@ -51,6 +51,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 - Screen readers announce the title of each dialog.
   ([#126](https://github.com/caveavin/caveavin.github.io/issues/126))
 
+### Security
+
+- The page that reads the photos only works in its sandbox, and app files changed on the device are replaced at the next opening.
+  ([#133](https://github.com/caveavin/caveavin.github.io/pull/133))
+
 ## 0.16.0 - 2026-12-24
 
 ### Added
