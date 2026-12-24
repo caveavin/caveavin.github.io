@@ -1,5 +1,5 @@
-// What a front or back label says besides what identifies the wine: grape varieties, drinking window, town of the estate and
-// food pairings. What is not clear is left out, and the person checks the form afterwards.
+// What a front or back label says besides what identifies the wine: grape varieties, drinking window, town of the estate, food
+// pairings, alcohol content and size of the bottle. What is not clear is left out, and the person checks the form afterwards.
 
 import { readBackLabel } from './backlabel.js';
 import { tidy } from './label.js';
@@ -84,7 +84,7 @@ const ARTICLES = /^(?:(?:une?|des|du|de|la|les?|vos|tous|toutes|toute|all|kinds 
 const TASTE = /\b(?:notes?|aromes?|nez|bouche|palate|aromas?|nose|flavou?rs?|finish|hints?)\b/;
 const AROMA = /\b(?:fruits?(?! de mer)|epices?|spices?|vanille|vanilla|fleurs?|cerises?|cassis|mures?|berr(?:y|ies)|cuir|reglisse|tabac|cacao)\b/;
 // Where the sentence moves on to something else.
-const NEXT = /[ ,-]*\b(?:a boire|a deguster|a servir|servir (?:a|entre|frais)|servi (?:a|entre|frais)|potentiel|garde|temperature|contient|mis en bouteille|alc|serve at|drink|best|entre \d|a \d)\b/;
+const NEXT = /[ ,-]*\b(?:a boire|a deguster|a servir|servir (?:a|entre|frais)|servi (?:a|entre|frais)|potentiel|garde|temperature|contient|mis en bouteille|alc|serve at|drink|best|entre \d|a \d)\b|[ ,-]*\b\d+(?:[.,]\d+)? ?(?:%|°|[cm]?l\b)/;
 const LONGEST = 120;
 
 // The last sentence of a paragraph often has no full stop: a capital, or a line of capitals, starts another one. After "de" or a
@@ -126,8 +126,40 @@ export function readPairings(label) {
   return texts(label).find((line) => isMenu(flat(line))) ?? '';
 }
 
+// "13,5" and "13, 5 %" are numbers, not "Lot 12, 75 cl".
+/** @param {LabelLine[]} label */
+const figures = (label) => texts(label).map(flat).join('\n').replace(/(?<!\d)(\d{1,2}),(?=\d| \d ?%)/g, '$1.').replace(/(\d\.) (?=\d ?%)/g, '$1');
+// Two different values are not clear enough to choose one.
+/** @param {number[]} values */
+const only = (values) => (new Set(values).size === 1 ? values[0] : null);
+
+const VOLUME = String.raw`(?:by )?(?:v[o0][l1i|]|volume)(?![a-z])`;
+const DEGREE = String.raw`(\d{1,3}(?:\.\d{1,2})?) ?`;
+const ALCOHOL = new RegExp(String.raw`(?<![\d.])(?:\balc[a-z]*[ .:/]*(?:vol[ .:]*)?${DEGREE}[%°]|${DEGREE}(?:[%°] ?(?:alc[a-z]*[ ./]*)?${VOLUME}|% ?alc(?![a-z])|° ?alc))`, 'g');
+
+// The alcohol content, only when the label says what the percentage is.
+/** @param {LabelLine[]} label */
+export function readAlcohol(label) {
+  const values = [...figures(label).matchAll(ALCOHOL)].map(([, before, after]) => before ?? after)
+    // "135% vol": the comma was not read.
+    .map((value) => Number(value) / (/^\d{3}$/.test(value) ? 10 : 1));
+  return only(values.filter((value) => value >= 5 && value <= 25));
+}
+
+// In cl. Other volumes, such as a glass or what the nutrition facts are given for, are not the size of a bottle.
+const BOTTLES = new Set([18.7, 20, 25, 37.5, 50, 62, 70, 75, 100, 150, 300, 450, 500, 600, 900, 1200, 1500]);
+const SIZE = /(?<![\d.])(\d{1,4}(?:\.\d{1,3})?) ?(cl|c1|ci|c\||ml|m1|l)(?: ?e)?(?![a-z\d/'])/g;
+
+/** @param {LabelLine[]} label */
+export function readSize(label) {
+  const text = figures(label);
+  const values = [...text.matchAll(SIZE)].filter(({ index }) => !/\b(?:verres?|glass(?:es)?|pour|per)\b[^\n]{0,12}$/.test(text.slice(0, index)))
+    .map(([, value, unit]) => Number((Number(value) * (unit[0] === 'c' ? 1 : unit[0] === 'm' ? 0.1 : 100)).toFixed(1)));
+  return only(values.filter((value) => BOTTLES.has(value)));
+}
+
 /**
  * @param {LabelLine[]} label
  * @param {{ vintage?: number | null, color?: string }} wine what is already known
  */
-export const readDetails = (label, wine = {}) => ({ ...readBackLabel(label, wine), town: readTown(label), pairings: readPairings(label) });
+export const readDetails = (label, wine = {}) => ({ ...readBackLabel(label, wine), town: readTown(label), pairings: readPairings(label), alcohol: readAlcohol(label), size: readSize(label) });

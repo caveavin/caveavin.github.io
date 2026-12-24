@@ -64,6 +64,15 @@ export const place = (position) => address(store.state, position) ?? t('plan.unp
 export const formatGrapes = (wine) => grapesOf(wine).map(({ name, percent }) => (percent === null ? name : `${name} ${percent.toLocaleString(locale())} %`)).join('\n');
 /** @param {number} price */
 export const formatPrice = (price) => price.toLocaleString(locale(), { style: 'currency', currency: 'EUR' });
+/** @param {number} alcohol */
+export const formatAlcohol = (alcohol) => t('bottle.alcoholValue', alcohol.toLocaleString(locale()));
+/** @param {number} size in cl */
+export const formatVolume = (size) => `${size.toLocaleString(locale())} cl`;
+/** @param {number} size in cl */
+export const formatSize = (size) => {
+  const volume = formatVolume(size);
+  return size === 37.5 ? `${t('size.half')} (${volume})` : size === 150 ? `${t('size.magnum')} (${volume})` : volume;
+};
 /** @param {number} rating */
 export const formatRating = (rating) => rating.toLocaleString(locale(), { maximumFractionDigits: 1 });
 /** @param {string} date */

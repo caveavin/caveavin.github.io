@@ -1,5 +1,5 @@
-// The town and the food pairings of a label. Every estate and town is fictional.
-import { readDetails, readPairings, readTown } from '../app/js/details.js';
+// The town, the food pairings, the alcohol content and the bottle size of a label. Every estate and town is fictional.
+import { readAlcohol, readDetails, readPairings, readSize, readTown } from '../app/js/details.js';
 import { equal, test } from './harness.js';
 
 const lines = (text) => text.split('\n').map((line) => ({ text: line, size: 20 }));
@@ -41,6 +41,7 @@ await test('label: food pairings, as the label says them', () => {
   equal(food('Accords mets et vins : viande\nÀ apprécier dès 2027\nAPPELLATION FICTIVE'), 'Viande');
   equal(food('Vin fruité\nApéritif, fruits de mer, poissons, fromages\nMIS EN BOUTEILLE'), 'Apéritif, fruits de mer, poissons, fromages');
   equal(food('Parfait équilibre avec des notes de chocolat. Servir avec un gigot.'), 'Gigot');
+  equal(['Accompagne un rôti\n13,5% vol. 75 cl', 'Accompagne un rôti\n75 cl'].map(food), ['Rôti', 'Rôti']);
   equal(food('Accompagne un plateau de\nBrie et de chèvre'), 'Plateau de Brie et de chèvre');
   equal(food('Pairs well with grilled meats and cheese. Serve at 16°C.'), 'Grilled meats and cheese');
   equal(food(`Accompagne ${'viande grillée, '.repeat(20)}`).length <= 120, true);
@@ -48,7 +49,20 @@ await test('label: food pairings, as the label says them', () => {
 await test('label: a sentence without food is not a pairing', () => {
   for (const text of ['Il accompagne vos moments de convivialité.', 'À servir entre 16 et 18°C', 'Arômes de fruits noirs et de chocolat.', 'Parfait équilibre avec des notes de chocolat', 'Great wine with chocolate aromas', 'Fruits rouges, chocolat, champignons', 'Ce vin se marie avec le temps.', '']) equal([text, food(text)], [text, '']);
 });
+await test('label: the alcohol content', () => {
+  const alcohol = (text) => readAlcohol(lines(text));
+  for (const text of ['13,5% vol.', '13.5 % VOL', 'ALC. 13,5% BY VOL.', 'Alc 13.5% / Vol 750 ml', '13, 5 % vol', '135% VOL', 'Alcool : 13,5 %', '13,5% Vo1', '13,5% alc./vol.', 'alc/vol 13.5%', '75 cl 13,5%vol', 'Merlot 60%, Syrah 40%\n13,5% vol\n13.5% alc']) equal([text, alcohol(text)], [text, 13.5]);
+  equal([alcohol('12% vol'), alcohol('14° alc'), alcohol('11,85% vol')], [12, 14, 11.85]);
+  // Neither the share of a variety, nor a value that cannot be one, nor two that disagree.
+  for (const text of ['Merlot 13,5%', '100% volaille', '60% vol', '3% vol', '12% vol\n13% vol', 'Servir à 14°', '20% de vol', '']) equal([text, alcohol(text)], [text, null]);
+});
+await test('label: the size of the bottle', () => {
+  const size = (text) => readSize(lines(text));
+  for (const text of ['75 cl', '75cl e', '75CLe', '750 ml', '750ML', '0,75 l', '0.75L', '75 c1', '13,5% vol 75 cl', 'Lot 12, 75 cl', '2019, 75 cl', '75 cl\n750 ml', '75 cl - Pour un verre de 20 cl']) equal([text, size(text)], [text, 75]);
+  equal(['37,5 cl', '375 ml', '1,5 L', '150 cl', '50 cl', '3 l', '1 L'].map(size), [37.5, 37.5, 150, 150, 50, 300, 100]);
+  for (const text of ['100 ml : 340 kJ', 'Sulfites 75 mg/l', '35 hl/ha', '12 L\'Étoile', '75 clients', '1750 ml', '75 cl ou 150 cl', '75000 Paris', 'verre de 20 cl', '']) equal([text, size(text)], [text, null]);
+});
 await test('label: everything at once', () => {
-  equal(readDetails(lines('Cépage : Merlot 100%\nGarde : 5 ans\nServir avec un rôti\nDomaine Fictif, 84000 Ville Fictive'), { vintage: 2020 }),
-    { grapes: [{ name: 'Merlot', percent: 100 }], drinkFrom: null, drinkTo: 2025, undated: false, town: 'Ville Fictive', pairings: 'Rôti' });
+  equal(readDetails(lines('Cépage : Merlot 100%\nGarde : 5 ans\nServir avec un rôti\nDomaine Fictif, 84000 Ville Fictive\n13,5% vol. - 75 cl'), { vintage: 2020 }),
+    { grapes: [{ name: 'Merlot', percent: 100 }], drinkFrom: null, drinkTo: 2025, undated: false, town: 'Ville Fictive', pairings: 'Rôti', alcohol: 13.5, size: 75 });
 });
