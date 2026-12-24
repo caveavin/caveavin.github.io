@@ -5,9 +5,9 @@
 export const DURATIONS = [
   [["rouge"], [8, 20], ["Chambertin", "Chambertin-Clos de Bèze", "Chapelle-Chambertin", "Charmes-Chambertin", "Griotte-Chambertin", "Latricières-Chambertin", "Mazis-Chambertin", "Mazoyères-Chambertin", "Ruchottes-Chambertin", "Clos de la Roche", "Clos Saint-Denis", "Clos des Lambrays", "Clos de Tart", "Bonnes-Mares", "Musigny", "Clos de Vougeot", "Clos Vougeot", "Échezeaux", "Grands-Échezeaux", "Romanée-Conti", "Romanée-Saint-Vivant", "La Romanée", "Richebourg", "La Tâche", "La Grande Rue", "Corton…"]],
   [["blanc"], [5, 20], ["Montrachet", "Bâtard-Montrachet", "Chevalier-Montrachet", "Bienvenues-Bâtard-Montrachet", "Criots-Bâtard-Montrachet", "Corton…", "Charlemagne", "Musigny", "Chablis Grand Cru…"]],
-  [["rouge"], [5, 14], ["… 1er Cru"]],
-  [["blanc"], [4, 12], ["… 1er Cru"]],
-  [["blanc"], [3, 9], ["Chablis 1er Cru"]],
+  [["rouge"], [5, 14], ["… 1er Cru…"]],
+  [["blanc"], [4, 12], ["… 1er Cru…"]],
+  [["blanc"], [3, 9], ["Chablis 1er Cru…"]],
   [["rouge"], [4, 10], ["Gevrey-Chambertin", "Morey-Saint-Denis", "Chambolle-Musigny", "Vougeot", "Vosne-Romanée", "Nuits-Saint-Georges", "Fixin", "Marsannay…", "Pommard", "Volnay", "Beaune", "Aloxe-Corton", "Savigny-lès-Beaune", "Pernand-Vergelesses", "Santenay", "Meursault", "Puligny-Montrachet", "Chassagne-Montrachet", "Blagny", "Monthélie", "Auxey-Duresses", "Chorey-lès-Beaune", "Ladoix", "Saint-Aubin", "Saint-Romain", "Maranges", "Côte de Nuits-Villages", "Côte de Beaune…"]],
   [["blanc"], [3, 10], ["Meursault", "Puligny-Montrachet", "Chassagne-Montrachet"]],
   [["blanc"], [2, 7], ["Saint-Aubin", "Saint-Romain", "Pernand-Vergelesses", "Beaune", "Savigny-lès-Beaune", "Santenay", "Auxey-Duresses", "Ladoix", "Marsannay…", "Nuits-Saint-Georges", "Monthélie", "Chorey-lès-Beaune", "Maranges", "Aloxe-Corton", "Fixin", "Morey-Saint-Denis", "Côte de Nuits-Villages", "Côte de Beaune…"]],
@@ -55,10 +55,10 @@ export const DURATIONS = [
   [["blanc"], [6, 40], ["Château-Chalon"]],
   [["rouge", "blanc"], [1, 6], ["Arbois…", "Côtes du Jura", "L'Étoile", "Vin de Savoie…", "Roussette…", "Seyssel", "Bugey…"]],
   [["rouge", "blanc"], [0, 3], ["Vin de France", "Pays d'Oc…", "Côtes Catalanes…", "Côtes de Gascogne…", "Ardèche…", "Pays d'Hérault…", "Méditerranée…", "Collines Rhodaniennes", "Var…", "Vaucluse…", "Gard", "Cévennes", "Aude…", "Val de Loire…", "Alpilles", "Pays des Bouches-du-Rhône…", "Île de Beauté…", "Vin des Allobroges", "Côtes de Thongue…", "Coteaux de Béziers", "Saint-Guilhem-le-Désert…"]],
-  [["bulles"], [5, 15], ["Champagne…"]],
-  [["bulles"], [0, 3], ["…"]],
+  [["bulles"], [5, 15], ["Champagne…", "Ambonnay…", "Avenay…", "Avize…", "Ay…", "Bergères-les-Vertus…", "Bisseuil…", "Bouzy…", "Chamery…", "Chigny-les-Rosés…", "Chouilly…", "Cramant…", "Cuis…", "Cumières…", "Dizy…", "Écueil…", "Grauves…", "Hautvillers…", "Le Mesnil…", "Les Mesneux…", "Louvois…", "Ludes…", "Mailly-Champagne…", "Mareuil-sur-Ay…", "Oger…", "Pierry…", "Puisieulx…", "Rilly-la-Montagne…", "Sillery…", "Taissy…", "Trois-Puits…", "Vertus…", "Verzenay…", "Verzy…", "Villedommange…", "Villers-Allerand…", "Villers-Marmery…"]],
+  [["bulles"], [0, 3], ["…", "Crémant…", "Blanquette…", "Clairette de Die"]],
   [["rose"], [1, 4], ["Bandol", "Tavel"]],
-  [["rose"], [0, 2], ["…"]],
+  [["rose"], [0, 2], ["…", "Cabernet d'Anjou", "Rosé d'Anjou", "Rosé de Loire", "Rosé des Riceys", "Coteaux Champenois", "Crémant…", "Corse…", "Sable de Camargue", "Comté Tolosan…", "Bouches-du-Rhône…", "Alpes-de-Haute-Provence", "Périgord…", "Maures", "Pierrevert", "Côtes de Thau", "Charentais…", "Drôme…", "Roussillon", "Atlantique", "Coteaux du Pont du Gard", "Orléans", "Moselle", "Urfé…", "Côte Vermeille", "Coteaux de Narbonne", "Coteaux de l'Auxois"]],
 ];
 
 // Color, first and last years, appellations, names of each classified estate.
@@ -83,6 +83,6 @@ export const CLASSIFIED = [
   ["rouge", [6, 15], ["Listrac-Médoc"], [["Reverdi"]]],
   ["rouge", [6, 15], ["Margaux"], [["d'Arsac"], ["Mongravey"], ["Paveil de Luze"]]],
   ["rouge", [6, 15], ["Saint-Estèphe"], [["Le Crock"], ["Laffitte Carcasset"]]],
-  ["rouge", [5, 12], ["Médoc", "Haut-Médoc", "Moulis", "Moulis-en-Médoc", "Listrac-Médoc", "Margaux", "Saint-Estèphe"], [["Beaumont"], ["Bel Air Gloria"], ["Biston-Brillette"], ["La Branne"], ["du Cartillon"], ["Cissac"], ["Clos la Bohème"], ["de Côme"], ["Dillon"], ["Escot"], ["Fleur la Mothe"], ["La Fortune"], ["La France Delhomme"], ["Greysac"], ["Haut-Bana"], ["Labadie"], ["Lalaudey"], ["Lamothe Bergeron"], ["Lestage Simon"], ["Liversan"], ["Magnol"], ["Meyre"], ["du Moulin Rouge"], ["La Mouline"], ["Noaillac"], ["Patache d'Aux"], ["Peyrabon"], ["Peyrat-Fourthon"], ["Pierre de Montignac"], ["Poitevin"], ["Pontoise Cabarrus"], ["Preuillac"], ["Ramage la Batisse"], ["Saint-Hilaire"], ["Tour des Termes"], ["Les Tuileries"]]],
+  ["rouge", [5, 12], ["Médoc", "Haut-Médoc", "Moulis", "Moulis-en-Médoc", "Listrac-Médoc"], [["Beaumont"], ["Bel Air Gloria"], ["Biston-Brillette"], ["La Branne"], ["du Cartillon"], ["Cissac"], ["Clos la Bohème"], ["de Côme"], ["Dillon"], ["Escot"], ["Fleur la Mothe"], ["La Fortune"], ["La France Delhomme"], ["Greysac"], ["Haut-Bana"], ["Labadie"], ["Lalaudey"], ["Lamothe Bergeron"], ["Lestage Simon"], ["Liversan"], ["Magnol"], ["Meyre"], ["du Moulin Rouge"], ["La Mouline"], ["Noaillac"], ["Patache d'Aux"], ["Peyrabon"], ["Peyrat-Fourthon"], ["Pierre de Montignac"], ["Poitevin"], ["Pontoise Cabarrus"], ["Preuillac"], ["Ramage la Batisse"], ["Saint-Hilaire"], ["Tour des Termes"], ["Les Tuileries"]]],
   ["rouge", [3, 10], ["Côtes de Provence…"], [["Minuty"], ["Rimauresq"], ["Sainte-Roseline"], ["La Clapière"], ["L'Aumérade"], ["Saint-Maur"], ["Saint-Martin"], ["Brégançon"], ["Clos Mireille"], ["de Selle"], ["Mauvanne"], ["La Croix"], ["Clos Cibonne"], ["Galoupet"], ["Sainte-Marguerite"], ["Roubine"], ["Noyer"], ["Jas d'Esclans"]]],
 ];

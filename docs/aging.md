@@ -57,17 +57,19 @@ What Hachette gives, in years:
 In years after the vintage: 2 to 8 for a 2022 gives 2024 to 2030. How a name is written:
 
 - accents, capitals and hyphens do not matter;
-- `Bourgogne…` also covers what follows the name, such as "Bourgogne aligoté"; `… 1er Cru` covers what comes before;
-- `…` alone covers every appellation;
-- the most precise name wins: the full name, then the end of a name, then the longest beginning.
+- `Bourgogne…` also covers what follows the name, such as "Bourgogne aligoté"; `… Saint-Émilion` covers what comes before,
+  and `… 1er Cru…` both;
+- `…` alone covers every appellation of the other rows, whatever their color. A foreign wine is not covered;
+- the villages of Champagne are there because the list of wines uses them as appellations;
+- the most precise name wins: the one that reaches the furthest into the name of the appellation, then the longest.
 
 | Color | Appellations | From | To | Compared with |
 |---|---|---|---|---|
 | Red | Chambertin, Chambertin-Clos de Bèze, Chapelle-Chambertin, Charmes-Chambertin, Griotte-Chambertin, Latricières-Chambertin, Mazis-Chambertin, Mazoyères-Chambertin, Ruchottes-Chambertin, Clos de la Roche, Clos Saint-Denis, Clos des Lambrays, Clos de Tart, Bonnes-Mares, Musigny, Clos de Vougeot, Clos Vougeot, Échezeaux, Grands-Échezeaux, Romanée-Conti, Romanée-Saint-Vivant, La Romanée, Richebourg, La Tâche, La Grande Rue, Corton… | 8 | 20 | H |
 | White | Montrachet, Bâtard-Montrachet, Chevalier-Montrachet, Bienvenues-Bâtard-Montrachet, Criots-Bâtard-Montrachet, Corton…, Charlemagne, Musigny, Chablis Grand Cru… | 5 | 20 | |
-| Red | … 1er Cru | 5 | 14 | |
-| White | … 1er Cru | 4 | 12 | |
-| White | Chablis 1er Cru | 3 | 9 | |
+| Red | … 1er Cru… | 5 | 14 | |
+| White | … 1er Cru… | 4 | 12 | |
+| White | Chablis 1er Cru… | 3 | 9 | |
 | Red | Gevrey-Chambertin, Morey-Saint-Denis, Chambolle-Musigny, Vougeot, Vosne-Romanée, Nuits-Saint-Georges, Fixin, Marsannay…, Pommard, Volnay, Beaune, Aloxe-Corton, Savigny-lès-Beaune, Pernand-Vergelesses, Santenay, Meursault, Puligny-Montrachet, Chassagne-Montrachet, Blagny, Monthélie, Auxey-Duresses, Chorey-lès-Beaune, Ladoix, Saint-Aubin, Saint-Romain, Maranges, Côte de Nuits-Villages, Côte de Beaune… | 4 | 10 | H |
 | White | Meursault, Puligny-Montrachet, Chassagne-Montrachet | 3 | 10 | H |
 | White | Saint-Aubin, Saint-Romain, Pernand-Vergelesses, Beaune, Savigny-lès-Beaune, Santenay, Auxey-Duresses, Ladoix, Marsannay…, Nuits-Saint-Georges, Monthélie, Chorey-lès-Beaune, Maranges, Aloxe-Corton, Fixin, Morey-Saint-Denis, Côte de Nuits-Villages, Côte de Beaune… | 2 | 7 | |
@@ -115,15 +117,16 @@ In years after the vintage: 2 to 8 for a 2022 gives 2024 to 2030. How a name is 
 | White | Château-Chalon | 6 | 40 | |
 | Red, White | Arbois…, Côtes du Jura, L'Étoile, Vin de Savoie…, Roussette…, Seyssel, Bugey… | 1 | 6 | |
 | Red, White | Vin de France, Pays d'Oc…, Côtes Catalanes…, Côtes de Gascogne…, Ardèche…, Pays d'Hérault…, Méditerranée…, Collines Rhodaniennes, Var…, Vaucluse…, Gard, Cévennes, Aude…, Val de Loire…, Alpilles, Pays des Bouches-du-Rhône…, Île de Beauté…, Vin des Allobroges, Côtes de Thongue…, Coteaux de Béziers, Saint-Guilhem-le-Désert… | 0 | 3 | |
-| Sparkling | Champagne… | 5 | 15 | |
-| Sparkling | … | 0 | 3 | H |
+| Sparkling | Champagne…, Ambonnay…, Avenay…, Avize…, Ay…, Bergères-les-Vertus…, Bisseuil…, Bouzy…, Chamery…, Chigny-les-Rosés…, Chouilly…, Cramant…, Cuis…, Cumières…, Dizy…, Écueil…, Grauves…, Hautvillers…, Le Mesnil…, Les Mesneux…, Louvois…, Ludes…, Mailly-Champagne…, Mareuil-sur-Ay…, Oger…, Pierry…, Puisieulx…, Rilly-la-Montagne…, Sillery…, Taissy…, Trois-Puits…, Vertus…, Verzenay…, Verzy…, Villedommange…, Villers-Allerand…, Villers-Marmery… | 5 | 15 | |
+| Sparkling | …, Crémant…, Blanquette…, Clairette de Die | 0 | 3 | H |
 | Rosé | Bandol, Tavel | 1 | 4 | H |
-| Rosé | … | 0 | 2 | |
+| Rosé | …, Cabernet d'Anjou, Rosé d'Anjou, Rosé de Loire, Rosé des Riceys, Coteaux Champenois, Crémant…, Corse…, Sable de Camargue, Comté Tolosan…, Bouches-du-Rhône…, Alpes-de-Haute-Provence, Périgord…, Maures, Pierrevert, Côtes de Thau, Charentais…, Drôme…, Roussillon, Atlantique, Coteaux du Pont du Gard, Orléans, Moselle, Urfé…, Côte Vermeille, Coteaux de Narbonne, Coteaux de l'Auxois | 0 | 2 | |
 
 ## Classified estates
 
 The estate has to be recorded, with one of the appellations of the list. These years then replace those of the appellation.
-Second wines are left out: they have a name of their own. No duration by classification was found: these are choices
+Second wines are left out: they have a name of their own.
+In Margaux and Saint-Estèphe, the crus bourgeois supérieurs keep the years of the appellation, which are already longer. No duration by classification was found: these are choices
 of this project.
 
 | Classification | Color | From | To |
@@ -176,5 +179,5 @@ The estates, by classification. "or" gives another usual name of the same estate
 | Crus bourgeois 2025, exceptionnels | Listrac-Médoc | Reverdi |
 | Crus bourgeois 2025, exceptionnels | Margaux | d'Arsac, Mongravey, Paveil de Luze |
 | Crus bourgeois 2025, exceptionnels | Saint-Estèphe | Le Crock, Laffitte Carcasset |
-| Crus bourgeois 2025, supérieurs | Médoc, Haut-Médoc, Moulis, Moulis-en-Médoc, Listrac-Médoc, Margaux, Saint-Estèphe | Beaumont, Bel Air Gloria, Biston-Brillette, La Branne, du Cartillon, Cissac, Clos la Bohème, de Côme, Dillon, Escot, Fleur la Mothe, La Fortune, La France Delhomme, Greysac, Haut-Bana, Labadie, Lalaudey, Lamothe Bergeron, Lestage Simon, Liversan, Magnol, Meyre, du Moulin Rouge, La Mouline, Noaillac, Patache d'Aux, Peyrabon, Peyrat-Fourthon, Pierre de Montignac, Poitevin, Pontoise Cabarrus, Preuillac, Ramage la Batisse, Saint-Hilaire, Tour des Termes, Les Tuileries |
+| Crus bourgeois 2025, supérieurs | Médoc, Haut-Médoc, Moulis, Moulis-en-Médoc, Listrac-Médoc | Beaumont, Bel Air Gloria, Biston-Brillette, La Branne, du Cartillon, Cissac, Clos la Bohème, de Côme, Dillon, Escot, Fleur la Mothe, La Fortune, La France Delhomme, Greysac, Haut-Bana, Labadie, Lalaudey, Lamothe Bergeron, Lestage Simon, Liversan, Magnol, Meyre, du Moulin Rouge, La Mouline, Noaillac, Patache d'Aux, Peyrabon, Peyrat-Fourthon, Pierre de Montignac, Poitevin, Pontoise Cabarrus, Preuillac, Ramage la Batisse, Saint-Hilaire, Tour des Termes, Les Tuileries |
 | Provence, crus classés | Côtes de Provence… | Minuty, Rimauresq, Sainte-Roseline, La Clapière, L'Aumérade, Saint-Maur, Saint-Martin, Brégançon, Clos Mireille, de Selle, Mauvanne, La Croix, Clos Cibonne, Galoupet, Sainte-Marguerite, Roubine, Noyer, Jas d'Esclans |
