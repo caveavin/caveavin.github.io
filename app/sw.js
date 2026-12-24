@@ -68,15 +68,24 @@ async function update() {
 
 /** @type {Promise<void> | null} */
 let updating = null;
-const updated = () => (updating ??= update().finally(() => { updating = null; }));
+/** @returns {Promise<void>} */
+const updated = () => {
+  // The download of an earlier opening can be lost already, which some browsers take long to notice: a new one then follows it.
+  if (updating) return updating.catch(updated);
+  updating = update().finally(() => { updating = null; });
+  return updating;
+};
 
 // Opening the app gives the latest version. When the network is slow, the one kept is given instead: the new one, which goes on
 // arriving, is for the next time.
-/** @param {Request} request */
-async function open(request) {
+/**
+ * @param {Request} request
+ * @param {Promise<void>} newer
+ */
+async function open(request, newer) {
   const kept = await versions();
   /** @type {any} */
-  const failure = await Promise.race([updated().then(() => null, (error) => error), ...(kept.length ? [wait(PATIENCE)] : [])]);
+  const failure = await Promise.race([newer.then(() => null, (error) => error), ...(kept.length ? [wait(PATIENCE)] : [])]);
   // The storage is full: rather the latest version, only with a connection, than an old one for ever.
   const latest = failure?.name === 'QuotaExceededError' ? undefined : (await versions()).at(-1);
   given = latest;
@@ -152,8 +161,9 @@ worker.addEventListener('fetch', (e) => {
   if (request.destination === 'document') {
     // Another address opened by hand, such as js/version.js, shows what is really published.
     if (!['./', 'index.html'].some((page) => new URL(page, location.href).pathname === pathname)) return;
-    e.waitUntil(updated().catch(() => {})); // goes on after the answer
-    e.respondWith(open(request));
+    const newer = updated();
+    e.waitUntil(newer.catch(() => {})); // goes on after the answer
+    e.respondWith(open(request, newer));
   } else if (LARGE_FILES.test(pathname) && search) {
     e.respondWith(reader(e, search.slice(1)));
   } else if (LARGE_FILES.test(pathname)) {

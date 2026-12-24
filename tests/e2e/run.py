@@ -637,8 +637,12 @@ def updates(browser):
     folder = Path(tempfile.mkdtemp(prefix='cave-e2e-updates-'))
     shutil.copytree(ROOT / 'app', folder / 'app')
     lost, held, released = set(), set(), threading.Event()
+    late, given_up = set(), threading.Event()
 
     def before(path):
+        if path in late:
+            given_up.wait(30)
+            raise ConnectionError
         if path in lost:
             raise ConnectionError
         if path in held:
@@ -667,12 +671,19 @@ def updates(browser):
         page.open(url)
         equal(page.js(shown), old)
 
-        # One file is very slow: the kept version is given after a short wait. The new one is for the next opening.
+        # The loss is only noticed after a while, once the app was opened again: that opening must not count on the same download.
         lost.clear()
+        late.add('/js/version.js')
+        page.open(url)
+        equal(page.js(shown), old)
+        late.clear()
+
+        # One file is very slow: the kept version is given after a short wait. The new one is for the next opening.
         held.add('/js/version.js')
         started = time.time()
         page.open(url)
         equal([page.js(shown), time.time() - started < 12], [old, True])
+        given_up.set()
         released.set()
         held.clear()
         browser.wait("(caches.keys().then((names) => { window.names = names.filter((n) => n.startsWith('cave-a-vin-app-')); }), window.names?.length === 2)", 'the new version to arrive')
@@ -734,6 +745,7 @@ def updates(browser):
         equal(page.js('return window.answers'), [True, True, True])
     finally:
         released.set()
+        given_up.set()
         if site:
             site.close()
         shutil.rmtree(folder, ignore_errors=True)
