@@ -15,7 +15,8 @@ export const views = { plan: renderPlan, list: renderList, wishes: renderWishes,
 
 // The search and the filters are shared by the map and the list.
 /** @param {BottleView} b */
-const chosen = (b) => cave.matches(b, ui.filters.query, ui.filters.color, ui.filters.due, ui.filters.grape);
+const chosen = (b) => cave.matches(b, ui.filters.query, ui.filters);
+const filtering = () => Boolean(ui.filters.query.trim()) || ui.filters.due || Object.values(ui.filters.values).some((keys) => keys.length);
 /** @param {string} text */
 const section = (text) => el('h2', { className: 'section', textContent: text });
 /** @param {string} text */
@@ -63,7 +64,7 @@ function renderSlot(position) {
     node.classList.add('full', bottle.color);
     if (cave.isDue(bottle)) node.classList.add('due');
     if (target) node.classList.add('target');
-    else if (ui.filters.query.trim() || ui.filters.color || ui.filters.due || ui.filters.grape) node.classList.add(chosen(bottle) ? 'found' : 'dimmed');
+    else if (filtering()) node.classList.add(chosen(bottle) ? 'found' : 'dimmed');
   }
   return node;
 }

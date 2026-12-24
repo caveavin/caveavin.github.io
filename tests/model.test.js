@@ -89,7 +89,7 @@ await test('grape varieties: the main one first, kept with the wine', () => {
   cave.updateWine(c, c.wines[1].id, { ...wine, grapes: [] });
   equal(cave.stock(c).map((x) => x.grapes?.[0].name), ['Grenache', 'Grenache', 'Grenache', 'Grenache']);
   cave.updateWine(c, c.wines[0].id, { ...wine, grapes: [] });
-  equal([c.wines[0].grapes, cave.grapesInStock(c)], [null, []]);
+  equal([c.wines[0].grapes, cave.filterChoices(c).grape], [null, []]);
   equal(cave.parseBackup(JSON.stringify(c)).wines.length, 2);
 });
 await test('town and food pairings: optional, shared by the bottles of a wine, and searched', () => {
@@ -126,8 +126,8 @@ await test('grape varieties: filter and search, whatever the capitals and accent
   cave.addBottles(c, { name: 'Autre', color: 'rouge', grapes: [{ name: 'mourvedre' }] });
   const [gone] = cave.addBottles(c, { name: 'Bu', color: 'rouge', grapes: [{ name: 'Gamay' }] });
   cave.drinkBottle(c, gone.id);
-  equal(cave.grapesInStock(c), [{ key: 'mourvedre', name: 'mourvedre' }, { key: 'syrah', name: 'Syrah' }]);
-  const find = (query, grape) => cave.stock(c).filter((b) => cave.matches(b, query, '', false, grape)).length;
+  equal(cave.filterChoices(c).grape, [{ key: 'mourvedre', name: 'mourvedre' }, { key: 'syrah', name: 'Syrah' }]);
+  const find = (query, grape) => cave.stock(c).filter((b) => cave.matches(b, query, { values: { grape: grape ? [grape] : [] } })).length;
   equal([find('', 'mourvedre'), find('', 'syrah'), find('', 'gamay'), find('MOURVEDRE', ''), find('', 'mour')], [2, 1, 0, 2, 0]);
   // Unexpected values from a file are ignored, and stay in the data.
   c.wines[0].grapes = [null, { name: 5 }, { name: ' ' }, { name: 'Syrah', percent: 'x' }];
@@ -153,7 +153,43 @@ await test('removing an occupied shelf is rejected', () => {
 });
 await test('search without accents, by color and by due date', () => {
   const b = { ...wine, color: 'rouge', drinkTo: 2000 };
-  equal([cave.matches(b, 'chateau 2019'), cave.matches(b, '', 'blanc'), cave.matches(b, '', '', true)], [true, false, true]);
+  equal([cave.matches(b, 'chateau 2019'), cave.matches(b, '', { values: { color: ['blanc'] } }), cave.matches(b, '', { due: true })], [true, false, true]);
+});
+await test('filters: the values in the cellar, once each whatever the capitals, accents and spaces', () => {
+  const c = cave.createCellar(1, 8);
+  equal(cave.filterChoices(c), { color: [], appellation: [], producer: [], vintage: [], grape: [], pairing: [], town: [] });
+  cave.addBottles(c, { name: 'A', color: 'blanc', appellation: 'Côte Fictive', producer: 'Domaine  Exemple', vintage: 2019, town: 'Ville', pairings: 'Poisson et fromages' });
+  cave.addBottles(c, { name: 'B', color: 'rouge', appellation: 'cote fictive', producer: 'domaine exemple', vintage: 2021, pairings: 'Agneau, poisson' });
+  const [gone] = cave.addBottles(c, { name: 'C', color: 'rose', appellation: 'Bue', vintage: 2000 });
+  cave.drinkBottle(c, gone.id);
+  const choices = cave.filterChoices(c);
+  equal(Object.keys(choices), cave.FILTERS);
+  equal(cave.FILTERS.map((filter) => choices[filter].map(({ key }) => key)),
+    [['rouge', 'blanc'], ['cote fictive'], ['domaine exemple'], ['2021', '2019'], [], ['agneau', 'fromages', 'poisson'], ['ville']]);
+  equal(choices.pairing.map(({ name }) => name), ['Agneau', 'Fromages', 'Poisson']);
+});
+await test('filters: one value of each filter is enough, and every filter counts', () => {
+  const c = cave.createCellar(1, 8);
+  cave.addBottles(c, { name: 'A', color: 'blanc', appellation: 'Une', vintage: 2019, pairings: 'Poisson, fromage' });
+  cave.addBottles(c, { name: 'B', color: 'rouge', appellation: 'Deux', vintage: 2019, town: 'Ville' });
+  cave.addBottles(c, { name: 'C', color: 'rouge', appellation: '', vintage: null });
+  const find = (values, query = '') => cave.stock(c).filter((b) => cave.matches(b, query, { values })).map(({ name }) => name).join('');
+  equal([find({}), find({ appellation: [] }), find({ appellation: ['une'] }), find({ appellation: ['une', 'deux'] })], ['ABC', 'ABC', 'A', 'AB']);
+  equal([find({ vintage: ['2019'], color: ['rouge'] }), find({ pairing: ['fromage'] }), find({ town: ['ville'], color: ['blanc'] })], ['B', 'A', '']);
+  equal([find({ vintage: ['2019'] }, 'poisson'), find({ color: ['rouge'] }, 'poisson')], ['A', '']);
+});
+await test('food pairings are split into dishes', () => {
+  const cases = {
+    'Agneau rôti, gibier et fromages affinés.': ['Agneau rôti', 'Gibier', 'Fromages affinés'],
+    "Avec de l'agneau ; les viandes rouges / du canard": ['Agneau', 'Viandes rouges', 'Canard'],
+    'Red meat, game and cheese': ['Red meat', 'Game', 'Cheese'],
+    'Fruits de mer (huîtres), etc.': ['Fruits de mer', 'Huîtres'],
+    'Pot-au-feu - omelette': ['Pot-au-feu', 'Omelette'],
+    'Laitue, étuvée de légumes': ['Laitue', 'Étuvée de légumes'],
+    ' , 12 ; ': [],
+  };
+  for (const [text, expected] of Object.entries(cases)) equal(cave.dishes(text), expected);
+  equal([cave.dishes(null), cave.dishes(undefined)], [[], []]);
 });
 await test('backup is read back, invalid file is rejected', () => {
   const c = cave.createCellar();
@@ -373,7 +409,7 @@ await test('a wine is found by the words of its name, estate, appellation or vin
 await test('drink soon: until the end of next year', () => {
   equal([2029, 2030, 2031, 2032, null].map((drinkTo) => cave.isDue({ drinkTo }, 2030)), [true, true, true, false, false]);
   const b = { ...wine, drinkTo: null };
-  equal([cave.matches(b, ''), cave.matches(b, '', '', true), cave.matches(b, '', 'rouge'), cave.matches(b, 'test absent')], [true, false, true, false]);
+  equal([cave.matches(b, ''), cave.matches(b, '', { due: true }), cave.matches(b, '', { values: { color: ['rouge'] } }), cave.matches(b, 'test absent')], [true, false, true, false]);
 });
 await test('typed values are cleaned', () => {
   const c = cave.createCellar(1, 8);

@@ -28,6 +28,7 @@ const $ = (s) => document.querySelector(s);
 const title = (button) => (button.querySelector('.name') ?? button).textContent;
 const press = (text, root = 'dialog') => [...document.querySelectorAll(root + ' button')].find((b) => title(b) === text).click();
 const typed = (selector, value, event) => { $(selector).value = value; $(selector).dispatchEvent(new Event(event)); };
+const filter = (name, value) => { if (!$('dialog .picker')) $('#open-filters').click(); $(`dialog [name=${name}]${value ? `[value="${value}"]` : ''}`).click(); };
 const slot = (n) => document.querySelectorAll('.slot')[n];
 const tab = (view) => $(`[data-view=${view}]`).click();
 const add = (n, fields) => {
@@ -188,14 +189,26 @@ def everyday_use(browser):
         equal(page.js("typed('#search', 'nothing like it', 'input'); return " + marked), [0, 8])
         equal(page.js("typed('#search', ' ', 'input'); return " + marked), [0, 0])
         page.js("typed('#search', '', 'input')")
-        page.js("$('[data-color=blanc]').click()")
+        page.js("filter('color', 'blanc')")
+        equal(page.js("return $('dialog .primary').textContent"), 'Voir 3 bouteilles')
         equal(page.js("return [document.querySelectorAll('.found').length, document.querySelectorAll('.dimmed').length]"), [3, 5])
         page.js("$('#due-count').click()")
         equal(page.js("return [$('#due-count strong').textContent, document.querySelectorAll('.found').length]"), ['5', 0])
-        page.js("$('#due-count').click(); $('[data-color=blanc]').click()")
+        # Each active filter can be removed on its own, or all of them at once. Two values of a filter add up.
+        chips = "[...document.querySelectorAll('#chips button')].map((b) => b.textContent)"
+        equal(page.js("$('dialog').close(); return [$('#open-filters').textContent, " + chips + "]"), ['Filtres2', ['À boire bientôt', 'Blanc', 'Tout effacer']])
+        page.js("$('#chips button').click()")
+        equal(page.js("return [" + chips + ", document.activeElement.id, $('#due-count').getAttribute('aria-pressed')]"), [['Blanc'], 'open-filters', 'false'])
+        page.js("filter('color', 'rouge')")
+        equal(page.js("return " + marked), [8, 0])
+        page.js("press('Tout effacer')")
+        equal(page.js("return [$('#chips').checkVisibility(), $('#open-filters').textContent, document.querySelectorAll('dialog :checked').length, ..." + marked + "]"), [False, 'Filtres', 0, 0, 0])
+        page.js("filter('vintage', [...document.querySelectorAll('dialog [name=vintage]')].at(-1).value); $('dialog .primary').click()")
+        equal(page.js("const kept = " + marked + "[0]; tab('list'); return [kept > 0 && kept < 8, $('dialog').open, $('#chips').checkVisibility()]"), [True, False, True])
+        page.js("$('#chips button').click(); tab('plan')")
 
         # Grape varieties are chosen from a list, sorted by percentage, shown in the record of the wine, and filter the bottles.
-        equal(page.js("return $('#grapes').checkVisibility()"), False)
+        equal(page.js("$('#open-filters').click(); const none = !$('dialog [name=grape]'); $('dialog').close(); return none"), True)
         grapes = """const search = $('dialog fieldset[name=grapes] .field input');
           const offered = (text) => { search.value = text; search.dispatchEvent(new Event('input')); return [...document.querySelectorAll('[name=grapes] .options button')].map((n) => n.textContent); };
           const choose = (text) => { offered(text); search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); };
@@ -217,11 +230,11 @@ def everyday_use(browser):
         page.js("$('[data-name=Aligoté] button').click()")
         page.js("$('.grapes > div:nth-child(2) button').click(); press('Enregistrer'); slot(13).click()")
         equal(page.js("return [...document.querySelectorAll('dialog dd')].some((n) => n.textContent === 'Sémillon 70 %\\nChenin')"), True)
-        page.js("$('dialog').close(); typed('#grapes', 'chenin', 'change')")
-        equal(page.js("return [[...$('#grapes').options].map((o) => o.textContent), document.querySelectorAll('.found').length, document.querySelectorAll('.dimmed').length]"),
-              [['Cépage', 'Chenin', 'Sémillon'], 3, 5])
-        equal(page.js("tab('list'); return document.querySelectorAll('main .row').length"), 1)
-        page.js("tab('plan'); typed('#grapes', '', 'change'); slot(12).click(); press('Modifier');" + grapes + "percent(1, 31); press('Enregistrer')")
+        page.js("$('dialog').close(); filter('grape', 'chenin')")
+        equal(page.js("return [[...document.querySelectorAll('dialog [name=grape]')].map((o) => o.parentNode.textContent), document.querySelectorAll('.found').length, document.querySelectorAll('.dimmed').length]"),
+              [['Chenin', 'Sémillon'], 3, 5])
+        equal(page.js("$('dialog').close(); tab('list'); return document.querySelectorAll('main .row').length"), 1)
+        page.js("tab('plan'); $('#chips button').click(); slot(12).click(); press('Modifier');" + grapes + "percent(1, 31); press('Enregistrer')")
         equal(page.js("return [$('dialog').open, $('#toast').textContent.includes('100 %'), document.querySelectorAll('.found').length]"), [True, True, 0])
         page.js("press('Annuler')")
 

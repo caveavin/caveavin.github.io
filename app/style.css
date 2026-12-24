@@ -63,16 +63,27 @@ h1 small { display: block; font-size: .9rem; font-weight: 400; color: var(--soft
 #due-count strong { color: var(--due); }
 
 /* Search and filters */
-#search-field { display: flex; align-items: center; gap: .6rem; height: 3.25rem; padding: 0 1rem; border-radius: 1.65rem; background: var(--card); color: var(--soft); }
+#filters { margin-bottom: .75rem; }
+#filters > :first-child { display: flex; gap: .6rem; }
+#search-field { flex: 1; display: flex; align-items: center; gap: .6rem; height: 3.25rem; padding: 0 1rem; border-radius: 1.65rem; background: var(--card); color: var(--soft); }
 #search-field:focus-within { outline: 2px solid var(--wine); }
 #search { flex: 1; height: 100%; border: 0; outline: 0; background: none; color: var(--ink); }
-#chips { display: flex; gap: .5rem; margin: .5rem -1rem .75rem; padding: .25rem 1rem; overflow-x: auto; scrollbar-width: none; }
-#chips button, #chips select, .chip {
-  flex: none; display: flex; align-items: center; gap: .45rem; height: 2.6rem; padding: 0 .9rem; border: 1px solid var(--line); border-radius: .75rem;
+#open-filters { flex: none; display: flex; align-items: center; gap: .45rem; height: 3.25rem; padding: 0 1.1rem 0 .9rem; border-radius: 1.65rem; background: var(--card); }
+#open-filters b { display: grid; place-items: center; min-width: 1.5rem; height: 1.5rem; padding: 0 .4rem; border-radius: .75rem; background: var(--wine); color: var(--on-wine); font-size: .85rem; }
+@media (max-width: 30rem) {
+  /* The number of filters takes the place of the word, which is still read aloud */
+  #open-filters:has(b) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+#chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
+#chips button, .chip {
+  flex: none; max-width: 100%; display: flex; align-items: center; gap: .45rem; height: 2.6rem; padding: 0 .9rem; border: 1px solid var(--line); border-radius: .75rem;
   background: var(--card); font-size: .95rem; cursor: pointer;
 }
-#chips [aria-pressed="true"], #chips .active, .chip:has(:checked), #due-count[aria-pressed="true"] { border-color: transparent; background: var(--tint); }
-#chips [aria-pressed="true"], #chips .active, .chip:has(:checked) { font-weight: 650; }
+#chips button:not(.clear), .chip:has(:checked), #due-count[aria-pressed="true"] { border-color: transparent; background: var(--tint); }
+#chips button:not(.clear), .chip:has(:checked) { font-weight: 650; }
+#chips span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chips svg { width: 1.1rem; height: 1.1rem; }
+#chips .clear { border-color: transparent; background: none; color: var(--wine); }
 
 /* Map of the cellar */
 .shelves { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: .9rem; }
@@ -163,11 +174,19 @@ hgroup p { margin-top: .25rem; color: var(--soft); }
 dialog .group { background: var(--bg); }
 .actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
 /* The buttons of a form stay within reach while typing */
-.sheet:has(> form) { padding-bottom: 0; }
-form > .actions {
+.sheet:has(> form, > .picker) { padding-bottom: 0; }
+form > .actions, .picker > .actions {
   position: sticky; bottom: 0; z-index: 1; margin: 1rem -1.25rem 0; background: var(--card);
   padding: .6rem 1.25rem max(.75rem, calc(.75rem + env(safe-area-inset-bottom) - var(--keyboard, 0px)));
 }
+/* The filters */
+.picker .choices { margin-bottom: .75rem; }
+.picker .chip { height: auto; min-height: 2.75rem; padding-block: .3rem; overflow-wrap: anywhere; }
+.picker details { border-top: 1px solid var(--line); }
+.picker summary { gap: .75rem; min-height: 3.5rem; }
+.picker summary small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; font-weight: 400; color: var(--soft); }
+.picker > .actions { justify-content: space-between; }
+.picker > .actions button { padding-inline: 1rem; }
 hgroup:focus { outline: none; }
 .tools { display: flex; margin-top: .75rem; }
 .tools button { flex: 1; display: grid; justify-items: center; align-content: start; gap: .25rem; min-height: 4rem; padding: .5rem .1rem 0; font-size: .85rem; text-align: center; font-weight: 400; border-radius: 1rem; }
