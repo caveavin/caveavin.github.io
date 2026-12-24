@@ -308,7 +308,8 @@ export function updateWine(state, id, fields) {
  */
 export const identical = (state, id) => bottlesOf(state, findBottle(state, id).wineId).filter((b) => b.id !== id);
 
-// With "all", the wine is corrected for all its bottles, and a new price, size or notes are copied to them.
+// With "all", the wine is corrected for all its bottles, and a new price or new notes are copied to them,
+// but not the size: a magnum stays a magnum.
 // Without it, only this bottle changes: with other details, it leaves its wine for another one.
 /**
  * @param {Cellar} state
@@ -321,6 +322,7 @@ export function updateBottle(state, id, fields, all = false) {
   const others = identical(state, id);
   const data = clean({ ...wineDetails({ ...wine, price: null }), ...fields });
   const changes = assign(bottle, { price: data.price, size: data.size, notes: data.notes });
+  delete changes.size;
   if (all || !others.length) updateWine(state, wine.id, { ...wineDetails(data), notes: wine.notes });
   else if (wineKey(data) !== wineKey(wine)) assign(bottle, { wineId: wineFor(state, data).id });
   if (all) for (const other of others) assign(other, changes);

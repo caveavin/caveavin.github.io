@@ -96,7 +96,7 @@ Update every device before creating a cellar: an older version of the app only s
   downloaded the first time. Nothing you type is sent.
 - **View or edit**: tap a bottle, then "Edit". The less common fields are under "More details".
 - **Edit the other bottles of the wine too**: a box in the form, checked at first, does it, even for those drunk or given away.
-  Prices, sizes and notes are only copied if you change them. Uncheck the box to change this bottle only: with another vintage,
+  Prices and notes are only copied if you change them. Uncheck the box to change this bottle only: with another vintage,
   for example, it joins another wine.
 - **Move**: tap a bottle, then "Move", then the destination. If the slot is taken, the two bottles swap places.
 - **Store an unplaced bottle**: tap it, in "Cellar" or in its wine, then "Place in the cellar" and the destination.
@@ -122,7 +122,7 @@ its bottles, in the cellar or gone, and its average rating. From a bottle, use "
   Tap "Edit" in the wine to change them everywhere.
 - **Specific to each bottle**: the slot, size, price, notes, rating, impressions and occasion.
 - **Size**: a bottle and a magnum of the same wine stay together. Tap a usual size, or type another one in cl. Bottles recorded
-  before version 0.16 have none until you fill it in.
+  before version 0.16 have none until you fill it in. The size is never copied to the other bottles: fill it in for each of them.
 - **Bring two wines together**: if the same wine was typed in two ways, edit one of them to match the other.
 - **Photos of the labels**: tap "Front label" or "Back label" in the wine to add a photo, see it larger, replace it or delete
   it. The app keeps a smaller copy, without the place and date recorded by the phone.

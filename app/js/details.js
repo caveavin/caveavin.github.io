@@ -1,7 +1,7 @@
 // What a front or back label says besides what identifies the wine: grape varieties, drinking window, town of the estate, food
 // pairings, alcohol content and size of the bottle. What is not clear is left out, and the person checks the form afterwards.
 
-import { readBackLabel } from './backlabel.js';
+import { mendPercents, readBackLabel } from './backlabel.js';
 import { tidy } from './label.js';
 import { fold } from './model.js';
 
@@ -126,9 +126,10 @@ export function readPairings(label) {
   return texts(label).find((line) => isMenu(flat(line))) ?? '';
 }
 
-// "13,5" and "13, 5 %" are numbers, not "Lot 12, 75 cl".
+// "13,5" is a number, and so is "13 5%" or "13·5%" when the comma was misread, but not "Lot 12, 75 cl".
 /** @param {LabelLine[]} label */
-const figures = (label) => texts(label).map(flat).join('\n').replace(/(?<!\d)(\d{1,2}),(?=\d| \d ?%)/g, '$1.').replace(/(\d\.) (?=\d ?%)/g, '$1');
+const figures = (label) => mendPercents(texts(label).map(flat).join('\n'))
+  .replace(/(?<![\d.,])(\d{2}) ?[ .,'·•] ?(\d)(?= ?[%°])/g, '$1.$2').replace(/(?<!\d)(\d{1,2}),(?=\d)/g, '$1.');
 // Two different values are not clear enough to choose one.
 /** @param {number[]} values */
 const only = (values) => (new Set(values).size === 1 ? values[0] : null);
@@ -140,7 +141,10 @@ const ALCOHOL = new RegExp(String.raw`(?<![\d.])(?:\balc[a-z]*[ .:/]*(?:vol[ .:]
 // The alcohol content, only when the label says what the percentage is.
 /** @param {LabelLine[]} label */
 export function readAlcohol(label) {
-  const values = [...figures(label).matchAll(ALCOHOL)].map(([, before, after]) => before ?? after)
+  const text = figures(label);
+  const values = [...text.matchAll(ALCOHOL)]
+    // The end of a number that was cut: "113 5% vol"
+    .filter(({ index, 2: after }) => after?.length !== 1 || !/\d[ .,'·•]*$/.test(text.slice(0, index))).map(([, before, after]) => before ?? after)
     // "135% vol": the comma was not read.
     .map((value) => Number(value) / (/^\d{3}$/.test(value) ? 10 : 1));
   return only(values.filter((value) => value >= 5 && value <= 25));
@@ -153,9 +157,23 @@ const SIZE = /(?<![\d.])(\d{1,4}(?:\.\d{1,3})?) ?(cl|c1|ci|c\||ml|m1|l)(?: ?e)?(
 /** @param {LabelLine[]} label */
 export function readSize(label) {
   const text = figures(label);
-  const values = [...text.matchAll(SIZE)].filter(({ index }) => !/\b(?:verres?|glass(?:es)?|pour|per)\b[^\n]{0,12}$/.test(text.slice(0, index)))
+  const values = [...text.matchAll(SIZE)].filter(({ index }) => !/\b(?:verres?|glass(?:es)?|pour|per)\b[^\n\d]{0,12}$/.test(text.slice(0, index)))
+    // "Lot 3 L 24"
+    .filter(({ index, 0: found, 1: value, 2: unit }) => unit !== 'l' || value.includes('.')
+      || !(/\b(?:lot|l|n°|no)[ :.°]*$/.test(text.slice(0, index)) || /^ ?\d+(?![\d.]| ?%)/.test(text.slice(index + found.length))))
     .map(([, value, unit]) => Number((Number(value) * (unit[0] === 'c' ? 1 : unit[0] === 'm' ? 0.1 : 100)).toFixed(1)));
   return only(values.filter((value) => BOTTLES.has(value)));
+}
+
+// The small print is read better on the label alone than on the whole photo: what only the first one gave is added to the other.
+/**
+ * @param {LabelLine[]} whole
+ * @param {LabelLine[]} alone
+ * @returns {LabelLine[]}
+ */
+export function withFigures(whole, alone) {
+  const [alcohol, size] = [readAlcohol(whole) === null && readAlcohol(alone), readSize(whole) === null && readSize(alone)];
+  return [...whole, ...(alcohol ? [{ text: `${alcohol}% vol`, size: 1 }] : []), ...(size ? [{ text: `${size} cl`, size: 1 }] : [])];
 }
 
 /**

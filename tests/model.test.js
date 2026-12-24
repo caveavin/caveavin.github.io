@@ -119,9 +119,9 @@ await test('the alcohol content belongs to the wine, and the size to each bottle
   cave.addBottles(c, { ...wine, alcohol: 14, size: 75 }, 1, null, ['alcohol', 'size']);
   cave.addBottles(c, wine);
   equal([c.wines[0].alcohol, c.bottles.map((b) => b.size ?? null)], [13.5, [null, 150, 75, null]]);
-  // Another price is copied without the size, which did not change.
-  cave.updateBottle(c, magnum.id, { ...wine, alcohol: 13.5, size: 150, price: 30 }, true);
-  equal(c.bottles.map((b) => [b.price, b.size ?? null]), [[30, null], [30, 150], [30, 75], [30, null]]);
+  // A new price is copied to the other bottles, but not a new size.
+  cave.updateBottle(c, plain.id, { ...wine, alcohol: 13.5, size: 75, price: 30 }, true);
+  equal(c.bottles.map((b) => [b.price, b.size ?? null]), [[30, 75], [30, 150], [30, 75], [30, null]]);
   cave.updateBottle(c, plain.id, { ...wine, alcohol: 13.5, size: 37.5, price: 30 });
   equal([plain.size, magnum.size], [37.5, 150]);
   const copy = cave.parseBackup(JSON.stringify(cave.backup(c)));

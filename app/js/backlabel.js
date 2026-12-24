@@ -21,10 +21,13 @@ const ANNOUNCED = /\b(cepages?|encepagement|assemblage|grapes?|varieties|varieta
 const ALCOHOL = /\balc[a-z]*[ .:]*\d{1,2}(?:[.,]\d)? ?%(?: ?(?:by )?vol[a-z]*)?|\b\d{1,2}(?:[.,]\d)? ?% ?(?:(?:by )?vo(?:l|i|lume)?\b|alc[a-z]*(?![ .:]*\d)[./ ]*(?:vol)?)/g;
 const PERCENT = String.raw`(\d{1,3}(?:[.,]\d)?) ?%`;
 
+// "60 °/o" is how a percent sign is often read, and "6o%" is 60%.
+/** @param {string} text */
+export const mendPercents = (text) => text.replace(/[°º]\/[o0]/g, '%').replace(/(\d)o(?= ?%)/g, '$10');
 // One text without accents or capitals. A word cut at the end of a line is put back together.
 /** @param {LabelLine[]} label */
-const flow = (label) => fold(label.map(({ text }) => text.normalize('NFC').trim()).join('\n')).replace(/([a-z])-\n([a-z])/g, '$1$2').replace(/\s+/g, ' ')
-  .replace(/[’`´]/g, "'").replace(/[°º]\/[o0]/g, '%').replace(/(\d)o(?= ?%)/g, '$10');
+const flow = (label) => mendPercents(fold(label.map(({ text }) => text.normalize('NFC').trim()).join('\n')).replace(/([a-z])-\n([a-z])/g, '$1$2').replace(/\s+/g, ' ')
+  .replace(/[’`´]/g, "'"));
 
 /**
  * @param {string} text

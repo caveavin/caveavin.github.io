@@ -5,7 +5,7 @@ import { $, button, closeDialog, compact, el, showDialog, toast } from './dom.js
 import { t } from './i18n.js';
 import { estimate } from './aging.js';
 import { GRAPES } from './grapes.js';
-import { readDetails } from './details.js';
+import { readDetails, withFigures } from './details.js';
 import { mend, readLabel } from './label.js';
 import * as cave from './model.js';
 import { flatten, picture, readPhoto, reduce } from './photo.js';
@@ -317,7 +317,7 @@ const readBack = async (photo, whole = null) => {
   const lines = mend(await readPhoto(new Blob([photo])));
   // Such a sticker may well give the alcohol content and the size, and nothing else.
   const useful = Object.entries(readDetails(lines)).some(([name, value]) => !['alcohol', 'size'].includes(name) && (Array.isArray(value) ? value.length : value));
-  return useful || !whole ? lines : mend(await readPhoto(whole));
+  return useful || !whole ? lines : withFigures(mend(await readPhoto(whole)), lines);
 };
 
 /** @param {(lines: LabelLine[]) => string} use what to do with its text, or with none. Returns what to say about it */
