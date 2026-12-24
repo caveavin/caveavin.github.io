@@ -19,6 +19,9 @@ The issue forms set both. On the command line: `gh issue create --type Task --la
 
 The `idea` label is added when nothing is decided yet. Work only starts once the maintainer has removed it.
 
+- An issue that changes the app goes in the milestone of the version that will contain it, and so does its pull request.
+  A milestone is named after the minor version, such as `0.16`, and also covers its patches. Its description sums up the
+  version in one sentence. Issues that only touch the documentation, tests or tooling have none.
 - One issue per need. A problem found along the way gets its own issue, unless it blocks the current one.
 - The list of open issues is the only list of planned work: do not keep another one in the documentation.
 - Issues are public: no token, no real cellar data. Vulnerabilities are never reported in an issue, see the
@@ -71,6 +74,8 @@ To publish a release, first run `python3 scripts/version.py X.Y.Z` in a pull req
 
 GitHub then checks the version numbers, runs the tests and creates the release with the notes from the changelog.
 A published version tag can be neither moved nor deleted: a mistake is fixed by a new version.
+
+Close the milestone of the version once it is released.
 
 Deploying the app remains a separate manual step, from `main`:
 
