@@ -107,7 +107,11 @@ bottles in one slot.
 `cave-a-vin-vN` and `cave-a-vin-illisible` also exist for the other cellars, starting with `cave-a-vin:<id>`.
 
 What cannot be read never prevents the app from starting, and is never overwritten before a copy is made. If that copy does not fit
-in the storage, nothing more is saved: the app says so.
+in the storage, the original is not replaced: the app says so.
+
+A list of cellars that cannot be read is made again from the keys `cave-a-vin:<id>`, so that no cellar is hidden, nor taken for a new
+one. Only their branches are lost: synchronization finds them again.
 
 The photos of the labels are in IndexedDB, in the database `cave-a-vin-photos`, as `localStorage` is too small. When the app
-starts, those that no cellar of the device uses any more are erased.
+starts, those that no cellar of the device uses any more are erased. Nothing is erased on a device that holds a copy ending with
+`-illisible`: it may name photos that are nowhere else.

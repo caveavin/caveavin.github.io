@@ -33,7 +33,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 - Too many requests to GitHub are no longer reported as a problem of the token, nor a file over 1 MB as damaged.
   ([#119](https://github.com/caveavin/caveavin.github.io/issues/119))
 - The app opens and explains the problem when the storage of the device is full, or when the list of cellars or the synchronization
-  settings are damaged. A cellar that cannot be read is no longer listed under the name of the first one.
+  settings are damaged. A damaged list is made again from the cellars saved on the device. A cellar that cannot be read is no longer
+  listed under the name of the first one, and can be renamed without losing its synchronization.
   ([#120](https://github.com/caveavin/caveavin.github.io/issues/120))
 - After an update, the app could run with files of two versions. A version is now kept and given as a whole, and the files that are
   no longer used are erased.

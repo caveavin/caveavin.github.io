@@ -606,11 +606,27 @@ def damaged_storage(browser):
         page.js("press('Cave illisible')")
         equal(['illisibles' in page.js(said), page.js(f"return localStorage.getItem('{other}-illisible')")], [True, 'abîmé'])
 
-        # A damaged list of cellars, then damaged settings: the first cellar is still there.
-        page.js("tab('plan'); $('#cellar').click(); press('Ma cave'); add(0, { name: 'Vin' }); localStorage.setItem('cave-a-vin-caves', '[]'); localStorage.setItem('cave-a-vin-synchro', '{')")
+        # A damaged list of cellars, then damaged settings: every cellar is still there.
+        page.js("tab('plan'); $('#cellar').click(); press('Ma cave'); add(0, { name: 'Vin' }); $('#cellar').click(); press('Nouvelle cave'); $('dialog input').value = 'Grange'; press('Enregistrer'); tab('plan'); $('#cellar').click(); press('Ma cave')")
+        page.js("localStorage.setItem('cave-a-vin-caves', '[]'); localStorage.setItem('cave-a-vin-synchro', '{')")
         page.open(url)
         page.count(1, 'the first cellar')
         equal('liste des caves' in page.js(said), True)
+        listed = "$('#cellar').click(); const names = [...document.querySelectorAll('dialog .cellar')].map(title).sort(); $('dialog').close(); return names"
+        equal(page.js(listed), ['Cave illisible', 'Grange', 'Ma cave'])
+        page.open(url)
+        equal(page.js("return $('dialog').open"), False)
+        equal(page.js(listed), ['Cave illisible', 'Grange', 'Ma cave'])
+
+        # What another tab changes is read again. A problem found then never replaces a form, and is said once.
+        other_tab = "dispatchEvent(new StorageEvent('storage', { key: 'cave-a-vin' }));"
+        page.js("slot(1).click(); $('dialog [name=name]').value = 'Vin en cours'; localStorage.setItem('cave-a-vin', 'abîmé');" + other_tab * 2)
+        equal(page.js("return [$('dialog').open, $('dialog [name=name]')?.value]"), [True, 'Vin en cours'])
+        page.js("$('dialog').close()")
+        browser.wait("document.querySelector('dialog[open] .message')", 'the problem to be said once the form is closed')
+        equal('illisibles' in page.js(said), True)
+        page.js(other_tab)
+        equal(page.js("return $('dialog').open"), False)
     finally:
         site.close()
 

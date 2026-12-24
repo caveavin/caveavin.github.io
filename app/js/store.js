@@ -8,17 +8,19 @@ const KEY = 'cave-a-vin';
 const INDEX = 'cave-a-vin-caves'; // the other cellars, and the one displayed
 const MAIN = 'main'; // the first cellar, on the default branch of the data repository
 const keyOf = (/** @type {string} */ id) => (id === MAIN ? KEY : `${KEY}:${id}`);
+const COPY = /-(v\d+|illisible)$/; // the end of the key of a copy, made before a migration or of what could not be read
 const newCellar = () => createCellar(1, 8); // one shelf, 8 slots per level
 
 // The storage of the browser, with an expected error when it is full.
 /**
- * @param {DeviceStorage} storage
+ * @param {Pick<Storage, 'length' | 'key' | 'getItem' | 'setItem' | 'removeItem'>} storage
  * @returns {DeviceStorage}
  */
 export const deviceStorage = (storage) => ({
   getItem: (key) => storage.getItem(key),
   setItem(key, value) { try { storage.setItem(key, value); } catch { throw new AppError('storageFull'); } },
   removeItem: (key) => storage.removeItem(key),
+  keys: () => Array.from({ length: storage.length }, (_, i) => storage.key(i) ?? ''),
 });
 
 /**
@@ -37,8 +39,17 @@ export function createStore(storage) {
       return Array.isArray(saved?.others) && Array.isArray(saved.ignored) ? saved : null;
     } catch { return null; }
   };
-  const index = () => readIndex() ?? { current: MAIN, others: [], ignored: [] };
-  const saveIndex = (/** @type {CellarIndex} */ next) => storage.setItem(INDEX, JSON.stringify(next));
+  // A damaged list is made again from the cellars saved on the device: none is hidden, nor taken for a new one. Only their branches are
+  // missing, which synchronization finds again.
+  const savedIds = () => storage.keys().filter((key) => key.startsWith(keyOf('')) && !COPY.test(key)).map((key) => key.slice(keyOf('').length));
+  /** @returns {CellarIndex} */
+  const index = () => readIndex() ?? { current: MAIN, others: savedIds().map((id) => ({ id })), ignored: [] };
+  // A damaged list is copied first. Without room for the copy, nothing is written.
+  const saveIndex = (/** @type {CellarIndex} */ next) => {
+    const saved = storage.getItem(INDEX);
+    if (saved && !readIndex()) storage.setItem(`${INDEX}-illisible`, saved);
+    storage.setItem(INDEX, JSON.stringify(next));
+  };
   let current = index().current;
 
   /** @type {Store} */
@@ -111,8 +122,8 @@ export function createStore(storage) {
 
     select(id) {
       if (!store.ids().includes(id)) return;
+      saveIndex({ ...index(), current: id }); // first: if it fails, the cellar displayed stays the current one
       current = id;
-      saveIndex({ ...index(), current });
       read();
       notify('reload');
     },
@@ -126,7 +137,7 @@ export function createStore(storage) {
 
     rename(name) {
       checkName(name, current);
-      store.change((state) => renameCellar(state, name));
+      store.change((state) => renameCellar(state, name, current));
     },
 
     // The first cellar stays. A cellar that was never shared is erased, a shared one is marked as deleted.
@@ -236,7 +247,7 @@ export function createStore(storage) {
     store.state = newCellar();
     if (list && !readIndex()) {
       store.problem = new AppError('unreadableList');
-      keep(`${INDEX}-illisible`, list);
+      try { saveIndex({ ...index(), current }); } catch { store.problem = new AppError('storageFull'); }
     }
     if (!saved) return;
     try {

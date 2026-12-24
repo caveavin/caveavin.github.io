@@ -203,6 +203,7 @@ $('#sync').onclick = () => {
 $('dialog').onclick = (/** @type {MouseEvent} */ e) => {
   if (e.target === $('dialog') && !$('dialog form')) closeDialog();
 };
+$('dialog').addEventListener('close', () => tellProblem()); // what had to wait for the end of a form
 addEventListener('online', () => syncer.schedule());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncer.schedule(); });
 // Reload the data when another tab has changed it.
@@ -222,12 +223,14 @@ store.subscribe(() => {
 });
 syncer.subscribe(renderSync);
 
-// What is wrong with the data read on this device is said once: when the app opens, or when another cellar is chosen.
-/** @type {unknown} */
-let told = null;
+// What is wrong with the data read on this device is said once: when the app opens, or when another cellar is chosen. The data is read
+// again whenever another tab changes it: the same problem is not said again, and a form being filled in is never replaced.
+let told = '';
 function tellProblem() {
-  if (store.problem && store.problem !== told) openMessage(errorText(store.problem));
-  told = store.problem;
+  const problem = store.problem ? `${codeOf(store.problem)} ${store.current}` : '';
+  if (problem === told || (problem && $('dialog').open && $('dialog form'))) return;
+  told = problem;
+  if (store.problem) openMessage(errorText(store.problem));
 }
 
 const savedLanguage = storage.getItem(LANGUAGE_KEY);
@@ -256,10 +259,11 @@ window.visualViewport?.addEventListener('scroll', followKeyboard);
 navigator.serviceWorker?.register('sw.js');
 navigator.storage?.persist?.();
 
-// Erases from this device the photos that no cellar uses any more. If a cellar cannot be read, nothing is erased.
+// Erases from this device the photos that no cellar uses any more. If something could not be read, now or before, nothing is erased:
+// its copy may name photos that are nowhere else.
 async function tidyAlbum() {
   const kept = await album.ids();
-  if (store.problem) return;
+  if (store.problem || storage.keys().some((key) => key.endsWith('-illisible'))) return;
   const used = new Set(store.ids().flatMap((id) => [...usedPhotos(store.stateOf(id))]));
   for (const id of kept) if (!used.has(id)) await album.remove(id);
 }

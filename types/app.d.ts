@@ -83,7 +83,7 @@ interface SyncConfig { repo: string; token: string }
 interface LabelLine { text: string; size: number }
 
 /** "setItem" throws the "storageFull" error when there is no room left: see "deviceStorage" in store.js. */
-type DeviceStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+type DeviceStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> & { keys(): string[] };
 
 type ChangeOrigin = 'user' | 'sync' | 'reload';
 

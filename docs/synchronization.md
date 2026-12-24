@@ -18,7 +18,8 @@ Each upload is a commit, so the repository keeps every previous state.
 
 ## What can go wrong
 
-Every cellar, then every branch not yet known, then the photos are handled one by one. The first problem is the one shown.
+The cellars that have a branch, then every branch not yet known, then the cellars not shared yet, then the photos are handled one by one.
+The first problem is the one shown.
 
 | Situation | Behavior |
 |---|---|
@@ -40,7 +41,8 @@ token is enough to create a branch.
 
 - A new branch starts from an empty history, never from another cellar. If the name is taken by another cellar, `-2`,
   `-3`… are added.
-- Every synchronization handles all the cellars, then looks for new `cave/` branches.
+- Every synchronization handles the cellars that have a branch, then looks for new `cave/` branches. A new cellar is only sent after
+  that: once a damaged list of cellars was made again, a cellar that seems new may have a branch, even under a former name.
 - Renaming changes the name in the file, not the branch.
 - Deleting only marks the cellar. The branch stays, with its history. To erase it for good, delete the branch on GitHub
   once every device has synchronized.
@@ -48,7 +50,8 @@ token is enough to create a branch.
 - A cellar is recognized by the `id` in its file, never by the name of its branch. If a branch was deleted and its name taken by
   another cellar, that one is received as a new cellar, and the old one is reported like a branch that disappeared. Two cellars are
   never merged.
-- The branch of a deleted cellar is only looked at again if its content changes.
+- The branch of a deleted cellar is only looked at again if its content changes. It is never looked at in the synchronization that
+  deletes it, as GitHub could still answer with the former content.
 
 ## Photos of the labels
 

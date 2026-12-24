@@ -547,9 +547,15 @@ await test('a drinking window cannot end before it starts', () => {
   throws(() => cave.updateBottle(state, bottle.id, { ...wine, drinkFrom: '2030', drinkTo: '2029' }), 'drinkWindow');
   cave.updateBottle(state, bottle.id, { ...wine, drinkFrom: '', drinkTo: '2029' });
   equal([state.wines[0].drinkFrom, state.wines[0].drinkTo], [null, 2029]);
+  const [other] = cave.addBottles(state, wine);
   // Data already saved this way by an earlier version is still accepted.
   Object.assign(state.wines[0], { drinkFrom: 2035, drinkTo: 2030 });
-  equal(cave.stock(cave.parseBackup(JSON.stringify(state))).length, 1);
+  equal(cave.stock(cave.parseBackup(JSON.stringify(state))).length, 2);
+  // One of its bottles can be changed alone, as the years are then not given. They are checked again once they are.
+  cave.updateBottle(state, bottle.id, { price: '12' });
+  equal([cave.stock(state).map((b) => b.price), state.wines[0].drinkFrom], [[12, null], 2035]);
+  throws(() => cave.updateBottle(state, other.id, { price: '12', drinkFrom: '2035', drinkTo: '2030' }), 'drinkWindow');
+  throws(() => cave.updateBottle(state, other.id, { price: '12', drinkFrom: '2040' }), 'drinkWindow');
 });
 await test('export: no deleted bottle or shelf, but consumed bottles and unknown sections are kept', () => {
   const state = { ...cave.createCellar(2, 8), purchases: [{ id: 'p1' }] };

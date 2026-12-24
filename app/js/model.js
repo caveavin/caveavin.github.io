@@ -200,7 +200,7 @@ export function updateBottle(state, id, fields, all = false) {
   const bottle = findBottle(state, id);
   const wine = findWine(state, bottle.wineId);
   const others = identical(state, id);
-  const data = clean({ ...wineDetails({ ...wine, price: null }), ...fields });
+  const data = clean(fields, wineDetails({ ...wine, price: null }));
   const changes = assign(bottle, { price: data.price, size: data.size, notes: data.notes });
   delete changes.size;
   if (all || !others.length) updateWine(state, wine.id, { ...wineDetails(data), notes: wine.notes });
@@ -419,10 +419,11 @@ export function createNamedCellar(name) {
 /**
  * @param {Cellar} state
  * @param {string} name
+ * @param {string} id used if the cellar has no name yet: it is the first one, or could not be read
  */
-export function renameCellar(state, name) {
+export function renameCellar(state, name, id = 'main') {
   const text = cellarName(name);
-  state.cellar ??= { id: 'main', name: text, updatedAt: '' };
+  state.cellar ??= { id, name: text, updatedAt: '' };
   state.cellar.name = text;
   stamp(state.cellar);
 }
@@ -441,10 +442,12 @@ function checkQuantity(quantity) {
 }
 
 /**
- * @param {Fields} fields
+ * @param {Fields} given
+ * @param {Fields} known used for what is not given
  * @returns {BottleDetails}
  */
-function clean(fields) {
+function clean(given, known = {}) {
+  const fields = { ...known, ...given };
   /** @type {any} */
   const data = {};
   for (const key of TEXT_FIELDS) data[key] = String(fields[key] ?? '').trim();
@@ -454,7 +457,9 @@ function clean(fields) {
   }
   if (data.alcohol < 0 || data.alcohol > 100) data.alcohol = null;
   if (data.size <= 0) data.size = null;
-  if (data.drinkFrom && data.drinkTo && data.drinkFrom > data.drinkTo) throw new AppError('drinkWindow');
+  // Earlier versions could save such years: they do not prevent another change.
+  const dated = given.drinkFrom !== undefined || given.drinkTo !== undefined;
+  if (dated && data.drinkFrom && data.drinkTo && data.drinkFrom > data.drinkTo) throw new AppError('drinkWindow');
   data.color = COLORS.includes(String(fields.color)) ? fields.color : 'autre';
   data.grapes = cleanGrapes(fields.grapes);
   for (const key of ['town', 'pairings']) data[key] = String(fields[key] ?? '').trim() || null;

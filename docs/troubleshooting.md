@@ -24,7 +24,7 @@ Tap the message at the top of the screen to read it in full.
 | Message | Meaning and solution |
 |---|---|
 | "The saved data cannot be read" | See [The cellar is empty](#the-cellar-is-empty) |
-| "The list of the cellars of this device cannot be read" | Only the first cellar is shown. Shared cellars come back with the next synchronization. The others are still in the browser: do not clear its data, and [open an issue](#reporting-a-problem) |
+| "The list of the cellars of this device could not be read" | It was made again from the cellars saved on the device: check that they are all there. Those that are shared are linked to GitHub again with the next synchronization. If one is missing, do not clear the data of the browser, and [open an issue](#reporting-a-problem) |
 | "Another cellar saved on this device cannot be read" | It is listed as "Unreadable cellar" and was not changed. If it is shared, it is still on GitHub |
 | "The space reserved for the app on this device is full" | Nothing was saved. Free some space on the device, then open the app again. Do not clear the data of the app |
 

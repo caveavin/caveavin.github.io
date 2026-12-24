@@ -75,8 +75,8 @@ export function createSyncer({ store, storage, synchronize, remote, photos, dela
     },
   };
 
-  // The cellars, then those created on other devices, then the photos. A problem with one does not hold back the others, unless
-  // nothing can work.
+  // The cellars, then those created on other devices, then those not shared yet, then the photos. A problem with one does not hold back
+  // the others, unless nothing can work.
   /**
    * @param {SyncConfig} config
    * @param {(error: unknown) => void} report
@@ -103,11 +103,17 @@ export function createSyncer({ store, storage, synchronize, remote, photos, dela
       return done;
     };
 
-    const done = await each(store.ids(), (id) => exchange(id, config));
+    /** @type {Set<string>} */
+    const handled = new Set();
+    const [shared, others] = [true, false].map((wanted) => store.ids().filter((id) => isShared(id, config) === wanted));
+    const done = await each(shared, (id) => exchange(id, config, handled));
     /** @type {Branch[]} */
     const found = [];
-    if (remote) await each([remote], async ({ branches }) => { found.push(...unknown(await branches(config), config, done)); });
+    const listed = remote ? await each([remote], async ({ branches }) => { found.push(...unknown(await branches(config), config, handled)); }) : [];
     await each(found, (branch) => receive(branch, config));
+    // A cellar may have a branch that this device does not know, if its list of cellars was damaged. It was found just above: without
+    // this list of branches, a second one could be created.
+    if (listed.length) done.push(...await each(others, (id) => exchange(id, config, handled)));
     // The photos come last, as they are long to send. A change made meanwhile goes first: the rest follows it.
     if (!photos) return;
     await each(done, async (id) => {
@@ -116,25 +122,35 @@ export function createSyncer({ store, storage, synchronize, remote, photos, dela
     });
   }
 
+  // The first cellar has no entry: it is on the default branch. The others need their branch in this repository.
   /**
    * @param {string} id
    * @param {SyncConfig} config
    */
-  async function exchange(id, config) {
+  const isShared = (id, { repo }) => {
+    const entry = store.entry(id);
+    return !entry || Boolean(entry.repo === repo && entry.branch);
+  };
+
+  /**
+   * @param {string} id
+   * @param {SyncConfig} config
+   * @param {Set<string>} handled receives the name of the branch
+   */
+  async function exchange(id, config, handled) {
     // The cellar can be erased from the device during any of the waits.
     const gone = () => !store.ids().includes(id);
     if (gone()) return;
-    let branch = null;
     const entry = store.entry(id);
-    if (entry) {
-      // The first cellar has no entry. The others need their branch in this repository.
-      if (!remote) return;
-      if (entry.repo === config.repo && entry.branch) branch = entry.branch;
-      else {
-        branch = await remote.publish(store.stateOf(id), config);
-        if (!syncer.config || gone()) return;
-        store.publish(id, config.repo, branch);
-      }
+    if (entry && !remote) return;
+    let branch = entry?.branch ?? null;
+    if (remote && !isShared(id, config)) {
+      const state = store.stateOf(id);
+      if (state.cellar?.deletedAt) return store.forget(id);
+      if (!state.cellar) return; // it could not be read, and is shown empty: there is nothing to share
+      branch = await remote.publish(state, config);
+      if (!syncer.config || gone()) return;
+      store.publish(id, config.repo, branch);
     }
     let result;
     try {
@@ -144,6 +160,7 @@ export function createSyncer({ store, storage, synchronize, remote, photos, dela
       if (codeOf(error) === 'noCellar' && store.stateOf(id).cellar?.deletedAt) return store.forget(id);
       throw error;
     }
+    if (branch) handled.add(branch);
     // Synchronization may have been stopped during the exchange.
     if (!syncer.config || gone()) return;
     // The cellar may have changed too: merge instead of replacing.
@@ -153,18 +170,16 @@ export function createSyncer({ store, storage, synchronize, remote, photos, dela
     if (entry && next.cellar?.deletedAt && canonical(next) === canonical(result)) store.forget(id);
   }
 
-  // The branches to look at, besides those of the cellars just synchronized. If one failed, its branch may belong to a new cellar.
+  // The branches to look at, besides those just handled: one of a cellar just deleted could still be answered as it was before. If a
+  // cellar failed, its branch may belong to a new one.
   /**
    * @param {Branch[]} branches
    * @param {SyncConfig} config
-   * @param {string[]} done
+   * @param {Set<string>} handled
    */
-  function unknown(branches, { repo }, done) {
-    const known = new Set(done.map((id) => store.entry(id)).filter((entry) => entry?.repo === repo).map((entry) => entry?.branch));
-    return branches.filter((branch) => !known.has(branch.name) && !store.isIgnored(repo, branch));
-  }
+  const unknown = (branches, { repo }, handled) => branches.filter((branch) => !handled.has(branch.name) && !store.isIgnored(repo, branch));
 
-  // Brings a cellar created on another device.
+  // Brings a cellar created on another device, or finds the branch of one that is already here.
   /**
    * @param {Branch} branch
    * @param {SyncConfig} config
@@ -172,8 +187,10 @@ export function createSyncer({ store, storage, synchronize, remote, photos, dela
   async function receive(branch, config) {
     const state = await remote?.download(config, branch.name);
     if (!syncer.config || !state?.cellar) return;
-    if (state.cellar.deletedAt) store.ignore(config.repo, branch);
-    else if (store.ids().includes(state.cellar.id)) store.publish(state.cellar.id, config.repo, branch.name);
+    const { id, deletedAt } = state.cellar;
+    // Even deleted, it first receives what only this device knows.
+    if (store.ids().includes(id) && !(deletedAt && isShared(id, config))) store.publish(id, config.repo, branch.name);
+    else if (deletedAt) store.ignore(config.repo, branch);
     else store.add(state, config.repo, branch.name);
   }
 
