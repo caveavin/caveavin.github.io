@@ -14,7 +14,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
   ([#127](https://github.com/caveavin/caveavin.github.io/issues/127))
 - The technical documentation is split by subject, corrected, and describes how a change travels between devices.
   ([#132](https://github.com/caveavin/caveavin.github.io/issues/132))
-- A UML diagram shows the architecture in the technical documentation.
+- Two UML diagrams show the layers and the deployment of the app in the technical documentation.
   ([#134](https://github.com/caveavin/caveavin.github.io/issues/134))
 - The code of the cellar and of the dialogs is split into smaller modules, and the tests check the layer of each one. What a photo
   fills in a form now has unit tests. The measurement of the tests, which always reported a perfect result, works again and covers all

@@ -43,39 +43,100 @@ repository. Before deploying, `scripts/vendor.py` downloads the files of this de
 
 Modules are in layers. A module uses its own layer and those below it, never those above.
 
-This UML diagram shows the layers, with their modules, and what is outside the page. A dashed arrow means "uses": a layer can use all
-those below it, not only the next one. A plain arrow is an exchange, labeled with the module that makes it.
+### Layers
+
+This UML class diagram has one box for each layer, with its modules. A dashed arrow is a dependency: at least one module of the first
+layer imports one of the second. All of them are drawn, and all go down. Mermaid has no package symbol: «layer» tells it.
 
 ```mermaid
-flowchart TB
-  subgraph phone["«device» Phone or computer, in the browser"]
-    subgraph page["«component» Page: app/index.html and app/js/"]
-      startup["«layer» <b>Startup</b><br>main.js"]
-      screens["«layer» <b>Screens</b><br>views.js, dialogs.js, cellardialogs.js, filterdialog.js"]
-      parts["«layer» <b>Parts of the screens</b><br>sheets.js, wineform.js, grapepicker.js, labelphotos.js"]
-      shared["«layer» <b>Shared by the screens</b><br>context.js"]
-      tools["«layer» <b>Interface tools</b><br>dom.js, components.js, i18n.js, photo.js"]
-      services["«layer» <b>Services</b><br>store.js, album.js, sync.js, syncer.js"]
-      logic["«layer» <b>Logic</b><br>records.js, model.js, merge.js, format.js, filters.js,<br>label.js, backlabel.js, details.js, completion.js,<br>flatten.js, wines.js, aging.js"]
-      base["«layer» <b>Base</b><br>errors.js, text.js, version.js,<br>appellations.js, grapes.js, agingtable.js"]
-    end
-    sandbox["«component» <b>Photo reader</b><br>app/ocr/, in a sandbox:<br>no network, no storage"]
-    worker["«component» <b>Service worker</b><br>app/sw.js"]
-    storage[("<b>localStorage</b><br>cellars, settings, token")]
-    photos[("<b>IndexedDB</b><br>photos of the labels")]
-    cache[("<b>Cache</b><br>files of the app")]
-  end
-  site["«node» <b>GitHub Pages</b><br>the published app, public"]
-  github["«node» <b>GitHub API</b><br>private repository: cellars and photos"]
-
-  startup -.-> screens -.-> parts -.-> shared -.-> tools -.-> services -.-> logic -.-> base
-  startup -->|"main.js: starts it"| worker
-  tools <-->|"photo.js: pixels, then text"| sandbox
-  services <-->|"sync.js: HTTPS"| github
-  services <-->|"store.js, syncer.js"| storage
-  services <-->|"album.js"| photos
-  worker <--> cache
-  worker <-->|"HTTPS"| site
+classDiagram
+  direction TB
+  class startup["Startup"] {
+    <<layer>>
+    main.js
+  }
+  class screens["Screens"] {
+    <<layer>>
+    views.js
+    dialogs.js
+    cellardialogs.js
+    filterdialog.js
+  }
+  class parts["Parts of the screens"] {
+    <<layer>>
+    sheets.js
+    wineform.js
+    grapepicker.js
+    labelphotos.js
+  }
+  class shared["Shared by the screens"] {
+    <<layer>>
+    context.js
+  }
+  class tools["Interface tools"] {
+    <<layer>>
+    dom.js
+    components.js
+    i18n.js
+    photo.js
+  }
+  class services["Services"] {
+    <<layer>>
+    store.js
+    album.js
+    sync.js
+    syncer.js
+  }
+  class logic["Logic"] {
+    <<layer>>
+    records.js
+    model.js
+    merge.js
+    format.js
+    filters.js
+    label.js
+    backlabel.js
+    details.js
+    completion.js
+    flatten.js
+    wines.js
+    aging.js
+  }
+  class base["Base"] {
+    <<layer>>
+    errors.js
+    text.js
+    version.js
+    appellations.js
+    grapes.js
+    agingtable.js
+  }
+  startup ..> screens
+  startup ..> parts
+  startup ..> shared
+  startup ..> tools
+  startup ..> logic
+  startup ..> base
+  screens ..> parts
+  screens ..> shared
+  screens ..> tools
+  screens ..> services
+  screens ..> logic
+  screens ..> base
+  parts ..> shared
+  parts ..> tools
+  parts ..> logic
+  parts ..> base
+  shared ..> tools
+  shared ..> services
+  shared ..> logic
+  shared ..> base
+  tools ..> services
+  tools ..> logic
+  tools ..> base
+  services ..> logic
+  services ..> base
+  logic ..> base
 ```
 
 | Layer | Module | Responsibility |
@@ -107,6 +168,38 @@ Rules, checked by `tests/architecture.test.js`, which knows the layer of every m
 - Every change to the cellar goes through the store: it either succeeds and is saved, or changes nothing.
 - Questions and errors are shown inside the app, never with `alert`, `confirm` or `prompt`.
 - No circular import, no import made while the app runs, no text interpreted as HTML, and every module available offline.
+
+### Deployment
+
+This UML deployment diagram shows where each part runs, and what it is linked to. A link inside the browser has the name of the modules
+that use it. Mermaid does not draw the raised boxes of UML: «device» and «executionEnvironment» tell them.
+
+```mermaid
+flowchart LR
+  subgraph device["«device» Phone or computer"]
+    subgraph browser["«executionEnvironment» Browser"]
+      page["«component»<br><b>Page</b><br>index.html, js/"]
+      worker["«component»<br><b>Service worker</b><br>sw.js"]
+      sandbox["«component»<br><b>Photo reader</b><br>ocr/, without network or storage"]
+      storage["«database»<br><b>localStorage</b><br>cellars, settings, token"]
+      photos["«database»<br><b>IndexedDB</b><br>photos of the labels"]
+      cache["«database»<br><b>Cache</b><br>files of the app"]
+    end
+  end
+  subgraph pages["«executionEnvironment» GitHub Pages"]
+    app["«artifact»<br><b>app/</b><br>published, public"]
+  end
+  subgraph api["«executionEnvironment» GitHub API"]
+    data["«artifact»<br><b>cave.json, photos/</b><br>private repository"]
+  end
+  page ---|"store.js, syncer.js"| storage
+  page ---|"album.js"| photos
+  page ---|"photo.js"| sandbox
+  page --- worker
+  worker --- cache
+  browser ---|"HTTPS"| pages
+  browser ---|"HTTPS, sync.js"| api
+```
 
 ### How a change travels
 

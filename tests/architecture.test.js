@@ -34,12 +34,13 @@ await test('every module has a layer, and only uses those below', () => {
   const wrong = [...graph].flatMap(([path, imports]) => imports.filter((other) => height.get(name(other)) > height.get(name(path))).map((other) => `${name(path)} > ${name(other)}`));
   equal(wrong, []);
 });
-await test('the diagram of docs/technical.md holds every module, in its layer', async () => {
-  const [, diagram] = (await read('../docs/technical.md')).match(/```mermaid\n([^`]+)```/);
-  const drawn = [...diagram.matchAll(/^ +(\w+)\["«layer»(.+)"\]$/gm)].map(([, layer, text]) => [layer, [...text.matchAll(/(\w+)\.js/g)].map((m) => m[1]).sort()]);
-  equal(drawn, Object.entries(LAYERS).reverse().map(([layer, names]) => [layer, [...names].sort()]));
-  // Each layer is drawn above those it can use.
-  equal(diagram.includes(`${Object.keys(LAYERS).reverse().join(' -.-> ')}\n`), true);
+await test('the diagram of the layers in docs/technical.md is the one of the code', async () => {
+  const [, diagram] = (await read('../docs/technical.md')).match(/```mermaid\n(classDiagram[^`]+)```/);
+  const drawn = [...diagram.matchAll(/class (\w+)\[[^\]]+\] \{\s+<<layer>>([^}]+)\}/g)].map(([, layer, text]) => [layer, text.trim().split(/\s+/).sort()]);
+  equal(drawn, Object.entries(LAYERS).reverse().map(([layer, names]) => [layer, names.map((module) => `${module}.js`).sort()]));
+  const layerOf = (path) => Object.keys(LAYERS).find((layer) => LAYERS[layer].includes(name(path)));
+  const used = new Set([...graph].flatMap(([path, imports]) => imports.filter((other) => layerOf(other) !== layerOf(path)).map((other) => `${layerOf(path)} ..> ${layerOf(other)}`)));
+  equal([...diagram.matchAll(/\w+ \.\.> \w+/g)].map(([arrow]) => arrow).sort(), [...used].sort());
 });
 await test('the logic knows nothing about the interface or the language', () => {
   const allowed = {
