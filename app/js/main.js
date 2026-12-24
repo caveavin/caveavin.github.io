@@ -52,7 +52,6 @@ function render() {
   $('#count').replaceChildren(el('strong', { textContent: bottles.length }), ` ${t('summary.bottles', bottles.length)}`);
   $('#due-count').replaceChildren(el('strong', { textContent: due }), ` ${t('summary.due')}`);
   $('#filters').hidden = !withBottles;
-  $('#search-field').hidden = ui.view !== 'list';
   for (const node of [$('#due-count'), ...$$('#chips button')]) {
     const { color } = node.dataset;
     node.setAttribute('aria-pressed', String(color ? ui.filters.color === color : ui.filters.due));

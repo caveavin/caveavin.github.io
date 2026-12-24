@@ -179,11 +179,15 @@ def everyday_use(browser):
         page.js("$('main .bottle').click(); press('Ranger dans la cave'); slot(2).click(); $('main .bottle').click(); press(\"J'ai bu cette bouteille\"); $('dialog .star:nth-of-type(5) input').click(); press('Valider')")
         equal(page.js("return [$('#count').textContent, document.querySelectorAll('main .bottle').length]"), ['8 bouteilles', 0])
 
-        # The name search is in the list, the filters are in the list and on the map.
+        # The search and the filters are in the list and on the map.
         page.js("tab('list'); typed('#search', 'imagin', 'input')")
         equal(page.js("return [document.querySelectorAll('main .row').length, $('main .section').textContent]"), [1, '3 en cave'])
         page.js("tab('plan')")
-        equal(page.js("return [document.querySelectorAll('.dimmed').length, $('#search').checkVisibility()]"), [0, False])
+        marked = "[document.querySelectorAll('.found').length, document.querySelectorAll('.dimmed').length]"
+        equal(page.js("return [$('#search').checkVisibility(), $('#search').value, ..." + marked + "]"), [True, 'imagin', 3, 5])
+        equal(page.js("typed('#search', 'nothing like it', 'input'); return " + marked), [0, 8])
+        equal(page.js("typed('#search', ' ', 'input'); return " + marked), [0, 0])
+        page.js("typed('#search', '', 'input')")
         page.js("$('[data-color=blanc]').click()")
         equal(page.js("return [document.querySelectorAll('.found').length, document.querySelectorAll('.dimmed').length]"), [3, 5])
         page.js("$('#due-count').click()")
@@ -222,7 +226,7 @@ def everyday_use(browser):
         page.js("press('Annuler')")
 
         # From a bottle of the list to its place on the map.
-        page.js("tab('list'); $('main .row').click(); press('Voir dans la cave')")
+        page.js("tab('list'); typed('#search', 'imagin', 'input'); $('main .row').click(); press('Voir dans la cave')")
         equal(page.js("return [document.querySelectorAll('.target').length, $('.target').title.includes('Imaginaire'), $('dialog').open]"), [3, True, False])
         page.js("$('.target').click()")
         equal(page.js("return [...document.querySelectorAll('dialog button')].some((b) => title(b) === 'Voir dans la cave')"), False)

@@ -32,7 +32,7 @@ Five tabs, at the bottom of the screen on a phone and on the left on a computer:
 
 | Tab | Content |
 |---|---|
-| "Cellar" | The map of the wine shelves, with the number of bottles and those to drink soon |
+| "Cellar" | The map of the wine shelves, with the number of bottles and those to drink soon, and the search |
 | "Wines" | The wines, with their number of bottles in the cellar, consumed and given, their average rating, and the search |
 | "Wishes" | The wines you would like to buy |
 | "Journal" | The bottles that left the cellar, drunk or given away, by month |
@@ -145,8 +145,9 @@ next year at the latest.
   tap "Add a grape variety", type its first letters and choose it, then its percentage if you know it. A variety missing from
   the list can be added as typed. The main one comes
   first, and those without a percentage last, in alphabetical order.
-- **Search**: in "Wines", it covers the name, estate, appellation, vintage, grape varieties, food pairings, town and notes, and ignores accents. Tap a wine,
-  then "See in the cellar" to find its bottles.
+- **Search**: in "Cellar", the other bottles fade. In "Wines", only the wines found remain. It covers the name, estate,
+  appellation, vintage, grape varieties, food pairings, town and notes, and ignores accents. In "Wines", you can also tap a
+  wine, then "See in the cellar" to find its bottles.
 
 ## Wishlist
 

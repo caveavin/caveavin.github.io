@@ -57,7 +57,7 @@ h1 small { display: block; font-size: .9rem; font-weight: 400; color: var(--soft
   margin-bottom: .75rem; padding: .6rem .6rem .6rem 1rem; border-radius: 1rem; background: var(--wine); color: var(--on-wine);
 }
 #moving button { flex: none; min-height: 2.5rem; padding: 0 1rem; border-radius: 1.25rem; font-weight: 650; background: rgb(127 127 127 / .3); }
-#summary { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; max-width: 30rem; }
+#summary { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; max-width: 30rem; margin-bottom: .6rem; }
 #summary > * { padding: .75rem .9rem; border-radius: 1.1rem; background: var(--card); font-size: .9rem; color: var(--soft); }
 #summary strong { display: block; font-size: 1.65rem; line-height: 1.15; color: var(--ink); }
 #due-count strong { color: var(--due); }
