@@ -1,7 +1,10 @@
 // Starts the app: language, redrawing and events.
 import { icon } from './components.js';
 import { album, cellarNamed, errorText, formatTime, label, storage, store, syncer, tried, ui } from './context.js';
-import { ask, choiceText, clearFilters, openCellars, openFilters, openForm, openMessage, openWishForm } from './dialogs.js';
+import { openCellars } from './cellardialogs.js';
+import { openForm, openWishForm } from './dialogs.js';
+import { choiceText, clearFilters, openFilters } from './filterdialog.js';
+import { ask, openMessage } from './sheets.js';
 import { $, $$, closeDialog, el, toast } from './dom.js';
 import { codeOf } from './errors.js';
 import { isLanguage, language, preferredLanguage, setLanguage, t } from './i18n.js';

@@ -61,6 +61,9 @@ export const cellarNamed = (id) => cellarLabel(store.cellars().find((cellar) => 
 
 /** @param {BottleView | Wine | Wish} bottle */
 export const label = (bottle) => [bottle.name, bottle.vintage].filter(Boolean).join(' ');
+// What tells two wines with the same name apart.
+/** @param {{ name: string, producer: string, appellation: string }} wine */
+export const origin = (wine) => [wine.producer !== wine.name && wine.producer, wine.appellation].filter(Boolean).join(' · ');
 /** @param {Position | null} position */
 export const place = (position) => address(store.state, position) ?? t('plan.unplacedOne');
 // The main variety first, one per line.

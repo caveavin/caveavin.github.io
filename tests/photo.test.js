@@ -3,6 +3,7 @@ import { fingerprint } from '../app/js/album.js';
 import { checkLines, FILES, withoutDescriptions } from '../app/js/photo.js';
 import { decode, findLines } from '../app/ocr/reader.js';
 import { equal, read, readBytes, rejects, test, throws } from './harness.js';
+import { modules } from './modules.js';
 
 await test('the third-party files are the expected ones, with their licenses', async () => {
   for (const [name, expected] of Object.values(FILES)) equal([name, await fingerprint(await readBytes(`../app/ocr/vendor/${name}`))], [name, expected]);
@@ -21,7 +22,7 @@ await test('the sandbox stays closed', async () => {
   equal((await read('../app/js/photo.js')).match(/setAttribute\('(sandbox|allow)', '([^']*)'\)/g), ["setAttribute('sandbox', 'allow-scripts')", "setAttribute('allow', '')"]);
 });
 await test('the app never runs the third-party code itself', async () => {
-  for (const name of ['photo', 'label', 'dialogs']) equal([name, /import\(|from '[^']*ocr/.test(await read(`../app/js/${name}.js`))], [name, false]);
+  for (const path of (await modules()).keys()) equal([path, /import\(|from '[^']*ocr/.test(await read(`../app/${path}`))], [path, false]);
 });
 await test('what the sandbox answers is checked', () => {
   equal(checkLines({ lines: [{ text: 'x'.repeat(500), size: 3, other: 1 }, { text: 5, size: 1 }, { text: 'a' }, null] }), [{ text: 'x'.repeat(200), size: 3 }]);

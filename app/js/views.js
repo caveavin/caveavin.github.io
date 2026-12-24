@@ -1,7 +1,9 @@
 // The screens. Each function returns the elements to display.
 import { cap, givenTag, group, icon, iconButton, row, rowText, shortVintage, starRating } from './components.js';
 import { attempt, cellarNamed, compareNames, errorText, FIRST, formatDate, formatMonth, formatPrice, formatRating, label, place, store, syncer, tried, ui } from './context.js';
-import { ask, openBottle, openCellarName, openGone, openForm, openSyncForm, openWine, openWish } from './dialogs.js';
+import { openCellarName, openSyncForm } from './cellardialogs.js';
+import { openBottle, openForm, openGone, openWine, openWish } from './dialogs.js';
+import { ask } from './sheets.js';
 import { button, compact, el, toast } from './dom.js';
 import { LANGUAGES, language, t } from './i18n.js';
 import { matches } from './filters.js';

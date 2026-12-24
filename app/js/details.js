@@ -2,6 +2,7 @@
 // pairings, alcohol content and size of the bottle. What is not clear is left out, and the person checks the form afterwards.
 
 import { mendPercents, readBackLabel } from './backlabel.js';
+import { grapesOf } from './records.js';
 import { fold, spaced, tidy } from './text.js';
 
 /** @param {LabelLine[]} label */
@@ -180,3 +181,21 @@ export function withFigures(whole, alone) {
  * @param {{ vintage?: number | null, color?: string }} wine what is already known
  */
 export const readDetails = (label, wine = {}) => ({ ...readBackLabel(label, wine), town: readTown(label), pairings: readPairings(label), alcohol: readAlcohol(label), size: readSize(label) });
+
+// What a label adds to a wine: nothing that is already known is replaced.
+/**
+ * @param {{ grapes?: unknown, drinkFrom: number | null, drinkTo: number | null, town?: string | null, pairings?: string | null, alcohol?: number | null }} wine
+ * @param {ReturnType<typeof readDetails>} found
+ */
+export const missing = (wine, { grapes, drinkFrom, drinkTo, town, pairings, alcohol }) => ({
+  ...(grapes.length && !grapesOf(wine).length && { grapes }),
+  ...((drinkFrom || drinkTo) && !wine.drinkFrom && !wine.drinkTo && { drinkFrom, drinkTo }),
+  ...(town && !wine.town && { town }),
+  ...(pairings && !wine.pairings && { pairings }),
+  ...(alcohol && !wine.alcohol && { alcohol }),
+});
+
+// Whether these lines say something of the wine. A small sticker may well give the alcohol content and the size, and nothing else.
+/** @param {LabelLine[]} lines */
+export const saysMore = (lines) => Object.entries(readDetails(lines))
+  .some(([name, value]) => !['alcohol', 'size'].includes(name) && (Array.isArray(value) ? value.length : value));
