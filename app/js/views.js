@@ -24,14 +24,19 @@ const empty = (text) => el('p', { className: 'empty', textContent: text });
 
 function renderPlan() {
   const cellar = el('div', { className: 'shelves' });
+  const bottles = cave.stock(store.state);
+  const bottleAt = cave.bottleFinder(store.state);
   for (const shelf of cave.shelves(store.state)) {
-    const bottles = cave.stock(store.state).filter((b) => b.position?.shelfId === shelf.id).length;
+    const placed = bottles.filter((b) => b.position?.shelfId === shelf.id).length;
     const slots = shelf.levels.reduce((sum, n) => sum + n, 0);
-    const card = el('section', { className: 'shelf' }, el('h2', { textContent: t('plan.shelf', shelf.name) }, el('small', { textContent: `${bottles} / ${slots}` })));
+    const card = el('section', { className: 'shelf' }, el('h2', { textContent: t('plan.shelf', shelf.name) }, el('small', { textContent: `${placed} / ${slots}` })));
     shelf.levels.forEach((capacity, level) => {
       const slotsOfRow = el('div', { className: 'level' });
       slotsOfRow.style.setProperty('--slots', String(capacity));
-      for (let slot = 0; slot < capacity; slot++) slotsOfRow.append(renderSlot({ shelfId: shelf.id, level, slot }));
+      for (let slot = 0; slot < capacity; slot++) {
+        const position = { shelfId: shelf.id, level, slot };
+        slotsOfRow.append(renderSlot(position, bottleAt(position)));
+      }
       card.append(el('div', { className: 'board' }, el('span', { textContent: level + 1 }), slotsOfRow));
     });
     cellar.append(card);
@@ -44,9 +49,11 @@ function renderPlan() {
   ]);
 }
 
-/** @param {Position} position */
-function renderSlot(position) {
-  const bottle = cave.bottleAt(store.state, position.shelfId, position.level, position.slot);
+/**
+ * @param {Position} position
+ * @param {BottleView | undefined} bottle
+ */
+function renderSlot(position, bottle) {
   const where = place(position);
   const node = button('', () => {
     const { moving } = ui;
@@ -254,7 +261,7 @@ function renderAbout() {
 
 function exportBackup() {
   const url = URL.createObjectURL(new Blob([JSON.stringify(cave.backup(store.state), null, 2)], { type: 'application/json' }));
-  el('a', { href: url, download: `cave-${cave.slug(store.state.cellar?.name ?? '')}-${new Date().toISOString().slice(0, 10)}.json` }).click();
+  el('a', { href: url, download: `cave-${cave.slug(store.state.cellar?.name ?? '')}-${cave.localDay()}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 

@@ -320,6 +320,27 @@ const readBack = async (photo, whole = null) => {
   return useful || !whole ? lines : withFigures(mend(await readPhoto(whole)), lines);
 };
 
+// Saving a form while one of its photos is being prepared would leave this photo out. Both can be prepared at the same time.
+/**
+ * @template T
+ * @param {Element} part of the form
+ * @param {() => Promise<T>} work
+ */
+async function unsaved(part, work) {
+  const save = /** @type {HTMLButtonElement | null | undefined} */ (part.closest('form')?.querySelector('.actions .primary'));
+  const wait = (/** @type {number} */ change) => {
+    if (!save) return;
+    save.dataset.waiting = String(Number(save.dataset.waiting ?? 0) + change);
+    save.disabled = save.dataset.waiting !== '0';
+  };
+  wait(1);
+  try {
+    return await work();
+  } finally {
+    wait(-1);
+  }
+}
+
 /** @param {(lines: LabelLine[]) => string} use what to do with its text, or with none. Returns what to say about it */
 function backPhoto(use) {
   const choice = photoChoice();
@@ -334,20 +355,11 @@ function backPhoto(use) {
   };
   const add = button(t('photo.addBack'), () => open(true), 'tonal wide');
   const buttons = photoButtons(async (file, say) => {
-    // Saving now would leave this photo out.
-    const save = /** @type {HTMLButtonElement | null | undefined} */ (buttons.closest('form')?.querySelector('.actions .primary'));
-    if (save) save.disabled = true;
-    /** @type {Awaited<ReturnType<typeof choice.offer>>} */
-    let flat;
     const mine = turn;
     use([]); // what the previous photo said
     say(t('label.reading'));
-    try {
-      flat = await choice.offer(file);
-      choice.node.hidden = turn !== mine;
-    } finally {
-      if (save) save.disabled = false;
-    }
+    const flat = await unsaved(buttons, () => choice.offer(file));
+    choice.node.hidden = turn !== mine;
     // The photo is ready, and kept even if it cannot be read.
     const lines = await readBack(flat?.photo ?? file, flat && file);
     if (part.isConnected) say(turn === mine ? use(lines) : '');
@@ -639,7 +651,7 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
     keeping.hidden = true;
     let flat = null;
     if (keep) {
-      flat = await choice.offer(file);
+      flat = await unsaved(choice.node, () => choice.offer(file));
       kept.checked = true;
       choice.node.hidden = keeping.hidden = back.node.hidden = false;
     }

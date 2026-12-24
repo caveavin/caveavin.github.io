@@ -146,6 +146,10 @@ def everyday_use(browser):
                    add(12, { name: 'Blanc <b>Imaginaire</b>', color: 'blanc', quantity: '3' });""")
         equal(page.js("return [$('#count').textContent, document.querySelectorAll('.slot.due').length, document.querySelectorAll('.slot b').length]"),
               ['9 bouteilles', 6, 0])
+        # A screen reader announces what each dialog is about. A window that ends before it starts is refused, and the form stays.
+        equal(page.js("$('#add').click(); return $('dialog').getAttribute('aria-label')"), 'Ajouter sans emplacement')
+        page.js("$('dialog [name=name]').value = 'Erreur'; $('dialog [name=drinkFrom]').value = '2035'; $('dialog [name=drinkTo]').value = '2030'; press('Enregistrer')")
+        equal(page.js("const kept = [$('dialog').open, $('#toast').textContent.includes('À boire avant'), $('#count').textContent]; press('Annuler'); return kept"), [True, True, '9 bouteilles'])
         page.js("slot(0).click(); press('Déplacer'); slot(31).click()")
         equal(page.js("return [slot(0).title, slot(31).title, $('#moving').hidden]"), ['A-1-01 : libre', 'A-4-08 : Domaine Fictif 2018', True])
         page.js("slot(1).click(); press(\"J'ai bu cette bouteille\"); $('dialog .star:nth-of-type(5) input').click(); press('Valider'); tab('history')")
@@ -597,7 +601,7 @@ def damaged_storage(browser):
         page.js("$('#cellar').click(); press('Nouvelle cave'); $('dialog input').value = 'Chalet'; press('Enregistrer'); tab('plan'); $('#cellar').click(); press('Ma cave')")
         other = page.js("const key = Object.keys(localStorage).find((k) => k.startsWith('cave-a-vin:')); localStorage.setItem(key, 'abîmé'); return key")
         page.open(url)
-        equal(page.js("$('#cellar').click(); return [...document.querySelectorAll('dialog .cellar')].map(title)"), ['Ma cave', 'Cave illisible'])
+        equal(page.js("$('#cellar').click(); return [$('dialog').getAttribute('aria-label'), ...[...document.querySelectorAll('dialog .cellar')].map(title)]"), ['Mes caves', 'Ma cave', 'Cave illisible'])
         page.js("press('Cave illisible')")
         equal(['illisibles' in page.js(said), page.js(f"return localStorage.getItem('{other}-illisible')")], [True, 'abîmé'])
 
@@ -780,6 +784,7 @@ PHOTO = """const photo = (lines) => {
     data.items.add(new File([blob], 'label.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change'));
   });
 };"""
+SAVE = "document.querySelector('dialog form .actions .primary')"
 STATUS = "document.querySelector('dialog [role=status]').textContent"
 
 
@@ -992,8 +997,10 @@ def label_photo(browser):
           for (const input of document.querySelectorAll('dialog input[type=file]')) input.addEventListener('click', (e) => { e.preventDefault(); opened.push(input.getAttribute('capture')); });
           press("Photographier l'étiquette"); press('Choisir une photo')""")
         equal(page.js('return window.opened'), ['environment', None])
-        page.js(PHOTO + "$('dialog [name=quantity]').value = '2'; photo([['DOMAINE FICTIF', 60], ['Les Trois Chouettes', 80], ['CHABLIS', 70], ['2021', 60]])")
+        page.js(PHOTO + "$('dialog [name=quantity]').value = '2'; photo([['DOMAINE FICTIF', 60], ['Les Trois Chouettes', 80], ['CHABLIS', 70], ['2021', 60]]);"
+                f"window.early = null; const until = setInterval(() => {{ if ({SAVE}.disabled) {{ window.early = true; clearInterval(until); }} }}, 1)")
         browser.wait(f"{STATUS}.startsWith('Champs remplis')", 'the photo to be read', 60)
+        equal(page.js(f"return [window.early, {SAVE}.disabled]"), [True, False])  # saving waits for the photo, to keep it
         equal(page.js("const f = $('dialog form').elements; return [f.name.value, f.producer.value, f.appellation.value, f.vintage.value, f.color.value, f.quantity.value, document.querySelectorAll('iframe').length]"),
               ['Les Trois Chouettes', 'Domaine Fictif', 'Chablis', '2021', 'blanc', '2', 0])
 
@@ -1082,10 +1089,9 @@ def label_photo(browser):
         # The back label is kept too, unless it is given up.
         back = PHOTO.replace('[1], data', '[3], data') + "press(\"Ajouter l'étiquette arrière\"); photo([['MIS EN BOUTEILLE', 60]])"
         chosen = "[...document.querySelectorAll('dialog .choice')].filter((c) => c.checkVisibility()).length"
-        save = "[...document.querySelectorAll('dialog form .actions button')].find((b) => title(b) === 'Enregistrer').disabled"
-        page.js(back + f"; window.early = null; const until = setInterval(() => {{ if ({save}) {{ window.early = true; clearInterval(until); }} }}, 1)")
+        page.js(back + f"; window.early = null; const until = setInterval(() => {{ if ({SAVE}.disabled) {{ window.early = true; clearInterval(until); }} }}, 1)")
         browser.wait(f"{chosen} === 2", 'the back label to be shown')
-        equal(page.js(f"return [window.early, {save}]"), [True, False])  # saving waits for the photo
+        equal(page.js(f"return [window.early, {SAVE}.disabled]"), [True, False])  # saving waits for the photo
         page.js("press(\"Sans l'étiquette arrière\")")
         equal(page.js(f"return {chosen}"), 1)
         page.js("press('Enregistrer')")

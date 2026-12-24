@@ -46,14 +46,14 @@ export const shelves = (state) => state.shelves.filter((s) => !s.deletedAt);
 // Bottles as saved, to change them.
 /** @param {Cellar} state */
 const stored = (state) => state.bottles.filter((b) => !b.deletedAt && !b.consumedAt);
+/** @param {Position} position */
+const slotKey = ({ shelfId, level, slot }) => `${shelfId}/${level}/${slot}`;
+// To look for many slots without going through the whole cellar for each.
 /**
- * @param {Cellar} state
- * @param {string} shelfId
- * @param {number} level
- * @param {number} slot
+ * @template {Bottle} T
+ * @param {T[]} bottles
  */
-const storedAt = (state, shelfId, level, slot) => stored(state).find(
-  (b) => b.position && b.position.shelfId === shelfId && b.position.level === level && b.position.slot === slot);
+const bySlot = (bottles) => new Map(bottles.flatMap((b) => (b.position ? [[slotKey(b.position), b]] : [])));
 
 // Bottles as displayed, with the details of their wine. These are copies: changing them has no effect.
 /**
@@ -77,16 +77,14 @@ export const history = (state) => describe(state, state.bottles.filter((b) => !b
   .sort((a, b) => compare(b.consumedAt ?? '', a.consumedAt ?? ''));
 /** @param {Cellar} state */
 export const unplaced = (state) => stock(state).filter((b) => !b.position);
+// Returns what gives the bottle of a slot, if any.
 /**
  * @param {Cellar} state
- * @param {string} shelfId
- * @param {number} level
- * @param {number} slot
- * @returns {BottleView | undefined}
+ * @returns {(position: Position) => BottleView | undefined}
  */
-export function bottleAt(state, shelfId, level, slot) {
-  const bottle = storedAt(state, shelfId, level, slot);
-  return bottle && describe(state, [bottle])[0];
+export function bottleFinder(state) {
+  const found = bySlot(stock(state));
+  return (position) => found.get(slotKey(position));
 }
 
 // The wines with their bottles. A wine whose bottles were all deleted is not listed.
@@ -171,15 +169,17 @@ export function removeShelf(state, shelfId) {
 export function freeSlots(state, from = null) {
   /** @type {Position[]} */
   const all = [];
-  for (const shelf of shelves(state)) {
-    shelf.levels.forEach((capacity, level) => {
+  const taken = bySlot(stored(state));
+  for (const { id: shelfId, levels } of shelves(state)) {
+    levels.forEach((capacity, level) => {
       for (let slot = 0; slot < capacity; slot++) {
-        if (!storedAt(state, shelf.id, level, slot)) all.push({ shelfId: shelf.id, level, slot });
+        const position = { shelfId, level, slot };
+        if (!taken.has(slotKey(position))) all.push(position);
       }
     });
   }
   if (!from) return all;
-  const start = all.findIndex((p) => p.shelfId === from.shelfId && p.level === from.level && p.slot === from.slot);
+  const start = all.findIndex((p) => slotKey(p) === slotKey(from));
   return start < 0 ? all : [...all.slice(start), ...all.slice(0, start)];
 }
 
@@ -338,7 +338,7 @@ export function moveBottle(state, id, position) {
   if (position) {
     const shelf = findShelf(state, position.shelfId);
     if (!(position.slot >= 0 && position.slot < shelf.levels[position.level])) throw new AppError('noSlot');
-    const other = storedAt(state, position.shelfId, position.level, position.slot);
+    const other = bySlot(stored(state)).get(slotKey(position));
     // Occupied slot: the two bottles swap places.
     if (other && other.id !== id) {
       other.position = bottle.position;
@@ -623,7 +623,7 @@ function repair(state) {
     if (!bottle.position) continue;
     const { shelfId, level, slot } = bottle.position;
     const shelf = shelves(state).find((s) => s.id === shelfId);
-    const key = `${shelfId}/${level}/${slot}`;
+    const key = slotKey(bottle.position);
     if (shelf && slot >= 0 && slot < shelf.levels[level] && !taken.has(key)) {
       taken.add(key);
     } else {
@@ -788,7 +788,9 @@ export function adopt(backup, current) {
   if (wishlist) content.wishes = wishlist;
   // Nor does it erase the photos of the wines it brings back.
   if (!content.photos && current.photos) content.photos = current.photos;
-  return current.cellar ? { ...content, cellar: current.cellar } : content;
+  if (current.cellar) content.cellar = current.cellar;
+  // A file changed by hand can put two bottles in the same slot: merging it with itself repairs it, as for any other device.
+  return merge(content, content);
 }
 
 // The content of an export: what the app shows, without the marks left by deletions. Only synchronization needs those.
@@ -927,6 +929,7 @@ function clean(fields) {
   }
   if (data.alcohol < 0 || data.alcohol > 100) data.alcohol = null;
   if (data.size <= 0) data.size = null;
+  if (data.drinkFrom && data.drinkTo && data.drinkFrom > data.drinkTo) throw new AppError('drinkWindow');
   data.color = COLORS.includes(String(fields.color)) ? fields.color : 'autre';
   data.grapes = cleanGrapes(fields.grapes);
   for (const key of ['town', 'pairings']) data[key] = String(fields[key] ?? '').trim() || null;

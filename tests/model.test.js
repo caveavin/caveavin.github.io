@@ -483,6 +483,34 @@ await test('merge: the latest name of a cellar wins, a deletion is kept', () => 
   cave.deleteCellar(c);
   equal([Boolean(cave.merge(c, b).cellar.deletedAt), Boolean(cave.merge(b, c).cellar.deletedAt)], [true, true]);
 });
+await test('replacing by a file made by hand hides no bottle', () => {
+  const file = cave.createCellar(1, 8);
+  const [a, b, c] = cave.addBottles(file, wine, 3, first(file));
+  b.position = { ...a.position }; // the same slot twice
+  c.position = { shelfId: 'unknown', level: 0, slot: 0 };
+  const state = cave.adopt(cave.parseBackup(JSON.stringify(file)), cave.createCellar(1, 8));
+  const onMap = cave.freeSlots(cave.createCellar(1, 8)).length - cave.freeSlots(state).length;
+  equal([cave.stock(state).length, onMap, cave.unplaced(state).length], [3, 1, 2]);
+});
+await test('the bottle of each slot', () => {
+  const state = cave.createCellar(2, 8);
+  const [a, b] = cave.addBottles(state, wine, 2, first(state));
+  cave.drinkBottle(state, b.id);
+  const bottleAt = cave.bottleFinder(state);
+  equal([bottleAt(first(state)).name, bottleAt({ ...first(state), slot: 1 }), bottleAt({ ...first(state), shelfId: state.shelves[1].id })], [wine.name, undefined, undefined]);
+  equal(bottleAt(first(state)).id, a.id);
+});
+await test('a drinking window cannot end before it starts', () => {
+  const state = cave.createCellar(1, 8);
+  throws(() => cave.addBottles(state, { ...wine, drinkFrom: 2035, drinkTo: 2030 }), 'drinkWindow');
+  const [bottle] = cave.addBottles(state, { ...wine, drinkFrom: '2030', drinkTo: '2030' });
+  throws(() => cave.updateBottle(state, bottle.id, { ...wine, drinkFrom: '2030', drinkTo: '2029' }), 'drinkWindow');
+  cave.updateBottle(state, bottle.id, { ...wine, drinkFrom: '', drinkTo: '2029' });
+  equal([state.wines[0].drinkFrom, state.wines[0].drinkTo], [null, 2029]);
+  // Data already saved this way by an earlier version is still accepted.
+  Object.assign(state.wines[0], { drinkFrom: 2035, drinkTo: 2030 });
+  equal(cave.stock(cave.parseBackup(JSON.stringify(state))).length, 1);
+});
 await test('export: no deleted bottle or shelf, but consumed bottles and unknown sections are kept', () => {
   const state = { ...cave.createCellar(2, 8), purchases: [{ id: 'p1' }] };
   cave.addBottles(state, { name: 'Gardée', color: 'rouge' }, 3);
