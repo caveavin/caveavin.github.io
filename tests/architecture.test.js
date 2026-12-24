@@ -34,6 +34,13 @@ await test('every module has a layer, and only uses those below', () => {
   const wrong = [...graph].flatMap(([path, imports]) => imports.filter((other) => height.get(name(other)) > height.get(name(path))).map((other) => `${name(path)} > ${name(other)}`));
   equal(wrong, []);
 });
+await test('the diagram of docs/technical.md holds every module, in its layer', async () => {
+  const [, diagram] = (await read('../docs/technical.md')).match(/```mermaid\n([^`]+)```/);
+  const drawn = [...diagram.matchAll(/^ +(\w+)\["«layer»(.+)"\]$/gm)].map(([, layer, text]) => [layer, [...text.matchAll(/(\w+)\.js/g)].map((m) => m[1]).sort()]);
+  equal(drawn, Object.entries(LAYERS).reverse().map(([layer, names]) => [layer, [...names].sort()]));
+  // Each layer is drawn above those it can use.
+  equal(diagram.includes(`${Object.keys(LAYERS).reverse().join(' -.-> ')}\n`), true);
+});
 await test('the logic knows nothing about the interface or the language', () => {
   const allowed = {
     errors: [], version: [], dom: [], i18n: [],

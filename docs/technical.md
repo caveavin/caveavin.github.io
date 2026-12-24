@@ -43,6 +43,41 @@ repository. Before deploying, `scripts/vendor.py` downloads the files of this de
 
 Modules are in layers. A module uses its own layer and those below it, never those above.
 
+This UML diagram shows the layers, with their modules, and what is outside the page. A dashed arrow means "uses": a layer can use all
+those below it, not only the next one. A plain arrow is an exchange, labeled with the module that makes it.
+
+```mermaid
+flowchart TB
+  subgraph phone["«device» Phone or computer, in the browser"]
+    subgraph page["«component» Page: app/index.html and app/js/"]
+      startup["«layer» <b>Startup</b><br>main.js"]
+      screens["«layer» <b>Screens</b><br>views.js, dialogs.js, cellardialogs.js, filterdialog.js"]
+      parts["«layer» <b>Parts of the screens</b><br>sheets.js, wineform.js, grapepicker.js, labelphotos.js"]
+      shared["«layer» <b>Shared by the screens</b><br>context.js"]
+      tools["«layer» <b>Interface tools</b><br>dom.js, components.js, i18n.js, photo.js"]
+      services["«layer» <b>Services</b><br>store.js, album.js, sync.js, syncer.js"]
+      logic["«layer» <b>Logic</b><br>records.js, model.js, merge.js, format.js, filters.js,<br>label.js, backlabel.js, details.js, completion.js,<br>flatten.js, wines.js, aging.js"]
+      base["«layer» <b>Base</b><br>errors.js, text.js, version.js,<br>appellations.js, grapes.js, agingtable.js"]
+    end
+    sandbox["«component» <b>Photo reader</b><br>app/ocr/, in a sandbox:<br>no network, no storage"]
+    worker["«component» <b>Service worker</b><br>app/sw.js"]
+    storage[("<b>localStorage</b><br>cellars, settings, token")]
+    photos[("<b>IndexedDB</b><br>photos of the labels")]
+    cache[("<b>Cache</b><br>files of the app")]
+  end
+  site["«node» <b>GitHub Pages</b><br>the published app, public"]
+  github["«node» <b>GitHub API</b><br>private repository: cellars and photos"]
+
+  startup -.-> screens -.-> parts -.-> shared -.-> tools -.-> services -.-> logic -.-> base
+  startup -->|"main.js: starts it"| worker
+  tools <-->|"photo.js: pixels, then text"| sandbox
+  services <-->|"sync.js: HTTPS"| github
+  services <-->|"store.js, syncer.js"| storage
+  services <-->|"album.js"| photos
+  worker <--> cache
+  worker <-->|"HTTPS"| site
+```
+
 | Layer | Module | Responsibility |
 |---|---|---|
 | Startup | `main.js` | Language, navigation, redrawing, events |
