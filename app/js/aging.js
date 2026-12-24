@@ -7,27 +7,33 @@ const plain = (text) => fold(text).replace(/œ/g, 'oe').replace(/[^\p{L}\d]+/gu,
   .replace(/\bst\b/g, 'saint').replace(/\bste\b/g, 'sainte').replace(/\b(1er|premiers?) crus?\b/g, '1er cru');
 /** @param {string} text */
 const placeName = (text) => plain(text).replace(/\b(appellation|aoc|aop|igp|controlee|protegee)\b/g, ' ').replace(/\s+/g, ' ').trim();
+// "D de Dassault" is the name of a second wine: this letter is not an article.
 /** @param {string} text */
-const estateName = (text) => plain(text).replace(/\b(chateaux?|domaines?|de|du|des|d|la|le|les|l)\b/g, ' ').replace(/\s+/g, ' ').trim();
+const estateName = (text) => plain(text).replace(/\b([dl]) (?=(?:de|du|des|d|la|le|les|l) )/g, '$1- ')
+  .replace(/\b(chateaux?|domaines?|de|du|des|la|le|les|[dl](?!-))\b/g, ' ').replace(/\s+/g, ' ').trim();
 
 // What a label adds to the name of an estate. Anything else, such as "Les Forts", is the name of another wine.
-const USUAL = /\b(scea|sca|sc|earl|gfa|sas|grands?|vins?|crus?|1er|classes?|exceptionnel|superieur|bourgeois|rouge|blanc|en|1855|(19|20)\d\d)\b/g;
+const USUAL = '(?:scea|sca|sc|earl|gfa|sas|grands?|vins?|crus?|1er|classes?|exceptionnel|superieur|bourgeois|rouge|blanc|en|1855|(?:19|20)\\d\\d)';
+const LAST = new RegExp(`(?:^| )${USUAL}$`);
+/** @param {string} text */
+const bare = (text) => estateName(text).replace(new RegExp(`\\b${USUAL}\\b`, 'g'), ' ').replace(/\s+/g, ' ').trim();
 
-// How precisely a name of the table covers an appellation: 0 when it does not.
+// How precisely a name of the table covers an appellation: 0 when it does not. The more it reaches the end, the better.
 /**
  * @param {string} name
  * @param {string} place
  */
 function precision(name, place) {
   const text = plain(name);
-  if (name === '…') return 1;
-  if (text === place) return 1000;
-  if (name.startsWith('…')) return place.endsWith(` ${text}`) ? 500 + text.length : 0;
-  return name.endsWith('…') && place.startsWith(`${text} `) ? 1 + text.length : 0;
+  const [before, after] = [name.startsWith('…'), name.endsWith('…')];
+  const start = before ? ` ${place} `.indexOf(` ${text} `, 1) : ` ${place} `.startsWith(` ${text} `) ? 0 : -1;
+  const end = start + text.length;
+  return start < 0 || (!after && end < place.length) ? 0 : end * 100 + text.length;
 }
 
-/** @param {string} text */
-const bare = (text) => estateName(text).replace(USUAL, ' ').replace(/\s+/g, ' ').trim();
+// "…" covers the appellations of the other rows, whatever the color: "Rioja" is not one of them.
+/** @param {string} place */
+const isKnown = (place) => DURATIONS.some(([, , places]) => places.some((name) => name !== '…' && precision(name, place)));
 
 /**
  * @param {{ name: string, producer: string }} wine
@@ -35,14 +41,22 @@ const bare = (text) => estateName(text).replace(USUAL, ' ').replace(/\s+/g, ' ')
  * @param {string[]} names usual names of the estate
  */
 function isFrom(wine, place, names) {
-  const known = names.map(bare);
+  const known = names.map(estateName);
   const area = bare(place);
   /** @param {string} text */
   const matching = (text) => {
-    const found = bare(text);
-    // "Margaux" alone is the appellation, "Château Margaux" the estate.
-    if (found === area) return known.includes(area) && plain(text).includes(`chateau ${area}`);
-    return known.includes(found) || (found.endsWith(` ${area}`) && known.includes(found.slice(0, -area.length - 1)));
+    // "Pavillon Rouge du Château Margaux"
+    if (bare(plain(text).split(/\bchateau\b/).slice(0, -1).join(' '))) return false;
+    // What the label adds is taken off word by word: "Moulin Rouge" is a name, "Palmer rouge" is not.
+    let found = estateName(text).replace(/^(?:(?:scea|sca|sc|earl|gfa|sas|grands? vins?) )+/, '');
+    while (found) {
+      // "Margaux" alone is the appellation, "Château Margaux" the estate.
+      if (known.includes(found) && (found !== area || plain(text).includes(`chateau ${area}`))) return true;
+      const shorter = found.endsWith(` ${area}`) ? found.slice(0, -area.length - 1) : found.replace(LAST, '');
+      if (shorter === found) return false;
+      found = shorter;
+    }
+    return false;
   };
   // The producer can be a company, when the name of the wine is clearly that of an estate.
   if (matching(wine.name)) return !bare(wine.producer) || matching(wine.producer) || /^(chateau|domaine|clos) /.test(plain(wine.name));
@@ -71,7 +85,7 @@ export function estimate(wine) {
   for (const [colors, years, places] of DURATIONS) {
     if (!colors.includes(wine.color)) continue;
     for (const name of places) {
-      const score = precision(name, place);
+      const score = name === '…' ? Number(isKnown(place)) : precision(name, place);
       if (score > best) [best, found] = [score, years];
     }
   }

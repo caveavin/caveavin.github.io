@@ -32,6 +32,16 @@ await test('aging: the most precise name wins', () => {
   equal(years('Champagne', 'bulles'), [2025, 2035]);
   equal(years("Crémant d'Alsace", 'bulles'), [2020, 2023]);
 });
+await test('aging: the vineyard of a premier cru can follow', () => {
+  equal(years('Chablis Premier Cru Fourchaume', 'blanc'), [2023, 2029]);
+  equal(years('Gevrey-Chambertin 1er Cru Les Cazetiers'), [2025, 2034]);
+  equal(years('Meursault 1er Cru Charmes', 'blanc'), [2024, 2032]);
+});
+await test('aging: a foreign wine has no estimate', () => {
+  for (const [name, color] of [['Prosecco', 'bulles'], ['Franciacorta', 'bulles'], ['Rioja', 'rose'], ['Rioja', 'rouge']]) equal([name, years(name, color)], [name, null]);
+  equal([years('Avize', 'bulles'), years('Vertus 1er Cru', 'bulles'), years("Cabernet d'Anjou", 'rose')], [[2025, 2035], [2025, 2035], [2020, 2022]]);
+  equal([years('Vouvray', 'bulles'), years('Côtes de Provence Sainte-Victoire', 'rose'), years('Vin de France', 'rose')], [[2020, 2023], [2020, 2022], [2020, 2022]]);
+});
 await test('aging: a classified estate is kept longer', () => {
   for (const [name, producer] of [['Château Palmer', ''], ['palmer', 'Château Palmer'], ['Margaux', 'Château Palmer'], ['Château Palmer 2020 Grand Cru Classé', ''], ['Château Palmer Margaux', ''], ['Château Palmer', 'Société Fictive']]) {
     equal([name, producer, years('Margaux', 'rouge', name, producer)], [name, producer, [2028, 2045]]);
@@ -55,6 +65,12 @@ await test('aging: a second wine, an appellation or a namesake is not a classifi
   equal(years('Margaux', 'rouge', 'Margaux'), usual);
   equal(years('Pessac-Léognan', 'rouge', 'Château Les Carmes Haut-Brion'), usual);
   equal(years('Pomerol', 'rouge', 'Château Lagrange'), [2026, 2038]);
+  equal(years('Saint-Émilion Grand Cru', 'rouge', 'D de Dassault', 'Château Dassault'), usual);
+  equal(years('Margaux', 'rouge', 'Margaux du Château Margaux', 'Château Margaux'), usual);
+  for (const name of ['Château du Moulin', 'Château Moulin Blanc']) equal([name, years('Haut-Médoc', 'rouge', name)], [name, [2024, 2030]]);
+  for (const name of ['Château du Moulin Rouge', 'Château du Moulin Rouge Haut-Médoc 2020 Cru Bourgeois Supérieur']) equal([name, years('Haut-Médoc', 'rouge', name)], [name, [2025, 2032]]);
+  // A classification never shortens the years of the appellation.
+  equal([years('Margaux', 'rouge', 'Château La Fortune'), years('Saint-Estèphe', 'rouge', 'Château Tour des Termes')], [usual, usual]);
   equal(years('Côtes de Provence', 'rouge', 'La Croix', 'Domaine Fictif'), [2022, 2027]);
 });
 await test('aging: the module matches docs/aging.md', async () => {
