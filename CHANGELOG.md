@@ -8,6 +8,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 ### Changed
 
 - The search is also in "Cellar": on the map, the bottles that match stand out and the others fade.
+  ([#105](https://github.com/caveavin/caveavin.github.io/issues/105))
 
 ## 0.15.0 - 2026-12-23
 
