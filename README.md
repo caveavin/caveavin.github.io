@@ -15,8 +15,9 @@ journal of the bottles drunk or given away. It works offline, with no mandatory 
 
 - Visual map: as many wine shelves as needed, of 4 rows each, with an adjustable number of slots per row.
 - Several cellars, each with its own wine shelves and bottles.
-- Records: estate, town, appellation, vintage, color, grape varieties, price, drinking window, food pairings and notes. The
-  bottles of a wine are edited together.
+- Records: estate, town, appellation, vintage, color, grape varieties, alcohol content, bottle size, price, food pairings
+  and notes. The bottles of a wine are edited together.
+- Drinking window of each wine, [estimated](docs/aging.md) for most French wines when it is not recorded.
 - Photos of the front and back labels, read on the device to fill in the record, even without a connection after the first time.
 - French wines suggested while typing, from a list kept on the device.
 - Search by text, and filters by color, appellation, estate, vintage, grape variety, food pairing, town or "drink soon".
