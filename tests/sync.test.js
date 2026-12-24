@@ -275,6 +275,12 @@ await test('a cellar is only written to its own branch', async () => {
   await synchronize(chalet, config, request, undefined, branch);
   equal(written, ['cave/chalet']);
 });
+await test('the list of the branches: only those of cellars, and a failure is reported', async () => {
+  const answer = (status, refs) => async (url) => (url.endsWith(config.repo) ? reply(200, { private: true }) : reply(status, refs));
+  const refs = ['cave/chalet', 'cave/a/b', 'cave/É'].map((name, i) => ({ ref: `refs/heads/${name}`, object: { sha: `s${i}` } }));
+  equal(await branches(config, answer(200, refs)), [{ name: 'cave/chalet', sha: 's0' }]);
+  await rejects(branches(config, answer(500, {})), 'github');
+});
 await test('publish: a read-only token is reported', async () => {
   const hub = fakeBranches();
   for (const refused of ['/git/trees', '/git/refs']) {
@@ -402,6 +408,38 @@ await test('photos: a change of the cellar interrupts them, the rest follows', a
   equal(hub.log, ['PUT A']);
   await hub.exchange(state, album);
   equal(hub.log, ['PUT A', 'PUT B']);
+});
+await test('photos: those of another cellar stay on its branch', async () => {
+  const state = photographed(PHOTO_A);
+  const hub = photoHub(state);
+  const asked = [];
+  const request = (url, options) => {
+    const { method = 'GET', body } = options;
+    if (url.includes('/contents/')) asked.push([method, method === 'GET' ? new URL(url).searchParams.get('ref') : JSON.parse(body).branch]);
+    return hub.request(url, options);
+  };
+  const exchange = async (...texts) => synchronizePhotos(state, await memoryAlbum(...texts), config, 'cave/chalet', () => false, request);
+  await exchange('photo A');
+  await exchange();
+  cave.setPhoto(state, state.wines[0].id, 'front', null);
+  await exchange();
+  equal(asked.map(([, branch]) => branch).every((branch) => branch === 'cave/chalet'), true);
+  equal(asked.filter(([method]) => method !== 'GET').map(([method]) => method), ['PUT', 'DELETE']);
+});
+await test('photos: a problem while reading them is reported, and erases nothing', async () => {
+  const state = photographed(PHOTO_A);
+  const failing = async (part, status) => {
+    const hub = photoHub(state);
+    hub.files.set(`${PHOTO_A}.jpg`, btoa('photo A')).set(`${PHOTO_B}.jpg`, btoa('photo B'));
+    const request = (url, options) => (url.includes('/contents/') && url.split('?')[0].endsWith(part) ? reply(status) : hub.request(url, options));
+    let code = null;
+    try { await synchronizePhotos(state, await memoryAlbum(), config, null, () => false, request); } catch (error) { code = error.code ?? error.message; }
+    return [code, hub.log];
+  };
+  equal(await failing('/photos', 500), ['github', []]);
+  equal(await failing(`${PHOTO_A}.jpg`, 500), ['github', []]);
+  equal(await failing(`${PHOTO_A}.jpg`, 404), [null, ['DELETE B']]); // erased meanwhile: the others are still handled
+  equal(await failing('/cave.json', 404), [null, []]); // without the shared cellar, nothing tells what is still used
 });
 await test('photos: a busy repository is tried again, a refusal is reported', async () => {
   const state = photographed(PHOTO_A);

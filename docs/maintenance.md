@@ -15,10 +15,13 @@ The screens are only checked by the end-to-end tests: a rule must not be written
 
 ## Measuring the tests
 
-`python3 scripts/mutate.py` introduces one error at a time in a temporary copy of the logic and services, and lists the
-errors that no unit test detects. It takes about a minute and is not a required check: run it after a significant change to
-these modules. Some errors have no real effect, so the goal is not 100%. There is no coverage threshold, because a line can
-be run without its result being checked.
+`python3 scripts/mutate.py` introduces one error at a time in temporary copies of the project, in the logic and the services, and
+lists the errors that no unit test detects. It takes several minutes, or much less with the name of one module, and is not a required
+check: run it after a significant change to these modules.
+
+Some errors have no real effect, so the goal is not 100%. `flatten.js` is far below the others: most of its lines are limits that
+could move a little, and several of its checks refuse the same bad labels. There is no coverage threshold, because a line can be run
+without its result being checked.
 
 The interface is only exercised by the end-to-end tests, and is not measured.
 

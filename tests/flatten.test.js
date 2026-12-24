@@ -126,7 +126,14 @@ await test('without a clear label, nothing is guessed', () => {
     'a label as dark as the glass': bottle({ label: 35 }),
     'a band of light on a label that merges with the wall': bottle({ label: 170, glass: 170, wall: 170, extra: (x, y) => (x > 110 && x < 190 && y > 100 && y < 280 ? 195 : null) }),
     'a drawing of any shape': bottle({ glass: 25, label: 25, extra: (x, y) => (Math.abs(x - 150) + Math.abs(y - 200) < 90 ? 230 : null) }),
+    'a label cut by the left side of the photo': bottle({ label: 25, extra: (x, y) => (x < 170 && y > 100 && y < 290 ? 235 : null) }),
+    'a label cut by the right side of the photo': bottle({ label: 25, extra: (x, y) => (x > 130 && y > 100 && y < 290 ? 235 : null) }),
+    'a label too narrow for the photo': bottle({ half: 28 }),
+    'a strip much wider than high': bottle({ label: 25, extra: (x, y) => (Math.abs(x - 150) < 90 && y > 180 && y < 220 ? 235 : null) }),
+    'a shape much higher in the middle': bottle({ label: 25, extra: (x, y) => (Math.abs(x - 150) < 90 && y > 140 && y < 190 + 90 * Math.sqrt(1 - ((x - 150) / 90) ** 2) ? 235 : null) }),
   };
   for (const [name, image] of Object.entries(refused)) equal([name, findLabel(image)], [name, null]);
+  // The same drawings are accepted once they look like a label: it is their shape that was refused.
+  equal(Boolean(findLabel(bottle({ label: 25, extra: (x, y) => (Math.abs(x - 150) < 90 && y > 120 && y < 280 ? 235 : null) }))), true);
   equal(findLabel({ data: new Uint8ClampedArray(4), width: 1, height: 1 }), null);
 });

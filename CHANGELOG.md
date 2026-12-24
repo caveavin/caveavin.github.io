@@ -15,7 +15,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 - The technical documentation is split by subject, corrected, and describes how a change travels between devices.
   ([#132](https://github.com/caveavin/caveavin.github.io/issues/132))
 - The code of the cellar and of the dialogs is split into smaller modules, and the tests check the layer of each one. What a photo
-  fills in a form now has unit tests, and the measurement of the tests covers all the logic and services.
+  fills in a form now has unit tests. The measurement of the tests, which always reported a perfect result, works again and covers all
+  the logic and services.
   ([#128](https://github.com/caveavin/caveavin.github.io/issues/128), [#129](https://github.com/caveavin/caveavin.github.io/issues/129), [#130](https://github.com/caveavin/caveavin.github.io/issues/130), [#131](https://github.com/caveavin/caveavin.github.io/issues/131))
 
 ### Fixed

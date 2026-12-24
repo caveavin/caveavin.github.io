@@ -267,6 +267,36 @@ await test('a given bottle leaves the cellar without counting as drunk', () => {
   for (const x of [b, untouched]) cave.deleteBottle(c, x.id);
   equal([cave.wines(c).length, cave.parseBackup(JSON.stringify(cave.backup(c))).bottles[0].given], [1, true]);
 });
+await test('two devices give the same id to the same new wine, whatever else they hold', () => {
+  const [a, b] = ['Autre vin', 'Encore un autre'].map((name) => {
+    const c = cave.createCellar(1, 8);
+    cave.addBottles(c, { ...wine, name });
+    const [bottle] = cave.addBottles(c, wine);
+    return bottle.wineId;
+  });
+  equal(a, b);
+});
+await test('a day is the one of the device, and today keeps the time', () => {
+  equal([cave.localDay(new Date(2026, 0, 5)), cave.localDay(new Date(2026, 11, 31, 23, 59))], ['2026-01-05', '2026-12-31']);
+  const c = cave.createCellar(1, 8);
+  const [a] = cave.addBottles(c, wine);
+  const before = new Date().toISOString();
+  cave.drinkBottle(c, a.id, null, '', cave.localDay());
+  equal(a.consumedAt >= before && a.consumedAt <= new Date().toISOString(), true);
+});
+await test('what is read on a label never replaces half of a known drinking window', () => {
+  for (const known of [{ drinkFrom: 2024 }, { drinkTo: 2030 }]) {
+    const c = cave.createCellar(1, 8);
+    const [a] = cave.addBottles(c, { ...wine, ...known });
+    cave.addBottles(c, { ...wine, drinkFrom: 2025, drinkTo: 2028, alcohol: 13 }, 1, null, ['drinkFrom', 'drinkTo', 'alcohol']);
+    const [{ drinkFrom, drinkTo, alcohol }] = c.wines.filter((w) => w.id === a.wineId);
+    equal([known, drinkFrom, drinkTo, alcohol], [known, known.drinkFrom ?? null, known.drinkTo ?? null, 13]);
+  }
+});
+await test('an impossible alcohol content is left out', () => {
+  const alcohol = (value) => { const c = cave.createCellar(1, 8); cave.addBottles(c, { ...wine, alcohol: value }); return c.wines[0].alcohol ?? null; };
+  equal([-1, 0, 13.5, 100, 101].map(alcohol), [null, 0, 13.5, 100, null]);
+});
 await test('a bottle drunk or given by mistake comes back, unplaced, on every device', () => {
   const c = cave.createCellar(1, 8);
   const [a, b] = cave.addBottles(c, { ...wine, price: 12 }, 2, first(c));
@@ -274,7 +304,9 @@ await test('a bottle drunk or given by mistake comes back, unplaced, on every de
   cave.drinkBottle(c, a.id, 4, 'Bon', cave.localDay(), 'Noël');
   cave.giveBottle(c, b.id, 'Camille', 'Mariage');
   const other = structuredClone(c);
+  const gone = a.updatedAt;
   for (const x of [a, b]) cave.putBack(c, x.id);
+  equal(a.updatedAt > gone, true); // more recent than the change it undoes, even within the same millisecond
   equal(c.bottles.map((x) => ({ ...x, updatedAt: '' })), before.map((x) => ({ ...x, position: null, updatedAt: '' })));
   for (const merged of [cave.merge(other, c), cave.merge(c, other)]) equal([cave.stock(merged).length, cave.history(merged).length], [2, 0]);
   throws(() => cave.putBack(c, a.id), 'noBottle');

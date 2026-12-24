@@ -24,6 +24,14 @@ await test('syncer: nothing happens until it is set up', async () => {
   await wait(20);
   equal(calls, 0);
 });
+await test('syncer: data of a newer app on this device is not mixed with anything', async () => {
+  let calls = 0;
+  const { items, store, syncer } = setUp(async (state) => { calls++; return state; });
+  items.set('cave-a-vin', JSON.stringify({ ...store.state, version: 99 }));
+  store.reload();
+  await syncer.configure(config);
+  equal([store.blocked, calls, JSON.parse(items.get('cave-a-vin')).version], [true, 0, 99]);
+});
 await test('syncer: a user change triggers it, a received change does not', async () => {
   let calls = 0;
   const { store, syncer } = setUp(async (state) => {
