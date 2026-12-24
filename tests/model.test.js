@@ -1,5 +1,5 @@
 // In the browser: http://localhost:8000/tests/ - on the command line: npm test
-import * as cave from '../app/js/model.js';
+import * as cave from './cave.js';
 import { equal, read, test, throws } from './harness.js';
 
 const wine = { name: 'Château Test', color: 'rouge', vintage: '2019' };

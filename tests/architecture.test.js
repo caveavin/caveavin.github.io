@@ -8,13 +8,14 @@ const name = (path) => path.slice(3, -3);
 await test('the logic knows nothing about the interface or the language', () => {
   const allowed = {
     errors: [], version: [], dom: [], i18n: [],
-    model: ['errors'],
-    agingtable: [], aging: ['agingtable', 'model'],
-    appellations: [], flatten: [], grapes: [], label: ['appellations', 'model'], backlabel: ['grapes', 'label', 'model'], details: ['backlabel', 'label', 'model'], wines: ['label', 'model'],
-    sync: ['errors', 'model'],
+    text: [], records: ['text'], filters: ['records', 'text'], merge: ['records', 'text'],
+    format: ['errors', 'merge', 'records', 'text'], model: ['errors', 'format', 'records', 'text'],
+    agingtable: [], aging: ['agingtable', 'text'],
+    appellations: [], flatten: [], grapes: [], label: ['appellations', 'text'], backlabel: ['grapes', 'records', 'text'], details: ['backlabel', 'text'], wines: ['text'],
+    sync: ['errors', 'format', 'merge', 'records', 'text'],
     album: ['errors'],
-    store: ['errors', 'model'],
-    syncer: ['errors', 'model'],
+    store: ['errors', 'format', 'model', 'text'],
+    syncer: ['errors', 'merge', 'records'],
   };
   for (const [module, imports] of Object.entries(allowed)) equal([module, graph.get(`js/${module}.js`).map(name).sort()], [module, imports]);
 });
@@ -26,7 +27,7 @@ await test('no circular import', () => {
   visit('js/main.js', []);
 });
 await test('the browser page and storage are only used where expected', async () => {
-  for (const module of ['aging', 'agingtable', 'album', 'errors', 'model', 'appellations', 'flatten', 'grapes', 'label', 'backlabel', 'details', 'wines', 'sync', 'store', 'syncer', 'i18n']) {
+  for (const module of ['aging', 'agingtable', 'album', 'errors', 'text', 'records', 'filters', 'merge', 'format', 'model', 'appellations', 'flatten', 'grapes', 'label', 'backlabel', 'details', 'wines', 'sync', 'store', 'syncer', 'i18n']) {
     const source = (await read(`../app/js/${module}.js`)).replace(/\/\/.*$/gm, '');
     equal([module, /\b(document|window|localStorage)\.|\b(alert|confirm)\(/.test(source)], [module, false]);
   }

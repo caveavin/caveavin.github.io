@@ -2,7 +2,7 @@
 import { createAlbum } from './album.js';
 import { AppError } from './errors.js';
 import { language, locale, t } from './i18n.js';
-import { address, grapesOf } from './model.js';
+import { address, grapesOf } from './records.js';
 import { createStore, deviceStorage } from './store.js';
 import { branches, download, publish, synchronize, synchronizePhotos } from './sync.js';
 import { createSyncer } from './syncer.js';

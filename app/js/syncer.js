@@ -1,6 +1,7 @@
 // Decides when to synchronize and keeps track of the result. The exchange itself is in sync.js.
 import { codeOf } from './errors.js';
-import { canonical, merge } from './model.js';
+import { merge } from './merge.js';
+import { canonical } from './records.js';
 
 const KEY = 'cave-a-vin-synchro'; // repository and token, on this device only
 const DELAY_AFTER_CHANGE = 3000;

@@ -1,12 +1,12 @@
 // Estimates when to drink a wine from its vintage, appellation and color, or from its classified estate. See docs/aging.md.
 import { CLASSIFIED, DURATIONS } from './agingtable.js';
-import { fold } from './model.js';
+import { spaced, words } from './text.js';
 
 /** @param {string} text */
-const plain = (text) => fold(text).replace(/œ/g, 'oe').replace(/[^\p{L}\d]+/gu, ' ').trim()
+const plain = (text) => words(text).replace(/œ/g, 'oe')
   .replace(/\bst\b/g, 'saint').replace(/\bste\b/g, 'sainte').replace(/\b(1er|premiers?) crus?\b/g, '1er cru');
 /** @param {string} text */
-const placeName = (text) => plain(text).replace(/\b(appellation|aoc|aop|igp|controlee|protegee)\b/g, ' ').replace(/\s+/g, ' ').trim();
+const placeName = (text) => spaced(plain(text).replace(/\b(appellation|aoc|aop|igp|controlee|protegee)\b/g, ' '));
 // "D de Dassault" is the name of a second wine: this letter is not an article.
 /** @param {string} text */
 const estateName = (text) => plain(text).replace(/\b([dl]) (?=(?:de|du|des|d|la|le|les|l) )/g, '$1- ')

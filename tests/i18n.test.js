@@ -1,6 +1,6 @@
 // Translations: every language must cover every text used by the app.
 import { LANGUAGES, MESSAGES, preferredLanguage, setLanguage, t } from '../app/js/i18n.js';
-import * as cave from '../app/js/model.js';
+import * as cave from './cave.js';
 import { modules } from './modules.js';
 import { equal, read, test } from './harness.js';
 

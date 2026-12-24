@@ -1,6 +1,9 @@
 // Synchronization with a JSON file stored in a private GitHub repository.
 import { AppError, codeOf } from './errors.js';
-import { canonical, merge, parseBackup, slug, usedPhotos } from './model.js';
+import { parseBackup } from './format.js';
+import { merge } from './merge.js';
+import { canonical, usedPhotos } from './records.js';
+import { slug } from './text.js';
 
 const API = 'https://api.github.com';
 const FILE = 'cave.json';

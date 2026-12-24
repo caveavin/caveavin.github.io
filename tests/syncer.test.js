@@ -1,6 +1,6 @@
 // When synchronization runs, with a fake exchange.
 import { AppError } from '../app/js/errors.js';
-import { addBottles, canonical, createNamedCellar, merge, slug, stock } from '../app/js/model.js';
+import { addBottles, canonical, createNamedCellar, merge, slug, stock } from './cave.js';
 import { createStore } from '../app/js/store.js';
 import { createSyncer } from '../app/js/syncer.js';
 import { equal, test } from './harness.js';

@@ -65,7 +65,7 @@ a change pass: change the design, or ask first.
 
 ## Changing the data format
 
-The format (`FORMAT` in `app/js/model.js`) is separate from the app version. Two phones may run two different versions: no
+The format (`FORMAT` in `app/js/format.js`) is separate from the app version. Two phones may run two different versions: no
 data may be lost in that case.
 
 - Prefer adding an optional field or section, which does not change `FORMAT`. The code must accept its absence.

@@ -2,11 +2,10 @@
 // pairings, alcohol content and size of the bottle. What is not clear is left out, and the person checks the form afterwards.
 
 import { mendPercents, readBackLabel } from './backlabel.js';
-import { tidy } from './label.js';
-import { fold } from './model.js';
+import { fold, spaced, tidy } from './text.js';
 
 /** @param {LabelLine[]} label */
-const texts = (label) => label.map(({ text }) => text.normalize('NFC').replace(/[’`´]/g, "'").replace(/\s+/g, ' ').trim()).filter(Boolean);
+const texts = (label) => label.map(({ text }) => spaced(text.normalize('NFC').replace(/[’`´]/g, "'"))).filter(Boolean);
 // The same length as the text, so that what is found in one is at the same place in the other.
 /** @param {string} text */
 const flat = (text) => [...text].map((letter) => (fold(letter).length === letter.length ? fold(letter) : letter)).join('');

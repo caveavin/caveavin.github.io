@@ -1,6 +1,8 @@
 // Holds the cellars, saves them on the device and tells listeners when the current one changes.
 import { AppError, codeOf } from './errors.js';
-import { createCellar, createNamedCellar, deleteCellar, parseBackup, renameCellar } from './model.js';
+import { parseBackup } from './format.js';
+import { createCellar, createNamedCellar, deleteCellar, renameCellar } from './model.js';
+import { spaced } from './text.js';
 
 const KEY = 'cave-a-vin';
 const INDEX = 'cave-a-vin-caves'; // the other cellars, and the one displayed
@@ -218,7 +220,7 @@ export function createStore(storage) {
    * @param {string | null} own the cellar being renamed, which may keep its name
    */
   function checkName(name, own) {
-    const wanted = name.trim().replace(/\s+/g, ' ').toLowerCase();
+    const wanted = spaced(name).toLowerCase();
     if (store.cellars().some((c) => c.id !== own && c.name?.toLowerCase() === wanted)) throw new AppError('cellarExists');
   }
 

@@ -1,7 +1,6 @@
 // Suggests the wines of a list that are the closest to what was read on a label or typed. Letters may be wrong or missing.
 // The estate is looked for first, then the wine among those of the closest estates: fast enough on a phone.
-import { distance } from './label.js';
-import { fold } from './model.js';
+import { distance, fold, spaced, words as plain } from './text.js';
 
 const MOST = 3; // suggestions
 const ALIKE = 0.7; // below, two names have nothing to do with each other
@@ -12,9 +11,7 @@ const TITLES = /\b(chateaux?|domaines?|maison|caves?|cellier|vignobles?|famille|
 const USUAL = /^((rouge|blanc|rose|gris|brut|sec|grand|premier|vin|cru|classe|france|bordeaux|bourgogne|de|\d+)\b ?)*$/;
 
 /** @param {string} text */
-const plain = (text) => fold(text).replace(/[^\p{L}\d]+/gu, ' ').trim();
-/** @param {string} text */
-const short = (text) => plain(text).replace(TITLES, ' ').replace(/\s+/g, ' ').trim() || plain(text);
+const short = (text) => spaced(plain(text).replace(TITLES, ' ')) || plain(text);
 // "leroy" gives " le", "ler", "ero", "roy", "oy ".
 /** @param {string} text */
 const pieces = (text) => new Set(Array.from({ length: text.length }, (_, i) => ` ${text} `.slice(i, i + 3)));

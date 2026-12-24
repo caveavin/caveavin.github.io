@@ -1,7 +1,7 @@
 // Building blocks shared by the screens and the dialogs: icons, and rows of a list.
 import { compact, el, svg } from './dom.js';
 import { t } from './i18n.js';
-import { stars } from './model.js';
+import { stars } from './records.js';
 
 /** @type {Record<string, string>} Drawn on a 24 x 24 grid. */
 const PATHS = {

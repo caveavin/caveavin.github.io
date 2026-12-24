@@ -5,7 +5,8 @@ import { ask, choiceText, clearFilters, openCellars, openFilters, openForm, open
 import { $, $$, closeDialog, el, toast } from './dom.js';
 import { codeOf } from './errors.js';
 import { isLanguage, language, preferredLanguage, setLanguage, t } from './i18n.js';
-import { filterChoices, isDue, stock, usedPhotos } from './model.js';
+import { filterChoices } from './filters.js';
+import { isDue, stock, usedPhotos } from './records.js';
 import { VERSION } from './version.js';
 import { views } from './views.js';
 

@@ -7,7 +7,10 @@ import { estimate } from './aging.js';
 import { GRAPES } from './grapes.js';
 import { readDetails, withFigures } from './details.js';
 import { mend, readLabel } from './label.js';
+import { FILTERS, filterChoices, isNamed, matches } from './filters.js';
 import * as cave from './model.js';
+import * as records from './records.js';
+import { compare, fold } from './text.js';
 import { flatten, picture, readPhoto, reduce } from './photo.js';
 import { readWines, suggest } from './wines.js';
 import { isRepo } from './sync.js';
@@ -60,7 +63,7 @@ export function openFilters() {
   const clear = button(t('filter.clear'), () => { clearFilters(); openFilters(); }, 'quiet');
   const update = () => {
     ui.refresh();
-    show.textContent = t('filter.show', cave.stock(store.state).filter((b) => cave.matches(b, filters.query, filters)).length);
+    show.textContent = t('filter.show', records.stock(store.state).filter((b) => matches(b, filters.query, filters)).length);
     clear.disabled = !filters.due && !Object.values(filters.values).some((keys) => keys.length);
   };
   /**
@@ -72,8 +75,8 @@ export function openFilters() {
     const input = el('input', { type: 'checkbox', ...props, onchange: () => { choose(input.checked); update(); } });
     return el('label', { className: 'chip' }, input, ...content);
   };
-  const choices = cave.filterChoices(store.state);
-  const parts = cave.FILTERS.filter((filter) => choices[filter].length).map((filter) => {
+  const choices = filterChoices(store.state);
+  const parts = FILTERS.filter((filter) => choices[filter].length).map((filter) => {
     const title = FILTER_TITLES[filter]();
     const chosen = () => filters.values[filter] ?? [];
     const summary = el('small');
@@ -150,11 +153,11 @@ const drinkingWindow = (wine) => {
 // A wine, with its bottles in the cellar and those that left it.
 /** @param {string} id */
 export function openWine(id) {
-  const view = cave.wines(store.state).find(({ wine }) => wine.id === id);
+  const view = records.wines(store.state).find(({ wine }) => wine.id === id);
   if (!view) return; // removed on another device
   const { wine, stock, drunk, given } = view;
-  const gone = [...drunk, ...given].sort((a, b) => cave.compare(b.consumedAt ?? '', a.consumedAt ?? ''));
-  const average = cave.averageRating(drunk);
+  const gone = [...drunk, ...given].sort((a, b) => compare(b.consumedAt ?? '', a.consumedAt ?? ''));
+  const average = records.averageRating(drunk);
   const placed = stock.filter((b) => b.position).length;
   showDialog(...compact([
     heading(label(wine), origin(wine)),
@@ -187,9 +190,9 @@ export function openWine(id) {
  * @param {() => void} back
  */
 function labelPhotos(wineId, back, all = false) {
-  const sides = cave.SIDES.filter((side) => all || cave.photoOf(store.state, wineId, side));
+  const sides = records.SIDES.filter((side) => all || records.photoOf(store.state, wineId, side));
   return sides.length > 0 && el('div', { className: 'photos' }, ...sides.map((side) => {
-    const file = cave.photoOf(store.state, wineId, side);
+    const file = records.photoOf(store.state, wineId, side);
     return el('button', { type: 'button', onclick: () => openPhoto(wineId, side, back) },
       file ? showPhoto(file) : el('span', { className: 'photo' }, icon('add')), el('small', { textContent: t(`photo.${side}`) }));
   }));
@@ -219,7 +222,7 @@ function showPhoto(file) {
 function openPhoto(wineId, side, back) {
   const wine = store.state.wines.find((w) => w.id === wineId);
   if (!wine) return; // removed on another device
-  const file = cave.photoOf(store.state, wineId, side);
+  const file = records.photoOf(store.state, wineId, side);
   const cellar = store.current;
   const choice = photoChoice();
   const save = async () => {
@@ -390,7 +393,7 @@ async function savePhoto(cellar, wineId, side, bytes) {
  * @param {ReturnType<typeof readDetails>} found
  */
 const missing = (wine, { grapes, drinkFrom, drinkTo, town, pairings, alcohol }) => ({
-  ...(grapes.length && !cave.grapesOf(wine).length && { grapes }),
+  ...(grapes.length && !records.grapesOf(wine).length && { grapes }),
   ...((drinkFrom || drinkTo) && !wine.drinkFrom && !wine.drinkTo && { drinkFrom, drinkTo }),
   ...(town && !wine.town && { town }),
   ...(pairings && !wine.pairings && { pairings }),
@@ -419,7 +422,7 @@ const wineButton = (bottle) => button(t('wine.show'), () => openWine(bottle.wine
 
 /** @param {BottleView} bottle */
 export function openGone(bottle) {
-  const stars = cave.stars(bottle);
+  const stars = records.stars(bottle);
   showDialog(...compact([
     heading(label(bottle), origin(bottle)),
     labelPhotos(bottle.wineId, () => openGone(bottle)),
@@ -482,7 +485,7 @@ export function openBottle(bottle) {
 function openDrink(bottle) {
   const comment = el('textarea', { rows: 3 });
   const occasion = occasionInput();
-  const day = dayInput(cave.localDay());
+  const day = dayInput(records.localDay());
   /** @param {number} n */
   const star = (n) => el('label', { className: 'star' },
     el('input', { type: 'radio', name: 'rating', value: n, ariaLabel: t('drink.stars', n) }), el('span', { textContent: '★' }));
@@ -510,7 +513,7 @@ function openDrink(bottle) {
 function openGift(bottle) {
   const to = el('input', { name: 'to', value: bottle.givenTo ?? '', autocomplete: 'off' });
   const occasion = occasionInput(bottle.occasion);
-  const day = dayInput(cave.localDay(bottle.consumedAt ? new Date(bottle.consumedAt) : undefined));
+  const day = dayInput(records.localDay(bottle.consumedAt ? new Date(bottle.consumedAt) : undefined));
   const save = (/** @type {Cellar} */ state) => (bottle.given ? cave.changeGift : cave.giveBottle)(state, bottle.id, to.value, occasion.value, day.value);
   showDialog(el('form', { onsubmit: (e) => { e.preventDefault(); if (attempt(save)) closeDialog(); } },
     heading(label(bottle)),
@@ -522,12 +525,12 @@ function openGift(bottle) {
 
 const occasionInput = (value = '') => el('input', { name: 'occasion', value, autocomplete: 'off' });
 /** @param {string} value */
-const dayInput = (value) => el('input', { type: 'date', name: 'day', value, max: cave.localDay(), required: true });
+const dayInput = (value) => el('input', { type: 'date', name: 'day', value, max: records.localDay(), required: true });
 
 /** @param {BottleView} bottle */
 function openDrinkEdit(bottle) {
   const occasion = occasionInput(bottle.occasion);
-  const day = dayInput(cave.localDay(new Date(bottle.consumedAt ?? '')));
+  const day = dayInput(records.localDay(new Date(bottle.consumedAt ?? '')));
   showDialog(el('form', {
     onsubmit: (e) => {
       e.preventDefault();
@@ -613,9 +616,9 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
     return result.undated ? t('label.undated') : result.filled ? t('label.completed') : t('label.nothingNew');
   });
   const again = searchList(t('filter.search'), (typed) => {
-    const wanted = cave.fold(typed);
-    return known.filter((wine) => cave.isNamed(wine, typed))
-      .sort((a, b) => Number(cave.fold(b.name).startsWith(wanted)) - Number(cave.fold(a.name).startsWith(wanted)))
+    const wanted = fold(typed);
+    return known.filter((wine) => isNamed(wine, typed))
+      .sort((a, b) => Number(fold(b.name).startsWith(wanted)) - Number(fold(a.name).startsWith(wanted)))
       .map((wine) => ({ text: [label(wine), origin(wine)].filter(Boolean).join(' · '), choose: () => {
         fill(wine);
         again.close(label(wine));
@@ -674,7 +677,7 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
   suggestions,
   el('fieldset', { className: 'choices' },
     el('legend', { textContent: t('bottle.color') }),
-    ...cave.COLORS.map((color) => el('label', { className: 'chip' },
+    ...records.COLORS.map((color) => el('label', { className: 'chip' },
       el('input', { type: 'radio', name: 'color', value: color, checked: color === (current.color ?? 'rouge') }),
       el('span', { className: `dot ${color}` }), t(`color.${color}`)))),
   el('div', { className: 'pair' },
@@ -689,7 +692,7 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
     if (!wine) return;
     set(Object.fromEntries(WINE_FIELDS.map((name) => [name, wine[name] ?? ''])));
     grapes.show(wine);
-    if (cave.grapesOf(wine).length) hidden.open = true;
+    if (records.grapesOf(wine).length) hidden.open = true;
     // What the labels say completes what is known of this wine.
     completed = completed.size && same('size') ? { size: completed.size } : {}; // this one is not about the wine
     corrected.clear();
@@ -845,7 +848,7 @@ function grapePicker(wine) {
   });
   /** @param {{ grapes?: unknown }} value */
   const show = (value) => {
-    const grapes = cave.grapesOf(value);
+    const grapes = records.grapesOf(value);
     drawing = true; // removing a field that has the focus takes it away, which must not draw the previous rows again
     rows.replaceChildren(...grapes.map(({ name, percent }) => {
       const line = el('div', {}, el('span', { textContent: name }),
@@ -865,12 +868,12 @@ function grapePicker(wine) {
   };
   // What matches the text: first the names that start with it. An unknown name can be added as it is.
   const list = searchList(t('grapes.add'), (typed) => {
-    const chosen = new Set(read().map(({ name }) => cave.fold(name)));
+    const chosen = new Set(read().map(({ name }) => fold(name)));
     // Those of the cellar that are not in the usual list are offered too.
-    const names = new Map([...cave.filterChoices(store.state).grape.map(({ name }) => name), ...GRAPES].map((name) => [cave.fold(name), name]));
-    const wanted = cave.fold(typed);
+    const names = new Map([...filterChoices(store.state).grape.map(({ name }) => name), ...GRAPES].map((name) => [fold(name), name]));
+    const wanted = fold(typed);
     const found = [...names].filter(([key]) => key.includes(wanted) && !chosen.has(key))
-      .sort(([x], [y]) => Number(y.startsWith(wanted)) - Number(x.startsWith(wanted)) || cave.compare(x, y)).map(([, name]) => name);
+      .sort(([x], [y]) => Number(y.startsWith(wanted)) - Number(x.startsWith(wanted)) || compare(x, y)).map(([, name]) => name);
     const unknown = /\p{L}/u.test(typed) && !names.has(wanted) && !chosen.has(wanted);
     return [...found.map((name) => ({ text: name, choose: () => add(name) })), ...(unknown ? [{ text: t('grapes.other', typed), choose: () => add(typed) }] : [])];
   });
@@ -892,7 +895,7 @@ function sizeField(input) {
   const field = input('size', t('bottle.sizeInput'), 'number', SIZE);
   const typed = /** @type {HTMLInputElement} */ (field.querySelector('input'));
   return el('div', { className: 'size' }, field, el('div', { className: 'choices' },
-    ...cave.SIZES.map((size) => button(formatVolume(size), () => { typed.value = String(size); }, 'chip'))));
+    ...records.SIZES.map((size) => button(formatVolume(size), () => { typed.value = String(size); }, 'chip'))));
 }
 /**
  * @param {ReturnType<typeof inputs>} input
@@ -909,7 +912,7 @@ const bottleDetails = (input, grapes) => [
  * @param {Position | null} position
  */
 export function openForm(bottle, position = null) {
-  const loose = !bottle && position ? cave.unplaced(store.state) : [];
+  const loose = !bottle && position ? records.unplaced(store.state) : [];
   const others = bottle ? cave.identical(store.state, bottle.id) : [];
   openWineForm({
     title: bottle ? t('common.edit') : position ? t('form.addAt', place(position)) : t('form.addUnplaced'),
@@ -917,7 +920,7 @@ export function openForm(bottle, position = null) {
     before: [loose.length ? el('label', { className: 'field', textContent: t('form.existing') }, el('select', {
       onchange: (e) => { if (attempt((state) => cave.moveBottle(state, e.target.value, position))) closeDialog(); },
     }, el('option', { value: '', textContent: t('form.choose') }), ...loose.map((b) => el('option', { value: b.id, textContent: label(b) })))) : null],
-    known: bottle ? [] : cave.wines(store.state).map(({ wine }) => wine).sort(compareNames),
+    known: bottle ? [] : records.wines(store.state).map(({ wine }) => wine).sort(compareNames),
     scan: !bottle,
     keep: !bottle,
     quantity: !bottle,
@@ -947,10 +950,10 @@ async function keepPhotos(wineId, photos) {
   const cellar = store.current;
   await null; // the form closes first: a message shown in it would go away with it
   const already = [];
-  for (const side of cave.SIDES) {
+  for (const side of records.SIDES) {
     const bytes = photos[side];
     if (!(bytes instanceof ArrayBuffer)) continue;
-    if (cave.photoOf(store.stateOf(cellar), wineId, side)) already.push(t(`photo.${side}`).toLowerCase());
+    if (records.photoOf(store.stateOf(cellar), wineId, side)) already.push(t(`photo.${side}`).toLowerCase());
     else await savePhoto(cellar, wineId, side, bytes).catch((error) => toast(errorText(error)));
   }
   if (already.length) toast(t('photo.already', already.join(', ')));

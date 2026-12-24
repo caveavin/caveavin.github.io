@@ -2,7 +2,7 @@
 // checks the form afterwards. What is not recognized is left out of the result.
 
 import { AOP, IGP } from './appellations.js';
-import { fold } from './model.js';
+import { distance, fold, spaced, tidy } from './text.js';
 
 // The official French list rarely tells the color. This one gives it when an appellation has a single one, or nearly, and adds
 // other countries and usual spellings. It comes first.
@@ -22,7 +22,7 @@ const COMMON = {
 
 // Without accents, capitals, hyphens or apostrophes.
 /** @param {string} text */
-const plain = (text) => fold(text).replace(/[-'’._]/g, ' ').replace(/\s+/g, ' ').trim();
+const plain = (text) => spaced(fold(text).replace(/[-'’._]/g, ' '));
 
 // "Vin de Savoie" is looked for as "Savoie", but "Vin de France" is a name of its own.
 /** @param {string} text */
@@ -61,35 +61,6 @@ const COLOR_WORDS = [
   ['rouge', /\b(rouge|red|rosso|tinto|merlot|cabernet|syrah|shiraz|malbec|gamay|pinot noir|grenache noir)\b/],
   ['blanc', /\b(blancs?|white|bianco|blanco|chardonnay|riesling|gewurztraminer|viognier|chenin|aligote)\b/],
 ];
-
-const SMALL = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'lès', 'et', 'en', 'à', 'au', 'aux', 'sur', 'di', 'del', 'della']);
-// Labels are often printed in capitals, which are tiring to read in a list.
-/** @param {string} text */
-export function tidy(text) {
-  // Among capitals, a few small letters are misread ones: "CHeVALIER".
-  if ((text.match(/\p{Lu}/gu) ?? []).length <= (text.match(/\p{Ll}/gu) ?? []).length) return text;
-  return text.toLowerCase()
-    .replace(/\p{L}+/gu, (word, at) => ((at > 0 && SMALL.has(word)) || /^[ld]$/.test(word) ? word : word[0].toUpperCase() + word.slice(1)))
-    .replace(/^[ld](?=['’])/, (letter) => letter.toUpperCase())
-    .replace(/\bChateau\b/, 'Château');
-}
-
-// The number of letters to add, remove or change to go from one word to the other. Stops early above "most".
-/**
- * @param {string} a
- * @param {string} b
- * @param {number} most
- */
-export function distance(a, b, most) {
-  if (Math.abs(a.length - b.length) > most) return Infinity;
-  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    const next = [i];
-    for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + Number(a[i - 1] !== b[j - 1]));
-    row = next;
-  }
-  return row[b.length] <= most ? row[b.length] : Infinity;
-}
 
 // The known appellation a misread text is the closest to. None if two are as close: it would be a guess.
 /** @param {string} text */
@@ -157,7 +128,7 @@ export function mend(label) {
   /** @type {LabelLine[]} */
   const lines = [];
   for (const { text, size } of label) {
-    const whole = text.normalize('NFC').replace(/\s+/g, ' ').trim().replace(CUT, (word) => (word === word.toUpperCase() ? 'CHÂTEAU' : 'Château'))
+    const whole = spaced(text.normalize('NFC')).replace(CUT, (word) => (word === word.toUpperCase() ? 'CHÂTEAU' : 'Château'))
       // "Saint-Émilion Grand Cru" often goes around the bottle: its end is hidden, or its words are stuck together.
       .replace(/(\p{L})?(grand) ?(?:cru|c[rh]?$)/iu, (_, before, grand) => `${before ? `${before} ` : ''}${grand} ${grand === 'GRAND' ? 'CRU' : 'Cru'}`);
     const last = lines.at(-1);
@@ -182,7 +153,7 @@ function findColor(lines) {
  * @returns {Partial<Pick<WineDetails, 'name' | 'producer' | 'appellation' | 'vintage' | 'color'>>}
  */
 export function readLabel(label) {
-  const read = label.map(({ text, size }) => ({ text: text.normalize('NFC').replace(/\s+/g, ' ').trim(), size })).filter(({ text }) => text);
+  const read = label.map(({ text, size }) => ({ text: spaced(text.normalize('NFC')), size })).filter(({ text }) => text);
   const lines = read.map(({ text }) => text);
   const vintage = findVintage(read);
   const origin = findAppellation(lines);

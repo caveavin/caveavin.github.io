@@ -1,5 +1,5 @@
 // Synchronization against an in-memory fake GitHub: no network access.
-import * as cave from '../app/js/model.js';
+import * as cave from './cave.js';
 import { fingerprint } from '../app/js/album.js';
 import { branches, download, isRepo, publish, synchronize, synchronizePhotos } from '../app/js/sync.js';
 import { equal, rejects, test } from './harness.js';

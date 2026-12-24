@@ -1,5 +1,5 @@
 // Saving on the device, with an in-memory storage.
-import { addBottles, addWish, createCellar, FORMAT, stock, wishes } from '../app/js/model.js';
+import { addBottles, addWish, createCellar, FORMAT, stock, wishes } from './cave.js';
 import { createStore, deviceStorage } from '../app/js/store.js';
 import { equal, test, throws } from './harness.js';
 
