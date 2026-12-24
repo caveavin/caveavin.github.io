@@ -1287,9 +1287,14 @@ def run(browser_class, scenario):
         browser = browser_class()
         scenario(browser)
         result, ok = 'OK    ', True
-    except Exception:
+    except Exception as error:
         result, ok = 'FAIL  ', False
         reason = traceback.format_exc()
+        if browser and isinstance(error, TimeoutError):
+            try:
+                reason += f'When it stopped answering:\n{browser.silence()}\n'
+            except Exception:  # it must not hide the reason of the failure
+                reason += f'Nothing more is known:\n{traceback.format_exc()}'
     finally:
         if browser:
             browser.close()

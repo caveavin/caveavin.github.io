@@ -48,6 +48,11 @@ running a test. A problem that only exists on an iPhone can therefore be publish
 Safari runs on an Intel Mac, because GitHub had no Apple silicon machine available. The version of Safari is the same, but a
 bug specific to Apple processors would not be seen.
 
+Now and then, Safari stops answering in the middle of a scenario, not always the same one: the failure is a `TimeoutError`. The log then
+tells whether the driver, the browser and the page still answer, what uses the processor, and how the log of safaridriver ends. A
+driver that answers with a page that does not, and a Safari process using all the processor, point to the app. A driver that does
+not answer either points to safaridriver.
+
 These are desktop browsers, driven directly rather than through a tool such as Playwright, whose WebKit is not Safari. They
 do not replace a try on a real phone: camera, memory, installed app.
 
