@@ -3,6 +3,7 @@ import { cap, givenTag, group, icon, iconButton, row, rowText, starRating } from
 import { album, attempt, cellarLabel, compareNames, errorText, FIRST, formatDate, formatGrapes, formatPrice, formatRating, label, place, store, syncer, tried, ui } from './context.js';
 import { $, button, closeDialog, compact, el, showDialog, toast } from './dom.js';
 import { t } from './i18n.js';
+import { estimate } from './aging.js';
 import { GRAPES } from './grapes.js';
 import { readDetails } from './details.js';
 import { mend, readLabel } from './label.js';
@@ -138,7 +139,13 @@ const terms = (rows) => el('dl', {}, ...rows.filter(([, value]) => value)
 /** @param {{ name: string, producer: string, appellation: string }} wine */
 const origin = (wine) => [wine.producer !== wine.name && wine.producer, wine.appellation].filter(Boolean).join(' · ');
 /** @param {{ drinkFrom: number | null, drinkTo: number | null }} wine */
-const drinkingWindow = (wine) => (wine.drinkFrom || wine.drinkTo) && `${wine.drinkFrom ?? '…'} – ${wine.drinkTo ?? '…'}`;
+const recordedWindow = (wine) => (wine.drinkFrom || wine.drinkTo) && `${wine.drinkFrom ?? '…'} – ${wine.drinkTo ?? '…'}`;
+// The estimate is only displayed: it is never saved, and does not count as a wine to drink soon.
+/** @param {Wine | BottleView} wine */
+const drinkingWindow = (wine) => {
+  const years = recordedWindow(wine) ? null : estimate(wine);
+  return years ? t('bottle.estimate', ...years) : recordedWindow(wine);
+};
 
 // A wine, with its bottles in the cellar and those that left it.
 /** @param {string} id */

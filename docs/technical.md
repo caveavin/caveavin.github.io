@@ -18,6 +18,7 @@ Before deploying, `scripts/vendor.py` downloads the files of this dependency. Th
 | `scripts/vendor.py` | Downloads the third-party files of `app/ocr/vendor/`, and refuses any that is not the expected one |
 | `scripts/appellations.py` | Writes `app/js/appellations.js` again from the official list of INAO |
 | `app/wines.txt`, `scripts/wines.py` | French wines the app can suggest, and the script that writes them from the LWIN database |
+| `docs/aging.md`, `scripts/aging.py` | How long wines are kept, with the sources, and the script that converts it to `app/js/agingtable.js` |
 | `scripts/mutate.py` | Measures which errors the unit tests detect |
 | `types/app.d.ts` | Types of the data and services, used for checking only |
 | `eslint.config.js`, `tsconfig.json` | Configuration of the development tools |
@@ -33,8 +34,8 @@ Modules are layered, and each one only uses the layers below it.
 | Shared by the screens | `context.js` | Creates the store and the syncer, state of the interface, common texts |
 | Interface tools | `components.js`, `dom.js`, `i18n.js`, `photo.js` | Icons and list rows, building elements, displayed text in each language, reading a photo |
 | Services | `store.js`, `album.js`, `syncer.js` | Saving the cellars and the photos on the device; when to synchronize |
-| Logic | `model.js`, `label.js`, `backlabel.js`, `details.js`, `flatten.js`, `wines.js`, `sync.js` | Cellar rules, validation, migration and merging; sorting the lines read on a front or back label; unrolling a label; suggesting wines from a list; exchanges with the GitHub API |
-| Base | `errors.js`, `version.js`, `appellations.js`, `grapes.js` | Expected errors, generated version number, generated list of the French appellations, common grape varieties |
+| Logic | `model.js`, `label.js`, `backlabel.js`, `details.js`, `flatten.js`, `wines.js`, `aging.js`, `sync.js` | Cellar rules, validation, migration and merging; sorting the lines read on a front or back label; unrolling a label; suggesting wines from a list; estimating a drinking window; exchanges with the GitHub API |
+| Base | `errors.js`, `version.js`, `appellations.js`, `agingtable.js`, `grapes.js` | Expected errors, generated version number, generated lists of the French appellations and of the aging durations, common grape varieties |
 
 Rules, checked by `tests/architecture.test.js`:
 
@@ -218,6 +219,18 @@ as "Les Teurons" is more useful as the name of the wine.
 - What is read only fills in empty fields. `addBottles` is told which fields come from a label and were not changed by hand: they
   never replace what is known of the wine. A value corrected or erased by hand only comes back with another photo.
 - The back label never gives the fields that identify a wine: name, estate, appellation, vintage and color.
+
+### Estimated drinking window
+
+`aging.js` estimates when to drink a wine that has no drinking window, from [this table](aging.md), which names its sources.
+
+- The estimate is computed when a wine or a bottle is displayed. It is never saved, exported or synchronized, and does not count
+  in "Drink soon": it is too rough to raise an alert.
+- Without a vintage or a known appellation, nothing is displayed.
+- A classified estate is recognized by its name and its appellation. Any other word in the name means another wine, such as a
+  second wine: the appellation is then used.
+- The page is the only place to change: `scripts/aging.py` writes the module, and a test fails when they differ.
+- No free source gives a drinking window by wine: LWIN has none, and those of Liv-ex and Jancis Robinson seem reserved for paying members.
 
 ### Suggested wines
 

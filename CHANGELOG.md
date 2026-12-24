@@ -5,6 +5,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+### Added
+
+- A French wine without a drinking window shows an estimate, from its vintage, its appellation and its color, or from its
+  classification for the best-known estates. It is not saved and does not count in "Drink soon".
+  [The durations and their sources](docs/aging.md) can be read in the documentation.
+  ([#70](https://github.com/caveavin/caveavin.github.io/issues/70))
+
 ### Changed
 
 - The search is also in "Cellar": on the map, the bottles that match stand out and the others fade.
