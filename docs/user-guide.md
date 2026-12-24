@@ -86,6 +86,9 @@ Update every device before creating a cellar: an older version of the app only s
   fill in "More details" only where it is empty, and never replace what is already recorded for this wine: always check them. A duration, such as "keep 5 to 10 years", is counted from the
   vintage: for a 2020, drink from 2025 and before 2030. The town of a merchant or a bottler is left out.
   The name, estate, appellation, vintage and color are never taken from the back label.
+- **Estimated drinking window**: when a French wine has a vintage but no drinking window, its record shows an estimate, such as
+  "2024 – 2030 (estimate)", from its appellation and color, or its classification. It is only a [rough guide](aging.md): the years you
+  enter always replace it, and it does not count in "Drink soon".
 - **For a wine already in the cellar**: open one of its labels, then tap "Complete the wine from this label". The form is shown
   before anything is saved. On a dark label, the app sometimes takes a sticker for the label: keep "Whole photo" instead.
 - **Suggested wines**: after a photo, or while you type the name or the estate, the app offers up to three French wines from

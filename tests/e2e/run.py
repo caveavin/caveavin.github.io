@@ -597,6 +597,19 @@ def wines(browser):
         page.js("press('Modifier'); $('dialog [name=name]').value = 'Vin corrigé'; $('dialog [name=notes]').value = 'Carafer'; press('Enregistrer')")
         equal(page.names(), ['Vin corrigé 2015'] * 2)
 
+        # The drinking window is estimated from the appellation, without being saved, until years are entered.
+        window = "return [[...document.querySelectorAll('dialog dl div')].find((d) => d.textContent.startsWith('À boire'))?.querySelector('dd').textContent ?? null, $('#due-count').textContent]"
+        page.js("tab('list'); $('main .row').click()")
+        equal(page.js(window), [None, '0 à boire bientôt'])
+        page.js("press('Modifier'); $('dialog [name=appellation]').value = 'Saint-Joseph'; press('Enregistrer'); tab('list'); $('main .row').click()")
+        equal(page.js(window), ['2018 – 2025 (estimation)', '0 à boire bientôt'])
+        equal(page.js("return JSON.parse(localStorage.getItem('cave-a-vin')).wines.map((w) => [w.drinkFrom ?? null, w.drinkTo ?? null])"), [[None, None]] * 2)
+        page.js("$('dialog .bottle').click()")
+        equal(page.js(window), ['2018 – 2025 (estimation)', '0 à boire bientôt'])
+        page.js("$('dialog').close(); tab('list'); $('main .row').click(); press('Modifier'); $('dialog [name=drinkTo]').value = '2099'; press('Enregistrer'); tab('list'); $('main .row').click()")
+        equal(page.js(window), ['… – 2099', '0 à boire bientôt'])
+        page.js("$('dialog').close(); $('main .row').click(); press('Modifier'); $('dialog [name=drinkTo]').value = $('dialog [name=appellation]').value = ''; press('Enregistrer')")
+
         # Bought again: a known wine fills in the form, even a finished one, and gets the new bottles.
         page.js("tab('plan'); slot(5).click(); document.getAnimations().forEach((a) => a.finish())")
         known = "[...document.querySelectorAll('dialog .options')[0].querySelectorAll('button')].map((b) => b.textContent)"
