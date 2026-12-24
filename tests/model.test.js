@@ -524,6 +524,14 @@ await test('replacing by a file made by hand hides no bottle', () => {
   const onMap = cave.freeSlots(cave.createCellar(1, 8)).length - cave.freeSlots(state).length;
   equal([cave.stock(state).length, onMap, cave.unplaced(state).length], [3, 1, 2]);
 });
+await test('replacing by a consistent file changes nothing in it', () => {
+  const file = cave.createCellar(2, 8);
+  for (let i = 0; i < 4; i++) cave.addBottles(file, { ...wine, name: `Vin ${4 - i}` }, 3, i ? null : first(file));
+  const before = JSON.stringify(file);
+  const state = cave.adopt(cave.parseBackup(before), cave.createCellar(1, 8));
+  equal([state.bottles, state.wines, state.shelves], [file.bottles, file.wines, file.shelves]);
+  equal(JSON.stringify(file), before);
+});
 await test('the bottle of each slot', () => {
   const state = cave.createCellar(2, 8);
   const [a, b] = cave.addBottles(state, wine, 2, first(state));

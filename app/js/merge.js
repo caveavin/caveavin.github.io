@@ -40,9 +40,9 @@ function latest(a, b) {
   return [...byId.values()].sort((x, y) => compare(x.id, y.id));
 }
 
-// Repairs what two separate changes can make inconsistent.
-/** @param {Cellar} state */
-function repair(state) {
+// Repairs what two separate changes, or a file changed by hand, can make inconsistent.
+/** @param {Cellar} state changed in place */
+export function repair(state) {
   const names = new Set();
   for (const shelf of shelves(state)) {
     if (names.has(shelf.name)) {

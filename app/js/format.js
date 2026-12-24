@@ -1,7 +1,7 @@
 // The format of the saved data: reading a file of any version, and writing one.
 
 import { AppError } from './errors.js';
-import { merge } from './merge.js';
+import { repair } from './merge.js';
 import { bottlesOf, COLORS, hasFile, MAX_CAPACITY, shelves, WINE_KEY, wineIdFor, wishes } from './records.js';
 import { compare } from './text.js';
 
@@ -131,8 +131,10 @@ export function adopt(backup, current) {
   // Nor does it erase the photos of the wines it brings back.
   if (!content.photos && current.photos) content.photos = current.photos;
   if (current.cellar) content.cellar = current.cellar;
-  // A file changed by hand can put two bottles in the same slot: merging it with itself repairs it, as for any other device.
-  return merge(content, content);
+  // A file changed by hand can put two bottles in the same slot.
+  const state = structuredClone(content);
+  repair(state);
+  return state;
 }
 
 // The content of an export: what the app shows, without the marks left by deletions. Only synchronization needs those.
