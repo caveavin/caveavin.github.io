@@ -34,7 +34,12 @@ The policy of the app itself is unchanged. A plain worker would not be enough: i
 - Browsers do not let a service worker answer for a frame with a `sandbox` attribute. Without a connection, `photo.js` leaves the
   attribute out, and `sw.js` gives the same sandbox in the header of its answer. The frame then has no origin, like the other one:
   `photo.js` checks it before sending anything, and gives up otherwise. The tests attack both.
-- Chrome can fail to keep a file of 15 MB while it arrives. `sw.js` then asks for it again and keeps it once it is complete.
+- With a connection, `frame.html` comes from the site even when the app was opened with an earlier version. After a change, it still has to
+  work with the `photo.js` of the version before.
+- `photo.js` asks for each third-party file with its fingerprint in the address. `sw.js` gives the file it keeps if it has this
+  fingerprint, and only replaces it by another right one: a version of the app goes on reading photos when the next one has other files.
+- `sw.js` keeps a file once it is complete: Chrome can fail to keep one of 15 MB while it arrives.
+- A download ends after one minute without receiving anything. A slow one goes on.
 - Reading needs WebAssembly SIMD: iOS 16.4 or later. The rest of the app does not.
 
 | File of `app/ocr/vendor/` | Origin | License |
@@ -79,7 +84,8 @@ a file, change its address in the script and its fingerprint in `photo.js`, then
 The same is done with rows and columns swapped, for a lying bottle: the sides are straight and the other edges are arcs, so the right
 way fits better. For a lying bottle, `photo.js` then has the
 text read both ways, and keeps the way that gives the most letters: upside down, the reader finds almost nothing. This text also fills
-in the form. If the reader is not available, the label stays lying.
+in the form. The label is shown lying until then, and the form can already be saved with it: the reader can take minutes to arrive
+the first time. If the reader is not available, the label stays lying.
 
 The label is refused, and the whole photo kept, if a side is cut by the photo, if the edges are not lines and arcs, if they are not
 sharp, if paper seems to go on beyond them (a reflection), or if the shape is unlikely. A wrong label would be worse than none.

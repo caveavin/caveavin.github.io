@@ -38,7 +38,7 @@ export function photoButtons(work) {
 
 // The photo just taken, before it is saved: the label alone if it was found, and the whole photo. The one to be kept is marked.
 export function photoChoice() {
-  /** @type {ArrayBuffer} */
+  /** @type {{ bytes: ArrayBuffer }} */
   let chosen;
   const node = el('div', { className: 'photos choice', hidden: true });
   /**
@@ -46,24 +46,37 @@ export function photoChoice() {
    * @param {string} text
    */
   const option = async (bytes, text) => {
-    const choose = () => {
-      chosen = bytes;
+    const shown = el('span', { className: 'photo' }, await picture(bytes));
+    const kept = { bytes };
+    const tile = el('button', { type: 'button', onclick: () => {
+      chosen = kept;
       for (const other of node.children) other.setAttribute('aria-pressed', String(other === tile));
+    } }, shown, el('small', { textContent: text }));
+    const replace = async (/** @type {ArrayBuffer} */ better) => {
+      shown.replaceChildren(await picture(better));
+      kept.bytes = better;
     };
-    const tile = el('button', { type: 'button', onclick: choose }, el('span', { className: 'photo' }, await picture(bytes)), el('small', { textContent: text }));
-    return tile;
+    return { tile, replace };
   };
   return {
     node,
-    read: () => chosen,
-    // Returns the label if it was found: then, there is a choice. The node is left for the caller to show.
-    offer: async (/** @type {File} */ file, reading = () => {}) => {
+    read: () => chosen.bytes,
+    // Returns the label if it was found: then, there is a choice. The node is left for the caller to show. "turn" replaces the label of a
+    // lying bottle once it is upright, and returns its text. It is long: the photo can be saved meanwhile.
+    offer: async (/** @type {File} */ file) => {
       node.hidden = true;
       const whole = await reduce(file);
-      const found = await flatten(file, reading).catch(() => null);
-      node.replaceChildren(...await Promise.all(found ? [option(found.photo, t('photo.flat')), option(whole, t('photo.whole'))] : [option(whole, t('photo.onlyWhole'))]));
-      /** @type {HTMLElement} */ (node.firstElementChild).click();
-      return found;
+      const found = await flatten(file).catch(() => null);
+      const options = await Promise.all(found ? [option(found.photo, t('photo.flat')), option(whole, t('photo.whole'))] : [option(whole, t('photo.onlyWhole'))]);
+      node.replaceChildren(...options.map(({ tile }) => tile));
+      options[0].tile.click();
+      if (!found) return null;
+      const { photo, turn } = found;
+      return { photo, turn: turn && (async () => {
+        const upright = await turn().catch(() => null); // without the reader, for example offline, it stays lying
+        if (upright) await options[0].replace(upright.photo);
+        return upright;
+      }) };
     },
   };
 }
@@ -136,7 +149,8 @@ export function backPhoto(use) {
     const flat = await unsaved(buttons, () => choice.offer(file));
     choice.node.hidden = turn !== mine;
     // The photo is ready, and kept even if it cannot be read.
-    const lines = await readBack(flat?.photo ?? file, flat && file);
+    const upright = await flat?.turn?.();
+    const lines = await readBack(upright?.photo ?? flat?.photo ?? file, flat && file);
     if (part.isConnected) say(turn === mine ? use(lines) : '');
   });
   const part = el('fieldset', { hidden: true }, el('legend', { textContent: t('photo.back') }), buttons, choice.node,

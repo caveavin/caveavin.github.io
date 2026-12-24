@@ -22,12 +22,33 @@ const KEPT_SIZE = 700_000; // bytes. The GitHub API used gives files up to 1 MB
 const REACH = 3000;
 const START = 15000;
 const READ = 120000;
+const SILENCE = 60000; // ms without receiving anything. A slow download goes on, a lost one ends
 
 /** @param {string} name */
-async function download(name) {
-  const response = await fetch(new URL(name, FOLDER)).catch(() => null);
-  if (!response?.ok) throw new AppError('scannerOffline');
-  return response.arrayBuffer();
+export async function download(name, silence = SILENCE) {
+  const lost = new AbortController();
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  const alive = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => lost.abort(), silence);
+  };
+  try {
+    alive();
+    const response = await fetch(new URL(name, FOLDER), { signal: lost.signal });
+    if (!response.ok || !response.body) throw new AppError('scannerOffline');
+    const parts = [];
+    const reader = response.body.getReader();
+    for (let part = await reader.read(); !part.done; part = await reader.read()) {
+      alive();
+      parts.push(part.value);
+    }
+    return await new Blob(parts).arrayBuffer();
+  } catch {
+    throw new AppError('scannerOffline');
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 const FRAME = new URL('frame.html', FOLDER).href;
@@ -36,8 +57,8 @@ const reachable = () => fetch(FRAME, { method: 'HEAD', cache: 'no-store', signal
 
 /** @param {[string, string]} file */
 async function verified([name, expected]) {
-  const data = await download(`vendor/${name}`);
-  // Offline, a different file is the one kept before an update of the app.
+  // The service worker gives the file it keeps if it has this fingerprint, even if another one is published since.
+  const data = await download(`vendor/${name}?${expected}`);
   if (await fingerprint(data) !== expected) {
     if (await reachable()) throw new AppError('scannerAltered');
     throw new AppError('scannerOffline');
@@ -115,26 +136,32 @@ async function upright(image) {
   return best;
 }
 
-// The label alone, unrolled, or null if it was not found. "lines" is its text if it had to be read, to know which way to turn it.
+// The label alone, unrolled, or null if it was not found. That of a lying bottle comes as it was photographed: "turn" gives it upright,
+// with its text. It has to be read for that, which is long, and impossible without the reader.
 /**
  * @param {Blob} file
- * @param {() => void} reading called if the text has to be read, which takes longer
- * @returns {Promise<{ photo: ArrayBuffer, lines: LabelLine[] | null } | null>}
+ * @returns {Promise<FlatLabel | null>}
  */
-export async function flatten(file, reading) {
+export async function flatten(file) {
   const image = await pixels(file);
   const label = findLabel(image);
   if (!label) return null;
   const flat = unroll(image, label);
-  if (label.lying) reading();
-  // Without the reader, for example offline, the label is kept as it was photographed.
-  const { image: { data, width, height }, lines } = label.lying ? await upright(flat).catch(() => ({ image: flat, lines: null })) : { image: flat, lines: null };
+  const turned = async () => {
+    const best = await upright(flat);
+    return { photo: await saved(best.image), lines: best.lines };
+  };
+  return { photo: await saved(flat), turn: label.lying ? turned : null };
+}
+
+/** @param {Pixels} image */
+function saved({ data, width, height }) {
   const canvas = Object.assign(document.createElement('canvas'), { width, height });
   const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
   const copy = context.createImageData(width, height);
   copy.data.set(data);
   context.putImageData(copy, 0, 0);
-  return { photo: await compress(canvas), lines };
+  return compress(canvas);
 }
 
 // A kept photo, ready to show. The security policy allows no image coming from the memory of the page, but allows a canvas.

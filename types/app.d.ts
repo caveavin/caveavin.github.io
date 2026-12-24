@@ -79,6 +79,9 @@ type Fields = Record<string, unknown>;
 
 interface SyncConfig { repo: string; token: string }
 
+/** The label cut out of a photo. "turn" is there for a lying bottle only. */
+interface FlatLabel { photo: ArrayBuffer; turn: (() => Promise<{ photo: ArrayBuffer; lines: LabelLine[] | null }>) | null }
+
 /** A line of text read on a label. "size" is the height of the letters. */
 interface LabelLine { text: string; size: number }
 

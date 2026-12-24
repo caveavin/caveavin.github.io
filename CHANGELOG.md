@@ -36,10 +36,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
   settings are damaged. A damaged list is made again from the cellars saved on the device. A cellar that cannot be read is no longer
   listed under the name of the first one, and can be renamed without losing its synchronization.
   ([#120](https://github.com/caveavin/caveavin.github.io/issues/120))
-- After an update, the app could run with files of two versions. A version is now kept and given as a whole, and the files that are
-  no longer used are erased.
+- After an update, the app could run with files of two versions. A version is now kept and given as a whole, with its own files to read
+  photos, and the files that are no longer used are erased.
   ([#121](https://github.com/caveavin/caveavin.github.io/issues/121))
-- Saving the form while the photo of the front label was being prepared lost this photo.
+- Saving the form while the photo of the front label was being prepared lost this photo. The label of a lying bottle no longer has to be
+  read before the form can be saved, and a download that stopped ends after one minute.
   ([#122](https://github.com/caveavin/caveavin.github.io/issues/122))
 - A drinking window can no longer end before it starts.
   ([#123](https://github.com/caveavin/caveavin.github.io/issues/123))

@@ -96,7 +96,9 @@ A page never mixes the files of two versions, which could fail to start.
 - Opening the app looks for a new version. If it arrives within 3 seconds, it is given at once and the older ones are erased.
   Otherwise the version kept is given, the download goes on, and the new version is given the next time.
 - A version is only used once all its files are there. One that fails to arrive changes nothing.
-- The large files, which are the photo reader and `wines.txt`, are kept one by one the first time they are used.
+- The files kept are compared with those of the site: one that was changed or lost on the device is replaced too.
+- The large files, which are the photo reader and `wines.txt`, are kept one by one the first time they are used. Those of the photo
+  reader are [tied to the version given](labels.md#reading-the-photo-of-a-label) by their fingerprint.
 - If the device has no room left for a new version, the kept one is erased and the app comes from the network until there is room: an
   old version is not kept for ever, but the app does not open offline meanwhile.
 - After a deployment, the servers of GitHub can answer with old and new files for some minutes. A version downloaded then could mix

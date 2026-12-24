@@ -7,6 +7,7 @@
 No external network access: GitHub is replaced by a local server.
 """
 import base64
+import hashlib
 import json
 import os
 import shutil
@@ -684,6 +685,32 @@ def updates(browser):
         equal(page.js(shown), ['2', f'Version {VERSION}+2'])
         browser.wait("(caches.keys().then((names) => { window.names = names.filter((n) => n.startsWith('cave-a-vin-app-')); }), window.names?.length === 1)", 'a single version to be kept')
 
+        # A file changed on the device, whatever the reason, is replaced as well.
+        page.js("caches.keys().then((names) => caches.open(names.find((n) => n.startsWith('cave-a-vin-app-')))).then((c) => c.put('js/version.js', new Response(\"export const VERSION = 'x';\", { headers: { 'Content-Type': 'text/javascript' } }))).then(() => { window.changed = true; })")
+        browser.wait('window.changed', 'the file to be changed')
+        page.open(url)
+        equal(page.js(shown), ['2', f'Version {VERSION}+2'])
+
+        # The version given keeps its own files of the photo reader, whatever is published since.
+        characters = folder / 'app/ocr/vendor/characters.txt'
+        first = characters.read_bytes()
+
+        def characters_for(content):
+            page.js(f"window.got = null; fetch('ocr/vendor/characters.txt?{hashlib.sha256(content).hexdigest()}').then((r) => r.arrayBuffer()).then((bytes) => {{ window.got = String(bytes.byteLength); }})")
+            browser.wait('window.got', 'a file of the photo reader')
+            return int(page.js('return window.got')) - len(first)
+
+        kept = f"(caches.open('cave-a-vin-v1').then((c) => c.match('ocr/vendor/characters.txt')).then((r) => r?.arrayBuffer()).then((bytes) => {{ window.kept = (bytes?.byteLength ?? NaN) - {len(first)}; }}), window.kept)"
+        equal(characters_for(first), 0)
+        browser.wait(f'{kept} === 0', 'the file to be kept')
+        characters.write_bytes(first + b'new')
+        os.utime(characters, (time.time() + 60,) * 2)
+        equal([characters_for(first), characters_for(first + b'other')], [0, 3])
+        time.sleep(.5)
+        browser.wait(f'{kept} === 0', 'the right file to stay')
+        equal(characters_for(first + b'new'), 3)
+        browser.wait(f'{kept} === 3', 'the new file to be kept once a version needs it')
+
         # What earlier versions of the app kept file by file is erased, except the large files.
         page.js("caches.open('cave-a-vin-v1').then((c) => Promise.all(['js/main.js', 'js/removed.js', 'wines.txt'].map((f) => c.put(f, new Response('old'))))).then(() => { window.put = true; })")
         browser.wait('window.put', 'the files of an earlier version')
@@ -695,7 +722,7 @@ def updates(browser):
         browser.close_tab()
         time.sleep(1)  # the browser needs a moment to notice that the app is closed
         page.open(url)
-        browser.wait("(caches.open('cave-a-vin-v1').then((c) => c.keys()).then((all) => { window.left = all.map((r) => new URL(r.url).pathname).join(); }), window.left === '/wines.txt')", 'the old files to be erased')
+        browser.wait("(caches.open('cave-a-vin-v1').then((c) => c.keys()).then((all) => { window.left = all.map((r) => new URL(r.url).pathname).sort().join(); }), window.left === '/ocr/vendor/characters.txt,/wines.txt')", 'the old files to be erased')
 
         # Offline, the whole version is there, reader of photos included.
         site.close()
@@ -1085,9 +1112,35 @@ def back_label(browser):
 def label_photo(browser):
     folder = Path(tempfile.mkdtemp(prefix='cave-e2e-photo-'))
     shutil.copytree(ROOT / 'app', folder / 'app')
-    site = static(folder / 'app')
+    held, released = {'/ocr/vendor/recognition.onnx'}, threading.Event()
+    site = static(folder / 'app', lambda path: path.split('?')[0] in held and released.wait(60))
     page, url = Page(browser), f'http://localhost:{site.port}/'
+    lying = """const canvas = Object.assign(document.createElement('canvas'), { width: 1200, height: 900 }), c = canvas.getContext('2d');
+      c.fillStyle = '#222'; c.fillRect(0, 0, 1200, 900); c.translate(600, 450); c.rotate(WAY * Math.PI / 2); c.fillStyle = '#eee'; c.beginPath();
+      c.ellipse(0, -200, 270, 60, 0, Math.PI, 0); c.ellipse(0, 300, 270, 60, 0, 0, Math.PI, true); c.fill();
+      c.fillStyle = '#222'; c.textAlign = 'center'; c.font = '90px serif'; c.fillText('TAVEL', 0, 0); c.font = '70px serif'; c.fillText('2021', 0, 150);
+      canvas.toBlob((blob) => { const input = document.querySelectorAll('dialog input[type=file]')[1], data = new DataTransfer();
+        data.items.add(new File([blob], 'lying.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change')); });"""
+    # Upright, the vintage is low on this label, and nothing is as high.
+    dark = """((from) => { const c = document.querySelector('dialog .choice canvas'); if (!c) return false;
+      const { data } = c.getContext('2d').getImageData(c.width / 4, c.height * from, c.width / 2, c.height * 0.12);
+      return data.filter((v, i) => i % 4 === 0 && v < 100).length > 100; })"""
     try:
+        # Saving never waits for the reader, which can take minutes to arrive the first time: the photo is kept as it is.
+        page.open(url)
+        page.js("slot(0).click();" + lying.replace('WAY', '1'))
+        browser.wait(f"document.querySelector('dialog .choice')?.checkVisibility() && !{SAVE}.disabled", 'the photo to be ready before it is read')
+        equal(page.js("return [$('dialog .check input').checkVisibility(), $('dialog [name=name]').value]"), [True, ''])
+        page.js("$('dialog [name=name]').value = 'Vin couché'; press('Enregistrer')")
+        browser.wait("JSON.parse(localStorage.getItem('cave-a-vin')).photos?.length === 1", 'the photo to be kept')
+        released.set()
+        held.clear()
+
+        # From the screen of the wine, the label is shown at once too, then turned upright.
+        page.js("tab('list'); $('main .row').click(); press('Étiquette avant');" + lying.replace('WAY', '-1'))
+        browser.wait("document.querySelector('dialog .choice')?.checkVisibility()", 'the label to be shown')
+        browser.wait(f"{dark}(0.72) && !{dark}(0.16) && !document.querySelector('dialog [role=status]').textContent", 'the label to be turned', 60)
+        page.js("localStorage.clear()")
         page.open(url)
         page.js("localStorage.setItem('secret', 'x')")
         # Each button opens its own field, and only the first one asks for the camera.
@@ -1111,20 +1164,11 @@ def label_photo(browser):
         # The label of a lying bottle is read and shown upright, whichever way it lies.
         for way in (1, -1):
             page.js("$('dialog').close(); slot(0).click()")
-            page.js("""const canvas = Object.assign(document.createElement('canvas'), { width: 1200, height: 900 }), c = canvas.getContext('2d');
-              c.fillStyle = '#222'; c.fillRect(0, 0, 1200, 900); c.translate(600, 450); c.rotate(WAY * Math.PI / 2); c.fillStyle = '#eee'; c.beginPath();
-              c.ellipse(0, -200, 270, 60, 0, Math.PI, 0); c.ellipse(0, 300, 270, 60, 0, 0, Math.PI, true); c.fill();
-              c.fillStyle = '#222'; c.textAlign = 'center'; c.font = '90px serif'; c.fillText('TAVEL', 0, 0); c.font = '70px serif'; c.fillText('2021', 0, 150);
-              canvas.toBlob((blob) => { const input = document.querySelectorAll('dialog input[type=file]')[1], data = new DataTransfer();
-                data.items.add(new File([blob], 'lying.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change')); });""".replace('WAY', str(way)))
+            page.js(lying.replace('WAY', str(way)))
             browser.wait(f"{STATUS}.startsWith('Champs remplis')", 'the lying label to be read', 60)
             equal(page.js("const f = $('dialog form').elements; return [f.appellation.value, f.vintage.value]"), ['Tavel', '2021'])
             equal(page.js("return [...document.querySelectorAll('dialog .choice button')].map((b) => [title(b), b.getAttribute('aria-pressed')])"), [['Étiquette à plat', 'true'], ['Photo entière', 'false']])
-            # Upright, the vintage is low on this label, and nothing is as high.
-            equal(page.js("""const c = $('dialog .photo canvas'), dark = (from) => {
-              const { data } = c.getContext('2d').getImageData(c.width / 4, c.height * from, c.width / 2, c.height * 0.12);
-              return data.filter((v, i) => i % 4 === 0 && v < 100).length > 100; };
-              return [dark(0.72), dark(0.16)]"""), [True, False])
+            equal(page.js(f'return [{dark}(0.72), {dark}(0.16)]'), [True, False])
 
         # Wines of the reference list are suggested, from a photo or while typing. Only a tap fills in the form.
         rows = "[...document.querySelectorAll('.suggestions:not([hidden]) .row')]"
@@ -1159,7 +1203,9 @@ def label_photo(browser):
         # A file that is not the expected one is refused.
         with (folder / 'app/ocr/vendor/ort.js').open('a') as file:
             file.write('// altered')
-        page.open(url)  # now through the service worker, which asks again for every file
+        page.open(url)
+        page.js("caches.open('cave-a-vin-v1').then((c) => c.delete('ocr/vendor/ort.js')).then((found) => { window.gone = found; })")
+        browser.wait('window.gone', 'the right file to be forgotten')
         page.js(PHOTO + "slot(0).click(); photo([['TAVEL', 90]])")
         browser.wait(f"{STATUS}.includes('pas celui attendu')", 'the altered file to be refused')
 

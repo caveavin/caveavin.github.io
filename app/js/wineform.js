@@ -108,13 +108,15 @@ export function openWineForm({ title, current, before = [], known = [], scan = f
   scan && photoButtons(async (file, say) => {
     say(t('label.reading'));
     keeping.hidden = true;
-    let flat = null;
+    let upright = null;
     if (keep) {
-      flat = await unsaved(choice.node, () => choice.offer(file));
+      const flat = await unsaved(choice.node, () => choice.offer(file));
       kept.checked = true;
       choice.node.hidden = keeping.hidden = back.node.hidden = false;
+      upright = await flat?.turn?.();
+      if (!form.isConnected) return; // saved meanwhile
     }
-    const lines = mend(flat?.lines ?? await readPhoto(file));
+    const lines = mend(upright?.lines ?? await readPhoto(file));
     if (!form.isConnected) return;
     const filled = labels.front(lines, keep);
     propose(lines);

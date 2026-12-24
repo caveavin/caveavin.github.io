@@ -92,12 +92,15 @@ function openPhoto(wineId, side, back) {
   confirm.hidden = true;
   const buttons = photoButtons(async (chosen, say) => {
     confirm.hidden = true;
-    const flat = await choice.offer(chosen, () => say(t('label.reading')));
+    const flat = await choice.offer(chosen);
     read.hidden = status.hidden = true; // they are about the previous photo
-    say('');
     if (!flat) return void await save(); // nothing to choose, and the wine shows it
     current?.remove();
     choice.node.hidden = confirm.hidden = false;
+    if (!flat.turn) return;
+    say(t('label.reading'));
+    await flat.turn();
+    say('');
   });
   const current = file ? el('div', { className: 'photos whole' }, showPhoto(file)) : null;
   const status = el('p', { className: 'help' });
