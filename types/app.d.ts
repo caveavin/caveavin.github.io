@@ -13,16 +13,20 @@ interface BottleDetails {
   color: string; grapes?: Grape[] | null;
   /** The town of the estate, and what the wine goes with. */
   town?: string | null; pairings?: string | null;
+  /** In % of the volume. */
+  alcohol?: number | null;
+  /** What the bottle contains, in cl. */
+  size?: number | null;
 }
 
 /** What the bottles of a wine have in common. */
-type WineDetails = Omit<BottleDetails, 'price' | 'notes'>;
+type WineDetails = Omit<BottleDetails, 'price' | 'notes' | 'size'>;
 
 interface Wine extends WineDetails { id: string; notes: string; updatedAt: string }
 
 /** A bottle as saved: its name, vintage... are those of its wine. */
 interface Bottle {
-  id: string; wineId: string; price: number | null; notes: string; position: Position | null; updatedAt: string;
+  id: string; wineId: string; price: number | null; size?: number | null; notes: string; position: Position | null; updatedAt: string;
   /** When it left the cellar: drunk, or given away if "given" is true. */
   consumedAt?: string; given?: boolean; givenTo?: string; occasion?: string; rating?: number | null; comment?: string; deletedAt?: string;
 }
@@ -33,7 +37,7 @@ interface BottleView extends Bottle, WineDetails { wineNotes: string }
 interface WineView { wine: Wine; stock: BottleView[]; drunk: BottleView[]; given: BottleView[] }
 
 /** A wine to buy. "price" is the maximum price. */
-interface Wish extends Omit<BottleDetails, 'drinkFrom' | 'drinkTo' | 'grapes' | 'town' | 'pairings'> {
+interface Wish extends Omit<BottleDetails, 'drinkFrom' | 'drinkTo' | 'grapes' | 'town' | 'pairings' | 'alcohol' | 'size'> {
   id: string; where: string; quantity: number; updatedAt: string; deletedAt?: string;
 }
 

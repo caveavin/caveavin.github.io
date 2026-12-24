@@ -1,11 +1,11 @@
 // Bottom sheets: records, forms, choices and confirmations.
 import { cap, givenTag, group, icon, iconButton, row, rowText, starRating } from './components.js';
-import { album, attempt, cellarLabel, compareNames, errorText, FIRST, formatDate, formatGrapes, formatPrice, formatRating, label, place, store, syncer, tried, ui } from './context.js';
+import { album, attempt, cellarLabel, compareNames, errorText, FIRST, formatDate, formatGrapes, formatAlcohol, formatPrice, formatSize, formatVolume, formatRating, label, place, store, syncer, tried, ui } from './context.js';
 import { $, button, closeDialog, compact, el, showDialog, toast } from './dom.js';
 import { t } from './i18n.js';
 import { estimate } from './aging.js';
 import { GRAPES } from './grapes.js';
-import { readDetails } from './details.js';
+import { readDetails, withFigures } from './details.js';
 import { mend, readLabel } from './label.js';
 import * as cave from './model.js';
 import { flatten, picture, readPhoto, reduce } from './photo.js';
@@ -165,6 +165,7 @@ export function openWine(id) {
       [t('bottle.grapes'), formatGrapes(wine)],
       [t('bottle.pairings'), wine.pairings],
       [t('bottle.town'), wine.town],
+      [t('bottle.alcohol'), wine.alcohol != null && formatAlcohol(wine.alcohol)],
       [t('wine.average'), average && t('wine.averageValue', formatRating(average.value), average.count)],
       [t('wine.notes'), wine.notes],
     ]),
@@ -172,7 +173,7 @@ export function openWine(id) {
     button(stock.length ? t('wish.add') : t('wine.wishAgain'), () => openWishForm(null, wine), stock.length ? 'tonal wide' : 'primary wide'),
     stock.length > 0 && el('h3', { textContent: t('header.count', stock.length) }),
     stock.length > 0 && group(...stock.map((b) => el('button', { type: 'button', className: 'row bottle', onclick: () => openBottle(b) },
-      cap(b), rowText(place(b.position), [b.price != null && formatPrice(b.price), b.notes].filter(Boolean).join(' · '))))),
+      cap(b), rowText(place(b.position), [b.size != null && formatSize(b.size), b.price != null && formatPrice(b.price), b.notes].filter(Boolean).join(' · '))))),
     gone.length > 0 && el('h3', { textContent: t('history.gone') }),
     gone.length > 0 && group(...gone.map((b) => el('button', { type: 'button', className: 'row drunk', onclick: () => openGone(b) },
       cap(b), rowText(formatDate(b.consumedAt ?? '', true), [b.givenTo, b.occasion, b.comment].filter(Boolean).join(' · ')), b.given ? givenTag() : starRating(b)))),
@@ -314,8 +315,9 @@ function photoChoice() {
  */
 const readBack = async (photo, whole = null) => {
   const lines = mend(await readPhoto(new Blob([photo])));
-  const useful = Object.values(readDetails(lines)).some((value) => (Array.isArray(value) ? value.length : value));
-  return useful || !whole ? lines : mend(await readPhoto(whole));
+  // Such a sticker may well give the alcohol content and the size, and nothing else.
+  const useful = Object.entries(readDetails(lines)).some(([name, value]) => !['alcohol', 'size'].includes(name) && (Array.isArray(value) ? value.length : value));
+  return useful || !whole ? lines : withFigures(mend(await readPhoto(whole)), lines);
 };
 
 /** @param {(lines: LabelLine[]) => string} use what to do with its text, or with none. Returns what to say about it */
@@ -372,14 +374,15 @@ async function savePhoto(cellar, wineId, side, bytes) {
 
 // What a label adds to a wine: nothing that is already known is replaced.
 /**
- * @param {{ grapes?: unknown, drinkFrom: number | null, drinkTo: number | null, town?: string | null, pairings?: string | null }} wine
+ * @param {{ grapes?: unknown, drinkFrom: number | null, drinkTo: number | null, town?: string | null, pairings?: string | null, alcohol?: number | null }} wine
  * @param {ReturnType<typeof readDetails>} found
  */
-const missing = (wine, { grapes, drinkFrom, drinkTo, town, pairings }) => ({
+const missing = (wine, { grapes, drinkFrom, drinkTo, town, pairings, alcohol }) => ({
   ...(grapes.length && !cave.grapesOf(wine).length && { grapes }),
   ...((drinkFrom || drinkTo) && !wine.drinkFrom && !wine.drinkTo && { drinkFrom, drinkTo }),
   ...(town && !wine.town && { town }),
   ...(pairings && !wine.pairings && { pairings }),
+  ...(alcohol && !wine.alcohol && { alcohol }),
 });
 
 /**
@@ -414,6 +417,7 @@ export function openGone(bottle) {
       [t('gift.to'), bottle.givenTo],
       [t('gone.occasion'), bottle.occasion],
       [t('drink.comment'), bottle.comment],
+      [t('bottle.size'), bottle.size != null && formatSize(bottle.size)],
       [t('bottle.price'), bottle.price != null && formatPrice(bottle.price)],
       [t('bottle.notes'), bottle.notes],
     ]),
@@ -437,6 +441,8 @@ export function openBottle(bottle) {
     [t('bottle.grapes'), formatGrapes(bottle)],
     [t('bottle.pairings'), bottle.pairings],
     [t('bottle.town'), bottle.town],
+    [t('bottle.alcohol'), bottle.alcohol != null && formatAlcohol(bottle.alcohol)],
+    [t('bottle.size'), bottle.size != null && formatSize(bottle.size)],
     [t('bottle.price'), bottle.price != null && formatPrice(bottle.price)],
     [t('bottle.notes'), bottle.notes],
     [t('wine.notes'), bottle.wineNotes],
@@ -575,7 +581,10 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
     for (const side of [read.back, read.front]) {
       const [drinkFrom, drinkTo] = ['drinkFrom', 'drinkTo'].map((name) => Number(field(name).value) || null);
       const found = readDetails(side, { vintage: Number(field('vintage').value) || null, color: field('color').value });
-      const { grapes: varieties, ...values } = Object.fromEntries(Object.entries(missing({ grapes: grapes.read(), drinkFrom, drinkTo, town: field('town').value, pairings: field('pairings').value }, found)).filter(([name]) => !corrected.has(name)));
+      const { grapes: varieties, ...values } = Object.fromEntries(Object.entries({
+        ...missing({ grapes: grapes.read(), drinkFrom, drinkTo, town: field('town').value, pairings: field('pairings').value, alcohol: Number(field('alcohol').value) }, found),
+        ...(found.size && !field('size').value && { size: found.size }),
+      }).filter(([name]) => !corrected.has(name)));
       undated ||= found.undated;
       if (varieties) {
         grapes.show({ grapes: varieties });
@@ -670,14 +679,14 @@ function openWineForm({ title, current, before = [], known = [], scan = false, k
     grapes.show(wine);
     if (cave.grapesOf(wine).length) hidden.open = true;
     // What the labels say completes what is known of this wine.
-    completed = {};
+    completed = completed.size && same('size') ? { size: completed.size } : {}; // this one is not about the wine
     corrected.clear();
     if (read.front.length || read.back.length) complete();
   };
-  /** @param {Partial<Record<keyof WineDetails, any>>} values */
+  /** @param {Partial<Record<keyof BottleDetails, any>>} values */
   const set = (values) => {
     for (const [name, value] of Object.entries(values)) field(name).value = value;
-    if (values.producer || values.appellation || COMPLETED.some((name) => values[name])) hidden.open = true;
+    if (values.producer || values.appellation || values.size || COMPLETED.some((name) => values[name])) hidden.open = true;
   };
   // Wines of the reference list, close to what was read or typed. Only a tap fills in the form.
   let latest = 0;
@@ -758,10 +767,12 @@ function photoButtons(work) {
 }
 
 /** @type {(keyof WineDetails)[]} */
-const COMPLETED = ['drinkFrom', 'drinkTo', 'town', 'pairings']; // from a label, besides the grape varieties
+const COMPLETED = ['drinkFrom', 'drinkTo', 'town', 'pairings', 'alcohol']; // from a label, besides the grape varieties
 /** @type {(keyof WineDetails)[]} */
 const WINE_FIELDS = ['name', 'color', 'vintage', 'producer', 'appellation', ...COMPLETED];
 const YEAR = { min: 1800, max: 2200, inputMode: 'numeric' };
+const ALCOHOL = { min: 0, max: 100, step: 'any', inputMode: 'decimal' };
+const SIZE = { min: 1, max: 3000, step: 'any', inputMode: 'decimal' };
 const PRICE = { min: 0, step: '0.01', inputMode: 'decimal' };
 
 /** @param {Record<string, any>} current */
@@ -862,13 +873,22 @@ function grapePicker(wine) {
  * @param {ReturnType<typeof inputs>} input
  * @param {Node} grapes
  */
-const wineFields = (input, grapes) => [grapes, windowFields(input), input('pairings', t('bottle.pairings')), input('town', t('bottle.town'))];
+const wineFields = (input, grapes) => [grapes, windowFields(input), input('pairings', t('bottle.pairings')), input('town', t('bottle.town')), input('alcohol', t('bottle.alcoholInput'), 'number', ALCOHOL)];
+// The usual sizes are one tap away, any other one can be typed.
+/** @param {ReturnType<typeof inputs>} input */
+function sizeField(input) {
+  const field = input('size', t('bottle.sizeInput'), 'number', SIZE);
+  const typed = /** @type {HTMLInputElement} */ (field.querySelector('input'));
+  return el('div', { className: 'size' }, field, el('div', { className: 'choices' },
+    ...cave.SIZES.map((size) => button(formatVolume(size), () => { typed.value = String(size); }, 'chip'))));
+}
 /**
  * @param {ReturnType<typeof inputs>} input
  * @param {Node} grapes
  */
 const bottleDetails = (input, grapes) => [
   ...wineFields(input, grapes),
+  sizeField(input),
   input('price', t('bottle.priceInput'), 'number', PRICE),
 ];
 
@@ -890,7 +910,7 @@ export function openForm(bottle, position = null) {
     keep: !bottle,
     quantity: !bottle,
     more: bottleDetails,
-    details: ['grapes', 'price', ...COMPLETED],
+    details: ['grapes', 'price', 'size', ...COMPLETED],
     after: others.length ? el('label', { className: 'check' },
       el('input', { type: 'checkbox', name: 'all', checked: true, onchange: onlyThisBottle }),
       el('span', { textContent: t('form.identical', others.length, others.filter((b) => b.consumedAt).length) })) : null,

@@ -12,10 +12,11 @@ export const FORMAT = 2;
 const MIGRATIONS = { 1: createWines };
 
 export const COLORS = ['rouge', 'blanc', 'rose', 'bulles', 'autre']; // stored values, translated by the interface
+export const SIZES = [37.5, 50, 75, 150]; // usual bottles, in cl
 export const LEVELS = 4;
 export const MAX_CAPACITY = 20;
 const TEXT_FIELDS = ['name', 'producer', 'appellation', 'notes'];
-const NUMBER_FIELDS = ['vintage', 'price', 'drinkFrom', 'drinkTo'];
+const NUMBER_FIELDS = ['vintage', 'price', 'drinkFrom', 'drinkTo', 'alcohol', 'size'];
 // What makes two bottles the same wine.
 const WINE_KEY = ['name', 'vintage', 'color', 'producer', 'appellation'];
 
@@ -63,8 +64,8 @@ const storedAt = (state, shelfId, level, slot) => stored(state).find(
 function describe(state, bottles) {
   const byId = new Map(state.wines.map((wine) => [wine.id, wine]));
   return bottles.map((bottle) => {
-    const { name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes, town, pairings, notes } = /** @type {Wine} */ (byId.get(bottle.wineId));
-    return { ...bottle, name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes, town, pairings, wineNotes: notes };
+    const { name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes, town, pairings, alcohol, notes } = /** @type {Wine} */ (byId.get(bottle.wineId));
+    return { ...bottle, name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes, town, pairings, alcohol, wineNotes: notes };
   });
 }
 
@@ -199,7 +200,7 @@ export function addBottles(state, fields, quantity = 1, from = null, read = []) 
   /** @type {Bottle[]} */
   const added = [];
   for (let i = 0; i < quantity; i++) {
-    const bottle = { id: newId(), wineId, price: data.price, notes: data.notes, position: slots[i] ?? null, updatedAt: now() };
+    const bottle = { id: newId(), wineId, price: data.price, ...(data.size != null && { size: data.size }), notes: data.notes, position: slots[i] ?? null, updatedAt: now() };
     state.bottles.push(bottle);
     added.push(bottle);
   }
@@ -214,7 +215,7 @@ const wineKey = (wine) => WINE_KEY.map((field) => fold(wine[field] ?? '').trim()
 const wineId = (wine) => `wine/${wineKey(wine)}`;
 
 /** @param {BottleDetails} data */
-const wineDetails = ({ name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes, town, pairings }) => ({ name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes, town, pairings });
+const wineDetails = ({ name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes, town, pairings, alcohol }) => ({ name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes, town, pairings, alcohol });
 
 /**
  * @param {Cellar} state
@@ -246,7 +247,7 @@ const completed = (known, data) => {
   const [drinkFrom, drinkTo] = [data.drinkFrom ?? known.drinkFrom, data.drinkTo ?? known.drinkTo];
   // A new year that contradicts the other one replaces both.
   const years = drinkFrom && drinkTo && drinkFrom > drinkTo ? { drinkFrom: data.drinkFrom, drinkTo: data.drinkTo } : { drinkFrom, drinkTo };
-  return { ...years, grapes: data.grapes ?? known.grapes, town: data.town ?? known.town, pairings: data.pairings ?? known.pairings };
+  return { ...years, grapes: data.grapes ?? known.grapes, town: data.town ?? known.town, pairings: data.pairings ?? known.pairings, alcohol: data.alcohol ?? known.alcohol };
 };
 
 // The known wine with these details, or a new one. The other details complete or replace the known ones.
@@ -269,8 +270,8 @@ function wineFor(state, data, read = []) {
   }
   // The id may belong to a wine that was renamed since.
   const id = state.wines.some((w) => w.id === wineId(data)) ? newId() : wineId(data);
-  const { grapes, town, pairings, ...details } = wineDetails(data);
-  const wine = { id, ...details, ...(grapes && { grapes }), ...(town && { town }), ...(pairings && { pairings }), notes: '', updatedAt: now() };
+  const { grapes, town, pairings, alcohol, ...details } = wineDetails(data);
+  const wine = { id, ...details, ...(grapes && { grapes }), ...(town && { town }), ...(pairings && { pairings }), ...(alcohol != null && { alcohol }), notes: '', updatedAt: now() };
   state.wines.push(wine);
   return wine;
 }
@@ -307,7 +308,8 @@ export function updateWine(state, id, fields) {
  */
 export const identical = (state, id) => bottlesOf(state, findBottle(state, id).wineId).filter((b) => b.id !== id);
 
-// With "all", the wine is corrected for all its bottles, and a new price or new notes are copied to them.
+// With "all", the wine is corrected for all its bottles, and a new price or new notes are copied to them,
+// but not the size: a magnum stays a magnum.
 // Without it, only this bottle changes: with other details, it leaves its wine for another one.
 /**
  * @param {Cellar} state
@@ -319,7 +321,8 @@ export function updateBottle(state, id, fields, all = false) {
   const wine = findWine(state, bottle.wineId);
   const others = identical(state, id);
   const data = clean({ ...wineDetails({ ...wine, price: null }), ...fields });
-  const changes = assign(bottle, { price: data.price, notes: data.notes });
+  const changes = assign(bottle, { price: data.price, size: data.size, notes: data.notes });
+  delete changes.size;
   if (all || !others.length) updateWine(state, wine.id, { ...wineDetails(data), notes: wine.notes });
   else if (wineKey(data) !== wineKey(wine)) assign(bottle, { wineId: wineFor(state, data).id });
   if (all) for (const other of others) assign(other, changes);
@@ -838,14 +841,14 @@ export function parseBackup(text) {
   const known = new Set();
   for (const w of data.wines) {
     if (!isId(w?.id) || !isDate(w.updatedAt) || typeof w.name !== 'string' || !COLORS.includes(w.color)) fail();
-    if (!hasNumbers(w, ['vintage', 'drinkFrom', 'drinkTo'])) fail();
+    if (!hasNumbers(w, ['vintage', 'drinkFrom', 'drinkTo', 'alcohol'])) fail();
     known.add(w.id);
   }
   for (const b of data.bottles) {
     if (!isId(b?.id) || !isDate(b.updatedAt) || (b.consumedAt && !isDate(b.consumedAt)) || !known.has(b.wineId)) fail();
     const p = b.position;
     if (p && !(isId(p.shelfId) && Number.isInteger(p.level) && Number.isInteger(p.slot))) fail();
-    if (!hasNumbers(b, ['price'])) fail();
+    if (!hasNumbers(b, ['price', 'size'])) fail();
   }
   if (data.wishes !== undefined && !Array.isArray(data.wishes)) fail();
   for (const w of data.wishes ?? []) {
@@ -922,6 +925,8 @@ function clean(fields) {
     const value = fields[key];
     data[key] = value === '' || value == null || !Number.isFinite(Number(value)) ? null : Number(value);
   }
+  if (data.alcohol < 0 || data.alcohol > 100) data.alcohol = null;
+  if (data.size <= 0) data.size = null;
   data.color = COLORS.includes(String(fields.color)) ? fields.color : 'autre';
   data.grapes = cleanGrapes(fields.grapes);
   for (const key of ['town', 'pairings']) data[key] = String(fields[key] ?? '').trim() || null;

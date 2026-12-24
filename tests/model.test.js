@@ -109,6 +109,27 @@ await test('town and food pairings: optional, shared by the bottles of a wine, a
   cave.updateWine(c, c.wines[0].id, { ...wine, town: '', pairings: 'Gibier' });
   equal([c.wines[0].town, c.wines[0].pairings], [null, 'Gibier']);
 });
+await test('the alcohol content belongs to the wine, and the size to each bottle', () => {
+  const c = cave.createCellar(1, 8);
+  const [plain] = cave.addBottles(c, { ...wine, alcohol: '', size: '' });
+  equal(['alcohol' in c.wines[0], 'size' in plain], [false, false]);
+  const [magnum] = cave.addBottles(c, { ...wine, alcohol: '13.5', size: '150' });
+  equal([c.wines.length, c.wines[0].alcohol, cave.stock(c).map((b) => [b.alcohol, b.size ?? null])], [1, 13.5, [[13.5, null], [13.5, 150]]]);
+  // What is read on a label does not replace it, and an empty field does not erase it.
+  cave.addBottles(c, { ...wine, alcohol: 14, size: 75 }, 1, null, ['alcohol', 'size']);
+  cave.addBottles(c, wine);
+  equal([c.wines[0].alcohol, c.bottles.map((b) => b.size ?? null)], [13.5, [null, 150, 75, null]]);
+  // A new price is copied to the other bottles, but not a new size.
+  cave.updateBottle(c, plain.id, { ...wine, alcohol: 13.5, size: 75, price: 30 }, true);
+  equal(c.bottles.map((b) => [b.price, b.size ?? null]), [[30, 75], [30, 150], [30, 75], [30, null]]);
+  cave.updateBottle(c, plain.id, { ...wine, alcohol: 13.5, size: 37.5, price: 30 });
+  equal([plain.size, magnum.size], [37.5, 150]);
+  const copy = cave.parseBackup(JSON.stringify(cave.backup(c)));
+  equal([copy.wines[0].alcohol, copy.bottles[1].size], [13.5, 150]);
+  // What makes no sense is not saved.
+  const [odd] = cave.addBottles(c, { name: 'Autre', color: 'rouge', alcohol: 'x', size: '-3' });
+  equal(['alcohol' in cave.findWine(c, odd.wineId), 'size' in odd], [false, false]);
+});
 await test('what is read on a label never replaces what is known of a wine', () => {
   const c = cave.createCellar(1, 8);
   const known = { ...wine, grapes: [{ name: 'Syrah', percent: 100 }], drinkFrom: 2028, drinkTo: 2035 };

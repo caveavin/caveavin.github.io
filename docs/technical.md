@@ -102,6 +102,8 @@ The local copy, the exports and the shared `cave.json` file use the same format,
   keep it without showing it. What is not valid in it is ignored.
 - A wine can have `town`, the one of the estate, and `pairings`. They are optional: versions before 0.15 keep them without showing
   them.
+- A wine can have `alcohol`, in % of the volume, and a bottle can have `size`, in cl: the same wine can be in the cellar in several
+  sizes. They are optional: versions before 0.16 keep them without showing them. A missing size is unknown, not 75 cl.
 - A drunk bottle has `consumedAt`, and optionally `rating` (1 to 5), `comment` and `occasion`. A day chosen by the person, other than today,
   is saved at noon in UTC: devices show the same day from UTC-12 to UTC+11.
 - A bottle given away has the same fields and `"given": true`, and optionally `givenTo`. Versions before 0.15 show it as
@@ -112,7 +114,7 @@ The local copy, the exports and the shared `cave.json` file use the same format,
 - A named cellar also has `"cellar": { "id", "name", "updatedAt" }`, and `deletedAt` once deleted. The first cellar only
   gets this section when it is renamed.
 - The first cellar can have a `wishes` section, the wishlist for all the cellars. Each wine has `id`, `updatedAt`, the
-  fields of the add form except the drinking window, grape varieties, town and pairings, then `where` and `quantity`. `price` is the maximum price.
+  fields of the add form except the drinking window, grape varieties, town, pairings, alcohol content and size, then `where` and `quantity`. `price` is the maximum price.
 - A cellar can have a `photos` section. Each record is a side of a wine: `id`, `wineId`, `side` (`front` or `back`), `updatedAt`, and
   `file`, the SHA-256 fingerprint of the photo, or `deletedAt`. Versions before 0.14 keep it without showing it.
 
@@ -213,7 +215,8 @@ as "Les Teurons" is more useful as the name of the wine.
   word that is also a variety, such as "baroque", or a word that is only close to one, such as a first name, needs a percentage or
   an announced list. The alcohol content is not a percentage of a variety. A duration is counted from the vintage.
 - `details.js` completes it with the town of the estate, from an address, and the food pairings. The address of a merchant or a
-  bottler is left out. A pairing needs the name of a food: "goes with your best moments" is not one, nor are tasting notes.
+  bottler is left out. The alcohol content needs "alc" or "vol" next to it, and only a usual size of bottle is accepted. Two values that
+  disagree give nothing. A pairing needs the name of a food: "goes with your best moments" is not one, nor are tasting notes.
 - The back label is read once cropped, as its text is small. If nothing useful is found, the whole photo is read: on a dark label,
   only a sticker may have been cropped.
 - What is read only fills in empty fields. `addBottles` is told which fields come from a label and were not changed by hand: they

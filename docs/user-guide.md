@@ -81,8 +81,8 @@ Update every device before creating a cellar: an older version of the app only s
   "Add the back label" then takes a second photo, kept with the wine. The first time, about 32 MB are downloaded: prefer Wi-Fi. Afterwards, photos
   are also read without a connection: read a first one before going down to the cellar, and
   another one if the app asks for it after an update.
-- **Other details on the labels**: the grape varieties, how long to keep the wine, the food pairings and the town of the estate
-  are read too, in French or English, on the front label and on the back one: tap "Add the back label" after the first photo. They
+- **Other details on the labels**: the grape varieties, how long to keep the wine, the food pairings, the town of the estate, the
+  alcohol content and the size of the bottle are read too, in French or English, on the front label and on the back one: tap "Add the back label" after the first photo. They
   fill in "More details" only where it is empty, and never replace what is already recorded for this wine: always check them. A duration, such as "keep 5 to 10 years", is counted from the
   vintage: for a 2020, drink from 2025 and before 2030. The town of a merchant or a bottler is left out.
   The name, estate, appellation, vintage and color are never taken from the back label.
@@ -118,9 +118,11 @@ Bottles with the same name, vintage, color, estate and appellation belong to the
 its bottles, in the cellar or gone, and its average rating. From a bottle, use "See the wine".
 
 - **Common to all the bottles**: the name, vintage, color, estate, appellation, grape varieties, drinking window, food
-  pairings, town and "Notes about the wine".
+  pairings, town, alcohol content and "Notes about the wine".
   Tap "Edit" in the wine to change them everywhere.
-- **Specific to each bottle**: the slot, price, notes, rating, impressions and occasion.
+- **Specific to each bottle**: the slot, size, price, notes, rating, impressions and occasion.
+- **Size**: a bottle and a magnum of the same wine stay together. Tap a usual size, or type another one in cl. Bottles recorded
+  before version 0.16 have none until you fill it in. The size is never copied to the other bottles: fill it in for each of them.
 - **Bring two wines together**: if the same wine was typed in two ways, edit one of them to match the other.
 - **Photos of the labels**: tap "Front label" or "Back label" in the wine to add a photo, see it larger, replace it or delete
   it. The app keeps a smaller copy, without the place and date recorded by the phone.
