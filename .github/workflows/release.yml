@@ -1,23 +1,40 @@
 name: Release
 
+# From the button "Run workflow", which creates the tag, or from a tag pushed with git.
 on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to publish, as in package.json (for example 0.18.0)
+        required: true
+        type: string
   push:
     tags: ['v*']
 
 permissions:
   contents: read
 
+env:
+  TAG: ${{ github.event_name == 'push' && github.ref_name || format('v{0}', inputs.version) }}
+
 jobs:
   # Runs third-party tools, so it can only read the repository.
   verify:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    env:
-      TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: python3 scripts/version.py --check "$TAG"
+      - name: Check that the version is not published yet
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          found=$(git ls-remote origin "refs/tags/$TAG")
+          if [ -n "$found" ]; then
+            echo "::error::The tag $TAG already exists."
+            exit 1
+          fi
       - run: npm ci --ignore-scripts
       - run: npm run check
       - run: python3 scripts/vendor.py
@@ -31,8 +48,11 @@ jobs:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: python3 scripts/version.py --notes > "$RUNNER_TEMP/notes.md"
-      - run: gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+      # Without a pushed tag, GitHub creates it on the commit that was just checked.
+      - if: github.event_name == 'workflow_dispatch'
+        run: gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+      - if: github.event_name == 'push'
+        run: gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"

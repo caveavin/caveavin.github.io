@@ -9,6 +9,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 - When a browser stops answering during the tests, their log tells whether its driver or the page is concerned.
   ([#136](https://github.com/caveavin/caveavin.github.io/issues/136))
+- A version is published with a button on GitHub, also from a phone.
+  ([#137](https://github.com/caveavin/caveavin.github.io/issues/137))
 
 ## 0.17.0 - 2026-12-24
 

@@ -32,7 +32,7 @@ The interface is only exercised by the end-to-end tests, and is not measured.
 | `ci.yml` | Push to `main`, pull request | Checks versions, code (ESLint and types) and unit tests |
 | `chrome.yml`, `firefox.yml` | Push to `main`, pull request | Run the end-to-end tests in one browser, on Linux, with the steps of `.github/actions/e2e` |
 | `safari.yml` | Push to `main`, manual | The same on macOS. GitHub gives one badge per workflow, and the README shows these three |
-| `release.yml` | `v*` tag | Checks versions, code and unit tests, then creates the GitHub release |
+| `release.yml` | Manual from `main`, `v*` tag | Checks versions, code and unit tests, then creates the GitHub release, and its tag if it was started by hand |
 | `pages.yml` | Manual | Runs the tests, then deploys to GitHub Pages |
 
 CodeQL also analyzes the code on each pull request and every week. It is set up in the repository settings, without a file.
