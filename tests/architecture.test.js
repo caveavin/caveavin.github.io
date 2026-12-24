@@ -1,5 +1,5 @@
 // Keeps the structure described in docs/technical.md: a broken rule fails here instead of slowly spreading.
-import { equal, read, test } from './harness.js';
+import { equal, read, readBytes, test } from './harness.js';
 import { modules } from './modules.js';
 
 const graph = await modules();
@@ -44,9 +44,14 @@ await test('no module interprets text as HTML or code', async () => {
   }
 });
 await test('every module is available offline', async () => {
-  const source = await read('../app/sw.js');
-  const cached = [...source.match(/\[('aging'.*?)\]/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
-  equal(cached.sort(), [...graph.keys()].map(name).sort());
+  const files = JSON.parse(await read('../app/files.json'));
+  equal(files.filter((file) => file.startsWith('js/')).sort(), [...graph.keys()].sort());
+  // So is everything the page uses, and each file exists: with one missing, the app would never be updated.
+  const page = [...(await read('../app/index.html')).matchAll(/(?:href|src)="([^":]+)"/g)].map((m) => m[1]);
+  const icons = JSON.parse(await read('../app/manifest.webmanifest')).icons.map(({ src }) => src);
+  for (const file of ['index.html', ...page, ...icons, 'ocr/frame.html', 'ocr/reader.js']) equal([file, files.includes(file)], [file, true]);
+  for (const file of files) equal([file, (await readBytes(`../app/${file}`)).byteLength > 0], [file, true]);
+  equal(new Set(files).size, files.length);
 });
 await test('the Content-Security-Policy stays strict', async () => {
   const policy = (await read('../app/index.html')).match(/Content-Security-Policy" content="([^"]+)"/)[1];

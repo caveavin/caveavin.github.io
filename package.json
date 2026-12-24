@@ -8,7 +8,7 @@
   "scripts": {
     "start": "python3 -m http.server 8000 --bind 127.0.0.1",
     "lint": "eslint .",
-    "types": "tsc",
+    "types": "tsc && tsc -p tsconfig.sw.json",
     "check": "npm run lint && npm run types",
     "test": "node tests/all.js",
     "test:e2e": "python3 tests/e2e/run.py"

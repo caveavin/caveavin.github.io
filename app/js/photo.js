@@ -141,11 +141,6 @@ export async function flatten(file, reading) {
 /** @param {ArrayBuffer} bytes */
 export const picture = async (bytes) => (await draw(new Blob([bytes]), KEPT_SIDE)).canvas;
 
-// The small files of the reader follow each update of the app, like its modules: offline, two versions must not be mixed.
-export function refreshReader() {
-  if (navigator.serviceWorker?.controller) for (const name of ['frame.html', 'reader.js']) download(name).catch(() => {});
-}
-
 // What comes out of the sandbox is checked like any input.
 /** @param {any} answer */
 export function checkLines(answer) {
@@ -160,8 +155,7 @@ export function checkLines(answer) {
  * @returns {Promise<LabelLine[]>}
  */
 async function readPixels(image) {
-  // The frame is only downloaded here to be kept by the service worker, for the next photos without a connection.
-  const [, reader, ...files] = await Promise.all([download('frame.html'),
+  const [reader, ...files] = await Promise.all([
     download('reader.js').then((data) => new TextDecoder().decode(data)), ...Object.values(FILES).map(verified)]);
   const input = Object.fromEntries(Object.keys(FILES).map((key, i) => [key, files[i]]));
   const text = (/** @type {string} */ key) => new TextDecoder().decode(input[key]);

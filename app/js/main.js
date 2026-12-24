@@ -6,7 +6,6 @@ import { $, $$, closeDialog, el, toast } from './dom.js';
 import { codeOf } from './errors.js';
 import { isLanguage, language, preferredLanguage, setLanguage, t } from './i18n.js';
 import { filterChoices, isDue, stock, usedPhotos } from './model.js';
-import { refreshReader } from './photo.js';
 import { VERSION } from './version.js';
 import { views } from './views.js';
 
@@ -251,7 +250,6 @@ window.visualViewport?.addEventListener('resize', () => {
 window.visualViewport?.addEventListener('scroll', followKeyboard);
 
 navigator.serviceWorker?.register('sw.js');
-refreshReader();
 navigator.storage?.persist?.();
 
 // Erases from this device the photos that no cellar uses any more. If a cellar cannot be read, nothing is erased.

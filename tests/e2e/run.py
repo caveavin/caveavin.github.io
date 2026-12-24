@@ -12,6 +12,7 @@ import os
 import shutil
 import sys
 import tempfile
+import threading
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
@@ -614,6 +615,87 @@ def damaged_storage(browser):
         site.close()
 
 
+def updates(browser):
+    """The app is given as a whole version, whatever happens to the connection while a new one arrives."""
+    folder = Path(tempfile.mkdtemp(prefix='cave-e2e-updates-'))
+    shutil.copytree(ROOT / 'app', folder / 'app')
+    lost, held, released = set(), set(), threading.Event()
+
+    def before(path):
+        if path in lost:
+            raise ConnectionError
+        if path in held:
+            released.wait(30)
+
+    def publish(n):
+        # The first file and the last one of a page: both have to be of the same version.
+        for name, old, new in (('index.html', '<html ', f'<html data-n="{n}" '), ('js/version.js', f"'{VERSION}'", f"'{VERSION}+{n}'")):
+            path = folder / 'app' / name
+            path.write_text((ROOT / 'app' / name).read_text().replace(old, new))
+            os.utime(path, (time.time() + 60 * n,) * 2)  # the server compares dates to the second
+
+    page, site = Page(browser), static(folder / 'app', before)
+    url = f'http://localhost:{site.port}/'
+    shown = "return [document.documentElement.dataset.n ?? null, document.querySelector('#version').textContent]"
+
+    try:
+        page.open(url)
+        browser.wait('navigator.serviceWorker.controller', 'the service worker')
+        old = [None, f'Version {VERSION}']
+        equal(page.js(shown), old)
+
+        # One file is lost: the kept version is given, not a mix.
+        publish(1)
+        lost.add('/js/version.js')
+        page.open(url)
+        equal(page.js(shown), old)
+
+        # One file is very slow: the kept version is given after a short wait. The new one is for the next opening.
+        lost.clear()
+        held.add('/js/version.js')
+        started = time.time()
+        page.open(url)
+        equal([page.js(shown), time.time() - started < 12], [old, True])
+        released.set()
+        held.clear()
+        browser.wait("(caches.keys().then((names) => { window.names = names.filter((n) => n.startsWith('cave-a-vin-app-')); }), window.names?.length === 2)", 'the new version to arrive')
+        page.open(url)
+        equal(page.js(shown), ['1', f'Version {VERSION}+1'])
+
+        # With a good connection, a new version is given at once, and the former one is erased.
+        publish(2)
+        page.open(url)
+        equal(page.js(shown), ['2', f'Version {VERSION}+2'])
+        browser.wait("(caches.keys().then((names) => { window.names = names.filter((n) => n.startsWith('cave-a-vin-app-')); }), window.names?.length === 1)", 'a single version to be kept')
+
+        # What earlier versions of the app kept file by file is erased, except the large files.
+        page.js("caches.open('cave-a-vin-v1').then((c) => Promise.all(['js/main.js', 'js/removed.js', 'wines.txt'].map((f) => c.put(f, new Response('old'))))).then(() => { window.put = true; })")
+        browser.wait('window.put', 'the files of an earlier version')
+        with (folder / 'app/sw.js').open('a') as file:
+            file.write('// newer')
+        os.utime(folder / 'app/sw.js', (time.time() + 60,) * 2)
+        page.open(url)
+        browser.wait("(navigator.serviceWorker.getRegistration().then((r) => { r.update(); window.next = Boolean(r.waiting); }), window.next)", 'the new service worker')
+        browser.open('about:blank')
+        time.sleep(1)  # the browser needs a moment to notice that the app is closed
+        page.open(url)
+        browser.wait("(caches.open('cave-a-vin-v1').then((c) => c.keys()).then((all) => { window.left = all.map((r) => new URL(r.url).pathname).join(); }), window.left === '/wines.txt')", 'the old files to be erased')
+
+        # Offline, the whole version is there, reader of photos included.
+        site.close()
+        site = None
+        page.open(url)
+        equal(page.js(shown), ['2', f'Version {VERSION}+2'])
+        page.js("Promise.all(['ocr/frame.html', 'ocr/reader.js', 'js/main.js'].map((f) => fetch(f))).then((all) => { window.answers = all.map((r) => r.ok); }, () => { window.answers = 'lost'; })")
+        browser.wait('window.answers', 'the files of the app')
+        equal(page.js('return window.answers'), [True, True, True])
+    finally:
+        released.set()
+        if site:
+            site.close()
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def wines(browser):
     page = Page(browser)
     at = '2026-12-01T10:00:00.000Z'
@@ -1071,11 +1153,6 @@ def label_photo(browser):
         page.open(url)
         page.js(PHOTO + "slot(0).click(); photo([['TAVEL', 90]])")
         browser.wait("document.querySelector('dialog [name=name]').value === 'Tavel'", 'the photo to be kept', 60)
-        # The small files of the reader follow the app when it opens, even without a photo.
-        page.js("caches.open('cave-a-vin-v1').then((c) => c.delete('ocr/frame.html')).then((done) => { window.gone = done; })")
-        browser.wait('window.gone', 'the old frame to be removed')
-        page.open(url)
-        browser.wait("(caches.match('ocr/frame.html').then((kept) => { window.kept = Boolean(kept); }), window.kept)", 'the frame to be kept again')
         site.close()
         site = None
         page.open(url)
@@ -1138,7 +1215,7 @@ def run(browser_class, scenario):
     return text if ok else f'{text}\n{reason}', ok
 
 
-SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, damaged_storage, wishlist, wines, two_photos)
+SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, damaged_storage, wishlist, updates, wines, two_photos)
 
 
 def main(names):

@@ -52,8 +52,8 @@ The `idea` label is added when nothing is decided yet. Work only starts once the
 - The code is JavaScript. Types are described in JSDoc comments and in `types/app.d.ts`.
 - Follow the layers described in the [technical documentation](../docs/technical.md#architecture).
 - User input is displayed with `textContent`, never with `innerHTML`.
-- Everything in `app/` is published. A new app file must also be added to the list in `app/sw.js`; the tests
-  report a missing module.
+- Everything in `app/` is published. A new app file must also be added to `app/files.json`, the list of the files
+  kept for use offline; the tests report a missing one.
 - No real data, backup or token in the repository: use fictional bottles.
 - Documentation, code and comments are in English.
 - Text displayed by the app goes in `app/js/i18n.js`, in every language. The tests report missing or unused messages.

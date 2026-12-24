@@ -34,8 +34,14 @@ class QuietFiles(SimpleHTTPRequestHandler):
         super().end_headers()
 
 
-def static(folder):
-    return Server(functools.partial(QuietFiles, directory=str(folder)))
+def static(folder, before=lambda path: None):
+    """"before" is called with the path of each file asked for: it can wait, or raise a ConnectionError to lose the connection."""
+    class Files(QuietFiles):
+        def do_GET(self):
+            before(self.path)
+            super().do_GET()
+
+    return Server(functools.partial(Files, directory=str(folder)))
 
 
 class FakeGitHub:
