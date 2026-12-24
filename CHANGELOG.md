@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+## 0.17.0 - 2026-12-24
+
 ### Changed
 
 - The app opens in about three seconds at most on a weak connection, with the version already on the device. The new version is then
