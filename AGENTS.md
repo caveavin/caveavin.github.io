@@ -23,6 +23,8 @@ exists in a conversation is lost for the next person.
   [CONTRIBUTING.md](.github/CONTRIBUTING.md#issues). If the maintainer asks for a change that has none, open it first.
 - An open issue is not a permission to start: the maintainer chooses what to work on. Never start an issue labeled `idea`,
   and never remove that label without their decision.
+- The issues that the maintainer put or accepted in the milestone of a version are chosen, except those labeled `idea`. They are
+  gathered in [its branch](.github/CONTRIBUTING.md#the-branch-of-a-version).
 - Suggest new ideas to the maintainer before opening issues for them.
 
 ## Forbidden
@@ -43,6 +45,9 @@ exists in a conversation is lost for the next person.
 
 - Pushing code, merging, deploying or publishing a release. Being asked to prepare a pull request includes pushing its
   branch, but not merging it.
+  One standing exception, for the chosen issues of a milestone: creating `release/X.Y`, pushing their branches, and merging their pull requests
+  into `release/X.Y` once the checks pass. Read the target of the pull request again just before merging. Merging into `main` always
+  needs an approval.
 - Creating a GitHub repository: state its name, visibility and folder.
 - Adding a dependency (including a development tool), an external service or a network call.
 - Changing workflows, permissions, the license or repository settings.

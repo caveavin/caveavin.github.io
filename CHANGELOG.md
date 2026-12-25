@@ -12,6 +12,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
   ([#136](https://github.com/caveavin/caveavin.github.io/issues/136))
 - A version is published with a button on GitHub, also from a phone.
   ([#137](https://github.com/caveavin/caveavin.github.io/issues/137))
+- The changes of a version are gathered in its own branch, and reviewed together in one pull request.
+  ([#141](https://github.com/caveavin/caveavin.github.io/issues/141))
 
 ### Fixed
 
