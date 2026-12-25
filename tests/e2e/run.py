@@ -1176,6 +1176,7 @@ def label_photo(browser):
         # A black label is looked for there too: the whole photo is shown at once, then the label.
         page.js("$('dialog').close(); $('main .row').click(); press('Étiquette avant');" + black)
         browser.wait("[...document.querySelectorAll('dialog .choice button')].map((b) => b.getAttribute('aria-pressed')).join() === 'true'", 'the whole photo to be shown')
+        equal(page.js("return title($('dialog .choice button'))"), "Photo entière (recherche de l'étiquette…)")
         browser.wait("[...document.querySelectorAll('dialog .choice button')].map((b) => b.getAttribute('aria-pressed')).join() === 'true,false' && !document.querySelector('dialog [role=status]').textContent", 'the black label to be found', 60)
         equal(page.js("const c = $('dialog .choice canvas'); press('Enregistrer'); return [title($('dialog .choice button')), c.height < c.width]"), ['Étiquette à plat', True])
         browser.wait("!document.querySelector('dialog .choice')", 'the black label to be saved')
@@ -1262,6 +1263,7 @@ def label_photo(browser):
         browser.wait('window.gone', 'the right file to be forgotten')
         page.js(PHOTO + "slot(0).click(); photo([['TAVEL', 90]])")
         browser.wait(f"{STATUS}.includes('pas celui attendu')", 'the altered file to be refused')
+        equal(page.js("return [...document.querySelectorAll('dialog .choice button')].map(title).filter((text) => text.includes('recherche'))"), [])
 
         # Once a photo was read, the next ones are without a connection, in a sandbox that is just as closed.
         shutil.copy(ROOT / 'app/ocr/vendor/ort.js', folder / 'app/ocr/vendor/ort.js')

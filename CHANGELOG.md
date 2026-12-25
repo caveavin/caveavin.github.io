@@ -27,6 +27,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
   ([#146](https://github.com/caveavin/caveavin.github.io/issues/146))
 - The text of a black label is level once flattened, even when a medal or a reflection hides an edge.
   ([#148](https://github.com/caveavin/caveavin.github.io/issues/148))
+- While a black label is looked for, the form says so, instead of already saying that it was not found.
+  ([#150](https://github.com/caveavin/caveavin.github.io/issues/150))
 
 ## 0.17.0 - 2026-12-24
 
