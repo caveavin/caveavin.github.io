@@ -51,6 +51,7 @@ The policy of the app itself is unchanged. A plain worker would not be enough: i
 
 The models were converted by the [ppu-paddle-ocr-models](https://github.com/PT-Perkasa-Pilar-Utama/ppu-paddle-ocr-models)
 project, commit `60c7c79`. These files, about 32 MB, are not in the repository: `scripts/vendor.py` downloads them for the tests and the deployment.
+It asks again up to three times when a server fails for a moment.
 If a source disappears, nothing can be deployed until another one is found, but the published app keeps working. To update
 a file, change its address in the script and its fingerprint in `photo.js`, then try real photos again.
 

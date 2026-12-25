@@ -6,10 +6,13 @@
 Versions are pinned, and each file must have the fingerprint written in app/js/photo.js: anything else is refused.
 """
 import hashlib
+import http.client
 import io
 import re
 import sys
 import tarfile
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -26,17 +29,37 @@ SOURCES = {
     'recognition.onnx': (f'{MODELS}/recognition/multi/latin/v5/latin_PP-OCRv5_mobile_rec_infer.onnx', None),
     'characters.txt': (f'{TEXTS}/recognition/multi/latin/v5/ppocrv5_latin_dict.txt', None),
 }
+WAITS = (2, 10, 30)  # seconds before asking again, when a server fails for a moment
 
 
 def fingerprint(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def passing(error):
+    """Whether asking again can help: a busy server or a lost connection, but not a file that is missing or refused."""
+    return not isinstance(error, urllib.error.HTTPError) or error.code >= 500 or error.code in (408, 429)
+
+
+def fetch(address):
+    with urllib.request.urlopen(address, timeout=30) as response:  # 30 seconds without receiving anything, not for the whole file
+        return response.read()
+
+
 def download(address, cache={}):
     if address not in cache:
         print(f'Downloading {address}')
-        with urllib.request.urlopen(address, timeout=120) as response:
-            cache[address] = response.read()
+        for wait in WAITS:
+            try:
+                cache[address] = fetch(address)
+                break
+            except (OSError, http.client.HTTPException) as error:  # OSError includes the errors of urllib
+                if not passing(error):
+                    raise
+                print(f'{error}. Asking again in {wait} seconds.')
+                time.sleep(wait)
+        else:
+            cache[address] = fetch(address)  # the last attempt: its error is shown
     return cache[address]
 
 
