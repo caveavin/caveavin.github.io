@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+## 0.19.0 - 2026-12-26
+
 ### Added
 
 - A bottle drunk outside the cellar, such as at a restaurant or with friends, is recorded from the journal with its wine, the photo of
