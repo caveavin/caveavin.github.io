@@ -11,6 +11,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
   its label, the day, the place, the occasion, a rating and impressions. It never counts as a bottle of the cellar.
   ([#157](https://github.com/caveavin/caveavin.github.io/issues/157))
 
+### Changed
+
+- The files that read photos are asked for again when their download fails for a moment, which no longer stops the tests, a release or a
+  deployment. ([#161](https://github.com/caveavin/caveavin.github.io/issues/161))
+
 ## 0.18.0 - 2026-12-25
 
 ### Changed
