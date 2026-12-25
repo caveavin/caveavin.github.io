@@ -50,8 +50,11 @@ bug specific to Apple processors would not be seen.
 
 Now and then, Safari stops answering in the middle of a scenario, not always the same one: the failure is a `TimeoutError`. The log then
 tells whether the driver, the browser and the page still answer, what uses the processor, and how the log of safaridriver ends. A
-driver that answers with a page that does not, and a Safari process using all the processor, point to the app. A driver that does
-not answer either points to safaridriver.
+Safari process using all the processor points to the app.
+
+One cause is known: safaridriver sends a damaged message, Safari answers that it "must be in JSON format", and safaridriver waits
+for ever. The app never received the command. When the log has this answer, and only then, the scenario is run a second time, once,
+and its result says so. Any other silence stays a failure.
 
 These are desktop browsers, driven directly rather than through a tool such as Playwright, whose WebKit is not Safari. They
 do not replace a try on a real phone: camera, memory, installed app.

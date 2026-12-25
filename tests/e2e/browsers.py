@@ -7,6 +7,7 @@ import base64
 import http.client
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -47,6 +48,10 @@ class Browser:
     def silence(self):
         """What can be known of a browser that stopped answering, to tell a busy page from a driver that stopped."""
         return ''
+
+    def lost_command(self):
+        """Whether the driver is proved to have lost a command by itself: the app never received it."""
+        return False
 
     def downloaded(self, pattern, timeout=15):
         """The text of the file just downloaded."""
@@ -273,6 +278,9 @@ class Chrome(WebDriver):
 class Safari(WebDriver):
     """Needs macOS, "Allow remote automation" in the settings of Safari, and French as its first language."""
     parallel = 1  # safaridriver accepts one session at a time
+    logs = Path.home() / 'Library/Logs/com.apple.WebDriver'
+    # What Safari answers to a message it cannot read. safaridriver ignores this answer, and waits for another one for ever.
+    unreadable = re.compile(r'^\S+ \S+ +AutomationProtocol: RECV \{"error":\{"code":-32700,', re.M)
 
     @staticmethod
     def missing():
@@ -281,6 +289,7 @@ class Safari(WebDriver):
     def __init__(self):
         self.downloads = Path.home() / 'Downloads'  # Safari has no option to choose another folder
         self.before = set(self.downloads.glob('*'))
+        self.older_logs = set(self.logs.glob('*'))
         for attempt in range(3):
             try:
                 super().__init__(['safaridriver', '--diagnose'], {'browserName': 'safari'})
@@ -295,11 +304,17 @@ class Safari(WebDriver):
         # Only the names: the other programs of this computer are nobody's business.
         listed = subprocess.run(['ps', '-Aco', '%cpu,state,time,comm'], capture_output=True, text=True).stdout.splitlines()
         said += [line for line in listed if 'safari' in line.lower() or 'webkit' in line.lower()]
-        logs = sorted((Path.home() / 'Library/Logs/com.apple.WebDriver').glob('*'), key=lambda path: path.stat().st_mtime)
-        said.append(f'end of the log of safaridriver: {logs[-1].name if logs else "none"}')
-        if logs:
-            said += [line[:300] for line in logs[-1].read_text(errors='replace').splitlines()[-40:]]
+        said.append('end of the log of safaridriver:')
+        said += [line[:300] for line in self._log().splitlines()[-40:]]
         return '\n'.join(said)
+
+    def lost_command(self):
+        return bool(self.unreadable.search(self._log()))
+
+    def _log(self):
+        """The log of this session only. A damaged message has null characters, which would make the log of the tests a binary file."""
+        logs = sorted(set(self.logs.glob('*')) - self.older_logs, key=lambda path: path.stat().st_mtime)
+        return logs[-1].read_text(errors='replace').replace('\0', '\N{REPLACEMENT CHARACTER}') if logs else ''
 
     @staticmethod
     def _front():

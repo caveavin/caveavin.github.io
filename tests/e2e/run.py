@@ -1281,8 +1281,8 @@ def label_photo(browser):
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def run(browser_class, scenario):
-    browser, started = None, time.time()
+def run(browser_class, scenario, again=''):
+    browser, started, lost = None, time.time(), False
     try:
         browser = browser_class()
         scenario(browser)
@@ -1292,13 +1292,17 @@ def run(browser_class, scenario):
         reason = traceback.format_exc()
         if browser and isinstance(error, TimeoutError):
             try:
+                lost = browser.lost_command()
                 reason += f'When it stopped answering:\n{browser.silence()}\n'
             except Exception:  # it must not hide the reason of the failure
                 reason += f'Nothing more is known:\n{traceback.format_exc()}'
     finally:
         if browser:
             browser.close()
-    text = f'{result} {browser_class.__name__}: {scenario.__name__} ({time.time() - started:.0f} s)'
+    # Only once, and only with the proof that the app is not concerned: any other failure stays one.
+    if lost and not again:
+        return run(browser_class, scenario, ', second try: the driver had damaged a command')
+    text = f'{result} {browser_class.__name__}: {scenario.__name__} ({time.time() - started:.0f} s){again}'
     return text if ok else f'{text}\n{reason}', ok
 
 
