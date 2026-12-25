@@ -171,7 +171,7 @@ export function openGone(bottle) {
     heading(label(bottle), origin(bottle)),
     labelPhotos(bottle.wineId, () => openGone(bottle)),
     terms([
-      [bottle.given ? t('gift.date') : t('drink.date'), formatDate(bottle.consumedAt ?? '', true)],
+      [bottle.given ? t('gift.date') : outside ? t('outside.date') : t('drink.date'), formatDate(bottle.consumedAt ?? '', true)],
       [t('outside.place'), outside && bottle.place],
       [t('drink.rating'), stars && t('drink.stars', stars)],
       [t('gift.to'), bottle.givenTo],
@@ -338,10 +338,14 @@ export function openOutside(bottle) {
     scan: !bottle,
     keep: !bottle,
     quantity: false,
-    main: (input) => [
-      el('label', { className: 'field', textContent: t('drink.date') }, day),
-      input('place', t('outside.place')),
-      input('occasion', t('gone.occasion')),
+    // First, as the photo of a label pushes what follows below the screen.
+    before: [
+      el('div', { className: 'pair' },
+        el('label', { className: 'field', textContent: t('outside.date') }, day),
+        el('label', { className: 'field', textContent: t('outside.place') }, el('input', { name: 'place', value: bottle?.place ?? '', autocomplete: 'off' }))),
+      el('label', { className: 'field', textContent: t('gone.occasion') }, occasionInput(bottle?.occasion)),
+    ],
+    main: () => [
       ratingField(bottle ? records.stars(bottle) : 0),
       el('label', { className: 'field', textContent: t('drink.comment') }, commentInput(bottle?.comment)),
     ],
