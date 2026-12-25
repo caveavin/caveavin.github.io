@@ -1,5 +1,5 @@
 // The screens. Each function returns the elements to display.
-import { cap, givenTag, group, icon, iconButton, row, rowText, shortVintage, starRating } from './components.js';
+import { cap, goneDetails, goneMark, group, icon, iconButton, row, rowText, shortVintage } from './components.js';
 import { attempt, cellarNamed, compareNames, errorText, FIRST, formatDate, formatMonth, formatPrice, formatRating, label, place, store, syncer, tried, ui } from './context.js';
 import { openCellarName, openSyncForm } from './cellardialogs.js';
 import { openBottle, openForm, openGone, openWine, openWish } from './dialogs.js';
@@ -97,6 +97,7 @@ function renderList() {
   const { due } = ui.filters;
   const all = records.wines(store.state).sort((a, b) => compareNames(a.wine, b.wine));
   const present = all.filter(({ stock }) => stock.some(chosen));
+  // A wine that was only drunk elsewhere is not one of the cellar.
   const finished = all.filter(({ stock, drunk, given }) => !stock.length && !due && [...drunk, ...given].some(chosen));
   const shown = [...present, ...finished];
   if (!shown.length) return [empty(t('list.empty'))];
@@ -108,14 +109,14 @@ function renderList() {
   ]);
 }
 
-// How many bottles are in the cellar, and how many were consumed or given.
-/** @param {Omit<WineView, 'wine'>} bottles */
-const counts = ({ stock, drunk, given }) => compact([stock.length > 0 && t('wine.stock', stock.length), drunk.length > 0 && t('wine.drunk', drunk.length),
-  given.length > 0 && t('wine.given', given.length)]);
+// How many bottles are in the cellar, and how many were consumed, given or drunk elsewhere.
+/** @param {Omit<WineView, 'wine' | 'outside'> & { outside?: BottleView[] }} bottles */
+const counts = ({ stock, drunk, given, outside = [] }) => compact([stock.length > 0 && t('wine.stock', stock.length), drunk.length > 0 && t('wine.drunk', drunk.length),
+  given.length > 0 && t('wine.given', given.length), outside.length > 0 && t('wine.outside', outside.length)]);
 
 /** @param {WineView} view */
-function renderWine({ wine, stock, drunk, given }) {
-  const average = records.averageRating(drunk);
+function renderWine({ wine, stock, drunk, given, outside }) {
+  const average = records.averageRating([...drunk, ...outside]);
   const rating = average && el('span', { className: 'stars', textContent: `★ ${formatRating(average.value)}` });
   if (average && rating) {
     rating.setAttribute('role', 'img');
@@ -126,7 +127,7 @@ function renderWine({ wine, stock, drunk, given }) {
     rowText(label(wine), [wine.appellation, wine.producer, stock.length === 1 && place(stock[0].position)].filter(Boolean).join(' · ')),
     el('span', { className: 'amount' },
       stock.length > 0 && records.isDue(wine) && el('span', { className: 'tag', textContent: t('list.due') }),
-      ...counts({ stock, drunk, given }).map((text) => el('span', { textContent: text })),
+      ...counts({ stock, drunk, given, outside }).map((text) => el('span', { textContent: text })),
       rating));
 }
 
@@ -160,7 +161,7 @@ function renderHistory() {
 /** @param {BottleView} b */
 function renderGone(b) {
   return el('button', { type: 'button', className: 'row drunk', onclick: () => openGone(b) }, cap(b),
-    rowText(label(b), [formatDate(b.consumedAt ?? ''), b.givenTo, b.occasion, b.comment].filter(Boolean).join(' · ')), b.given ? givenTag() : starRating(b));
+    rowText(label(b), [formatDate(b.consumedAt ?? ''), goneDetails(b)].filter(Boolean).join(' · ')), goneMark(b));
 }
 
 const currentName = () => cellarNamed(store.current);

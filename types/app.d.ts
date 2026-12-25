@@ -29,12 +29,14 @@ interface Bottle {
   id: string; wineId: string; price: number | null; size?: number | null; notes: string; position: Position | null; updatedAt: string;
   /** When it left the cellar: drunk, or given away if "given" is true. */
   consumedAt?: string; given?: boolean; givenTo?: string; occasion?: string; rating?: number | null; comment?: string; deletedAt?: string;
+  /** Drunk elsewhere, without ever being in the cellar, and where. */
+  outside?: boolean; place?: string;
 }
 
 /** A bottle as displayed, with the details of its wine. */
 interface BottleView extends Bottle, WineDetails { wineNotes: string }
 
-interface WineView { wine: Wine; stock: BottleView[]; drunk: BottleView[]; given: BottleView[] }
+interface WineView { wine: Wine; stock: BottleView[]; drunk: BottleView[]; given: BottleView[]; outside: BottleView[] }
 
 /** A wine to buy. "price" is the maximum price. */
 interface Wish extends Omit<BottleDetails, 'drinkFrom' | 'drinkTo' | 'grapes' | 'town' | 'pairings' | 'alcohol' | 'size'> {

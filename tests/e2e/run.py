@@ -911,6 +911,70 @@ def wishlist(browser):
         wait_for(lambda: page.js(wishes) == [], 'the wine bought to leave the list')
 
 
+def drunk_elsewhere(browser):
+    """A bottle drunk at a restaurant goes in the journal, with its photo, and never counts as one of the cellar."""
+    page = Page(browser)
+    fill = "const fill = (fields) => { for (const [k, v] of Object.entries(fields)) $(`dialog [name=${k}]`).value = v; };"
+    rows = "[...document.querySelectorAll('main .row')].map((r) => [title(r), r.querySelector('small')?.textContent ?? '', r.querySelector('.tag')?.textContent ?? '', r.querySelector('.stars')?.textContent ?? ''])"
+    with two_devices() as (hub, first, second):
+        def sent(read, expected):
+            deadline = time.time() + 12
+            while (found := read(json.loads(base64.b64decode(hub.content)))) != expected:
+                if time.time() > deadline:
+                    equal(found, expected)
+                time.sleep(.1)
+
+        page.open(first)
+        page.js("add(0, { name: 'Vin maison', vintage: 2020, price: 10 });" + SET_UP)
+        page.status('Synchronisé', 'the first upload')
+        page.js(PHOTO + fill + """tab('history'); $('#add').click(); photo([['Les Trois Chouettes', 80]]);
+          fill({ name: 'Vin du restaurant', vintage: 2019, day: '2024-02-28', place: 'Chez Fictif', occasion: 'Anniversaire', comment: 'Très frais' });
+          $('dialog [name=rating][value="4"]').click()""")
+        equal(page.js("return [$('dialog h2').textContent, Boolean($('dialog [name=quantity]'))]"), ['Bouteille bue hors de la cave', False])
+        browser.wait(f"document.querySelector('dialog .choice')?.checkVisibility() && !{SAVE}.disabled", 'the photo to be ready')
+        page.js("press('Enregistrer')")
+        equal(page.js(f"return {rows}"), [['Vin du restaurant 2019', '28 février · Chez Fictif · Anniversaire · Très frais', 'Hors cave', '★★★★']])
+        browser.wait("JSON.parse(localStorage.getItem('cave-a-vin')).photos?.length === 1", 'the photo to be kept')
+
+        # Neither in the cellar, nor among its wines, but it can be chosen again.
+        equal(page.names(), ['Vin maison 2020'])
+        page.count(1, 'the cellar without it')
+        equal(page.js("tab('list'); return [...document.querySelectorAll('main .name, main .section')].map((n) => n.textContent)"), ['1 en cave', 'Vin maison 2020'])
+        page.js(fill + """tab('history'); $('#add').click(); const search = $('dialog .field input'); search.value = 'maison'; search.dispatchEvent(new Event('input'));
+          [...document.querySelectorAll('dialog .options button')].find((b) => b.textContent.includes('Vin maison')).click();
+          fill({ day: '2024-03-01', place: 'Bar Fictif', price: 45 }); $('dialog [name=rating][value="2"]').click(); press('Enregistrer')""")
+        equal(page.js("tab('list'); return [...document.querySelectorAll('main .amount')].map((n) => n.textContent)"), ['1 en cave1 hors cave★ 2'])
+
+        # Corrected for itself only: the bottle of the cellar keeps its vintage and its price.
+        page.js(fill + "tab('history'); press('Vin maison 2020', 'main'); press('Modifier'); fill({ vintage: 2018, place: 'Bar corrigé' }); $('dialog [name=rating][value=\"\"]').click()")
+        equal(page.js("return [$('dialog [name=all]').checked, $('dialog [name=town]').disabled, $('dialog [name=day]').value]"), [False, True, '2024-03-01'])
+        page.js("press('Enregistrer')")
+        equal(page.js(f"return {rows}[0]"), ['Vin maison 2018', '1 mars · Bar corrigé', 'Hors cave', ''])
+        equal(page.names(), ['Vin maison 2020'])
+
+        # It cannot go "back" in the cellar. Its wine can be wished for, and shows its photo.
+        page.js("tab('history'); press('Vin du restaurant 2019', 'main')")
+        equal(page.js("return [...document.querySelectorAll('dialog button')].map(title).filter((text) => /cave|envies/.test(text))"), ['Ajouter aux envies'])
+        page.js("press('Voir le vin')")
+        browser.wait("document.querySelector('dialog .photos .photo canvas')", 'the photo of the wine')
+        page.js("press('Ajouter aux envies'); press('Enregistrer')")
+        equal(page.js("tab('wishes'); return [...document.querySelectorAll('.wish')].map(title)"), ['Vin du restaurant 2019'])
+
+        # Shared like the others, and deleted for everyone.
+        sent(lambda data: [w['name'] for w in data.get('wishes', [])], ['Vin du restaurant'])
+        sent(lambda data: sorted(b['place'] for b in data['bottles'] if b.get('outside')), ['Bar corrigé', 'Chez Fictif'])
+        page.open(second)
+        page.js(SET_UP + "; tab('history')")
+        browser.wait("document.querySelectorAll('main .drunk .tag').length === 2", 'the bottles on the other device')
+        page.js("press('Vin maison 2018', 'main'); press('Supprimer')")
+        equal(page.confirm('Supprimer'), 'Supprimer cette bouteille du carnet ?')
+        equal(page.js(f"return {rows}.map(([name]) => name)"), ['Vin du restaurant 2019'])
+        sent(lambda data: [b['place'] for b in data['bottles'] if b.get('outside') and not b.get('deletedAt')], ['Chez Fictif'])
+        page.open(first)
+        page.js("tab('history')")
+        browser.wait("document.querySelectorAll('main .drunk').length === 1", 'the removal on the first device')
+
+
 # Draws a fictional label, slightly tilted, and gives it to the form as a photo.
 PHOTO = """const photo = (lines) => {
   const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 900 }), c = canvas.getContext('2d');
@@ -1351,7 +1415,7 @@ def run(browser_class, scenario, again=''):
     return text if ok else f'{text}\n{reason}', ok
 
 
-SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, damaged_storage, wishlist, updates, wines, two_photos)
+SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, damaged_storage, wishlist, drunk_elsewhere, updates, wines, two_photos)
 
 
 def main(names):

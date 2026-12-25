@@ -91,7 +91,12 @@ function describe(state, bottles) {
 /** @param {Cellar} state */
 export const stock = (state) => describe(state, stored(state));
 
-// The bottles that left the cellar, drunk or given away.
+// Whether a bottle was drunk elsewhere, without ever being in the cellar. An earlier version, which does not know it, can put it in the
+// cellar: it is then a bottle like the others.
+/** @param {Bottle} bottle */
+export const isOutside = ({ outside, consumedAt, given }) => Boolean(outside && consumedAt && !given);
+
+// The bottles that left the cellar, drunk or given away, and those drunk elsewhere.
 /** @param {Cellar} state */
 export const history = (state) => describe(state, state.bottles.filter((b) => !b.deletedAt && b.consumedAt))
   .sort((a, b) => compare(b.consumedAt ?? '', a.consumedAt ?? ''));
@@ -116,10 +121,10 @@ export function bottleFinder(state) {
  */
 export function wines(state) {
   /** @type {Map<string, WineView>} */
-  const views = new Map(state.wines.map((wine) => [wine.id, { wine, stock: [], drunk: [], given: [] }]));
+  const views = new Map(state.wines.map((wine) => [wine.id, { wine, stock: [], drunk: [], given: [], outside: [] }]));
   for (const bottle of stock(state)) views.get(bottle.wineId)?.stock.push(bottle);
-  for (const bottle of history(state)) views.get(bottle.wineId)?.[bottle.given ? 'given' : 'drunk'].push(bottle);
-  return [...views.values()].filter((view) => view.stock.length || view.drunk.length || view.given.length);
+  for (const bottle of history(state)) views.get(bottle.wineId)?.[isOutside(bottle) ? 'outside' : bottle.given ? 'given' : 'drunk'].push(bottle);
+  return [...views.values()].filter((view) => view.stock.length || view.drunk.length || view.given.length || view.outside.length);
 }
 
 // The average of the ratings given, or null.

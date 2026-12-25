@@ -297,6 +297,62 @@ await test('an impossible alcohol content is left out', () => {
   const alcohol = (value) => { const c = cave.createCellar(1, 8); cave.addBottles(c, { ...wine, alcohol: value }); return c.wines[0].alcohol ?? null; };
   equal([-1, 0, 13.5, 100, 101].map(alcohol), [null, 0, 13.5, 100, null]);
 });
+const evening = { name: 'Vin du restaurant', color: 'blanc', vintage: '2020', price: '38', day: '2026-02-28', place: ' Chez Fictif ', occasion: ' Anniversaire ', rating: '4', comment: ' Très frais ' };
+await test('a bottle drunk elsewhere is in the journal, but not in the cellar', () => {
+  const c = cave.createCellar();
+  const [mine] = cave.addBottles(c, wine);
+  cave.drinkBottle(c, mine.id, 2);
+  const b = cave.addOutside(c, evening);
+  equal([cave.stock(c).length, cave.unplaced(c).length, cave.history(c).map((x) => x.name)], [0, 0, ['Château Test', 'Vin du restaurant']]);
+  equal([b.outside, b.place, b.occasion, b.rating, b.comment, b.consumedAt, b.price, b.position], [true, 'Chez Fictif', 'Anniversaire', 4, 'Très frais', '2026-02-28T12:00:00.000Z', 38, null]);
+  equal(cave.wines(c).map((v) => [v.wine.name, v.drunk.length, v.outside.length]), [['Château Test', 1, 0], ['Vin du restaurant', 0, 1]]);
+  // The same wine, also in the cellar: one wine, counted apart.
+  cave.addOutside(c, { ...wine, day: cave.localDay() });
+  equal(cave.wines(c).map((v) => [v.drunk.length, v.outside.length]), [[1, 1], [0, 1]]);
+  equal(cave.history(c).find((x) => x.outside && x.name === 'Château Test').rating, null);
+  // It cannot be put back where it never was. Nothing is kept of what is refused.
+  throws(() => cave.putBack(c, b.id), 'noBottle');
+  for (const day of ['', '2999-01-01', '2026-02-30']) throws(() => cave.addOutside(cave.createCellar(), { ...evening, day }), 'drinkDate');
+  throws(() => cave.addOutside(c, { ...evening, name: ' ' }), 'nameRequired');
+  cave.deleteBottle(c, b.id);
+  equal(cave.wines(c).length, 1);
+});
+await test('correcting a bottle drunk elsewhere leaves the cellar alone, unless asked', () => {
+  const c = cave.createCellar();
+  const [mine] = cave.addBottles(c, { ...wine, price: '10', notes: 'Cave' });
+  const b = cave.addOutside(c, { ...evening, ...wine, price: '38' });
+  equal(b.wineId, mine.wineId);
+  // Another vintage, for this one only: it gets a wine of its own.
+  cave.changeOutside(c, b.id, { ...evening, ...wine, vintage: '2018', place: 'Ailleurs', rating: '', day: '2026-03-01' });
+  const seen = () => cave.history(c)[0];
+  equal([seen().vintage, seen().place, seen().rating, seen().consumedAt, cave.stock(c)[0].vintage], [2018, 'Ailleurs', null, '2026-03-01T12:00:00.000Z', 2019]);
+  cave.changeOutside(c, b.id, { ...evening, ...wine });
+  // For all the bottles: the wine is corrected, but the price and the notes of each side stay.
+  cave.changeOutside(c, b.id, { ...evening, ...wine, producer: 'Domaine Fictif', price: '45', notes: 'Carte' }, true);
+  equal([cave.stock(c)[0].producer, cave.stock(c)[0].price, cave.stock(c)[0].notes, seen().price], ['Domaine Fictif', 10, 'Cave', 45]);
+  cave.updateBottle(c, mine.id, { price: '12', notes: 'Offre' }, true);
+  equal([seen().price, seen().notes, cave.stock(c)[0].price], [45, 'Carte', 12]);
+  const before = b.updatedAt;
+  cave.changeOutside(c, b.id, { ...seen(), day: '2026-02-28' });
+  equal(b.updatedAt, before); // nothing changed, nothing to send
+  throws(() => cave.changeOutside(c, mine.id, evening), 'noBottle');
+});
+await test('a bottle drunk elsewhere is kept by backups, merges, and versions that do not know it', () => {
+  const c = cave.createCellar();
+  const b = cave.addOutside(c, evening);
+  cave.setPhoto(c, b.wineId, 'front', 'a'.repeat(64));
+  const other = structuredClone(c);
+  cave.addOutside(other, { ...evening, name: 'Autre vin', place: 'Chez Camille' });
+  cave.addOutside(c, { ...evening, name: 'Troisième vin' });
+  for (const state of [cave.merge(c, other), cave.merge(other, c)]) equal(cave.history(state).map((x) => x.place).sort(), ['Chez Camille', 'Chez Fictif', 'Chez Fictif']);
+  const saved = cave.parseBackup(JSON.stringify(cave.backup(c)));
+  equal([saved.version, saved.bottles.filter(cave.isOutside).length, saved.photos.length, [...cave.usedPhotos(saved)].length], [2, 2, 1, 1]);
+  // An earlier version puts it in the cellar: it is one of its bottles, then drunk as such.
+  delete b.consumedAt;
+  equal([cave.stock(c).length, cave.wines(c)[0].outside.length], [1, 0]);
+  cave.drinkBottle(c, b.id);
+  equal([b.outside, b.place, cave.wines(c)[0].drunk.length], [undefined, undefined, 1]);
+});
 await test('a bottle drunk or given by mistake comes back, unplaced, on every device', () => {
   const c = cave.createCellar(1, 8);
   const [a, b] = cave.addBottles(c, { ...wine, price: 12 }, 2, first(c));

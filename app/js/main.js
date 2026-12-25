@@ -2,7 +2,7 @@
 import { icon } from './components.js';
 import { album, cellarNamed, errorText, formatTime, label, storage, store, syncer, tried, ui } from './context.js';
 import { openCellars } from './cellardialogs.js';
-import { openForm, openWishForm } from './dialogs.js';
+import { openForm, openOutside, openWishForm } from './dialogs.js';
 import { choiceText, clearFilters, openFilters } from './filterdialog.js';
 import { ask, openMessage } from './sheets.js';
 import { $, $$, closeDialog, el, toast } from './dom.js';
@@ -54,7 +54,7 @@ function render() {
   $('#filters').hidden = !withBottles;
   $('#due-count').setAttribute('aria-pressed', String(ui.filters.due));
   renderFilters();
-  $('#add').hidden = !(withBottles || ui.view === 'wishes') || Boolean(moving);
+  $('#add').hidden = !(withBottles || ['wishes', 'history'].includes(ui.view)) || Boolean(moving);
   $('#moving').hidden = !moving;
   if (moving) $('#moving-text').textContent = t('plan.moving', label(moving));
   $('main').replaceChildren(...views[ui.view]());
@@ -187,7 +187,7 @@ addEventListener('popstate', (e) => {
 $('#search-field').prepend(icon('search'));
 $('#cellar').onclick = openCellars;
 $('#open-filters').onclick = openFilters;
-$('#add').onclick = () => (ui.view === 'wishes' ? openWishForm(null) : openForm(null));
+$('#add').onclick = () => (ui.view === 'wishes' ? openWishForm(null) : ui.view === 'history' ? openOutside(null) : openForm(null));
 $('#due-count').onclick = toggleDue;
 $('#cancel-move').onclick = () => { ui.moving = null; render(); };
 $('#search').oninput = () => { ui.filters.query = $('#search').value; render(); };
