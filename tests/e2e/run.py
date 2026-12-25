@@ -928,7 +928,8 @@ STATUS = "document.querySelector('dialog [role=status]').textContent"
 def two_photos(browser):
     """The photos of a wine: added, received by another phone, replaced and deleted everywhere."""
     page = Page(browser)
-    shown = "[...document.querySelectorAll('dialog .photo canvas')].filter((c) => c.checkVisibility()).length"
+    # On the screen of the wine: a photo is also shown before that, while its label is looked for.
+    shown = "[...document.querySelectorAll('dialog .photos:not(.choice) .photo canvas')].filter((c) => c.checkVisibility()).length"
     listed = "$('[data-view=list]').click(); $('main .row').click();"
     pixel = "const c = $('dialog .photo canvas'), [r, , b] = c.getContext('2d').getImageData(c.width / 2, 5, 1, 1).data; return [c.width, c.height, r > b]"
 
@@ -955,6 +956,9 @@ def two_photos(browser):
         page.js(choose + "press('Étiquette arrière'); send('#00c', 300)")
         browser.wait(f"{shown} === 2", 'both photos to be shown')
         shared(2, 'both photos to be sent')
+        deadline = time.time() + 12
+        while len(hub.data['photos']) != 2 and time.time() < deadline:  # the cellar lists a photo once its file is sent
+            time.sleep(.1)
         for content in hub.photos.values():
             data = base64.b64decode(content)
             equal([data[:3], b'Exif' in data], [b'\xff\xd8\xff', False])
@@ -1005,7 +1009,7 @@ def two_photos(browser):
             data.items.add(new File([blob], 'bottle.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change')); });"""
         page.js(bottle)
         corner = "const c = $('dialog [aria-pressed=true] canvas'); return [c.getContext('2d').getImageData(4, 4, 1, 1).data[0] > 180, c.width === 900]"
-        browser.wait(f"{shown} === 2 && document.querySelector('dialog .choice')?.checkVisibility()", 'the flat label to be shown')
+        browser.wait("document.querySelector('dialog .choice')?.checkVisibility() && document.querySelectorAll('dialog .choice canvas').length === 2", 'the flat label to be shown')
         equal(page.js(corner), [True, False])
         page.js("press('Photo entière')")
         equal(page.js(corner), [False, True])
@@ -1144,6 +1148,12 @@ def label_photo(browser):
       c.fillStyle = '#222'; c.textAlign = 'center'; c.font = '90px serif'; c.fillText('TAVEL', 0, 0); c.font = '70px serif'; c.fillText('2021', 0, 150);
       canvas.toBlob((blob) => { const input = document.querySelectorAll('dialog input[type=file]')[1], data = new DataTransfer();
         data.items.add(new File([blob], 'lying.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change')); });"""
+    black = """const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 1200 }), c = canvas.getContext('2d');
+          c.fillStyle = '#888'; c.fillRect(0, 0, 900, 1200); c.fillStyle = '#191919'; c.fillRect(180, 0, 540, 1080); c.fillStyle = '#2d2d2d'; c.beginPath();
+          c.ellipse(450, 370, 240, 45, 0, Math.PI, 0); c.ellipse(450, 860, 240, 45, 0, 0, Math.PI); c.fill();
+          c.fillStyle = '#eee'; c.textAlign = 'center'; c.font = '90px serif'; c.fillText('TAVEL', 450, 640);
+          canvas.toBlob((blob) => { const input = document.querySelectorAll('dialog input[type=file]')[1], data = new DataTransfer();
+            data.items.add(new File([blob], 'black.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change')); });"""
     # Upright, the vintage is low on this label, and nothing is as high.
     dark = """((from) => { const c = document.querySelector('dialog .choice canvas'); if (!c) return false;
       const { data } = c.getContext('2d').getImageData(c.width / 4, c.height * from, c.width / 2, c.height * 0.12);
@@ -1156,13 +1166,29 @@ def label_photo(browser):
         equal(page.js("return [$('dialog .check input').checkVisibility(), $('dialog [name=name]').value]"), [True, ''])
         page.js("$('dialog [name=name]').value = 'Vin couché'; press('Enregistrer')")
         browser.wait("JSON.parse(localStorage.getItem('cave-a-vin')).photos?.length === 1", 'the photo to be kept')
+        # The same with a black label, which is not found yet: it replaces the whole photo once it is. Touching the only picture is not a choice.
+        page.js("slot(1).click();" + black)
+        browser.wait(f"document.querySelector('dialog .choice')?.checkVisibility() && !{SAVE}.disabled", 'the whole photo to be ready')
+        equal(page.js("$('dialog .choice button').click(); $('dialog [name=name]').value = 'Vin noir'; return [...document.querySelectorAll('dialog .choice button')].map(title)"), ["Photo entière (recherche de l'étiquette…)"])
+        # The screen of the wine is opened before its photo is written, and follows it.
+        page.js("press('Enregistrer'); tab('list'); [...document.querySelectorAll('main .row')].find((row) => row.textContent.includes('Vin noir')).click()")
+        flat = "(document.querySelector('dialog .photos .photo canvas')?.width ?? 0) - (document.querySelector('dialog .photos .photo canvas')?.height ?? 0)"
+        browser.wait(f"{flat} < 0", 'the whole photo to be kept first')
         released.set()
         held.clear()
+        browser.wait(f"{flat} > 0", 'the black label to replace it', 60)
 
         # From the screen of the wine, the label is shown at once too, then turned upright.
-        page.js("tab('list'); $('main .row').click(); press('Étiquette avant');" + lying.replace('WAY', '-1'))
+        page.js("$('dialog').close(); $('main .row').click(); press('Étiquette avant');" + lying.replace('WAY', '-1'))
         browser.wait("document.querySelector('dialog .choice')?.checkVisibility()", 'the label to be shown')
         browser.wait(f"{dark}(0.72) && !{dark}(0.16) && !document.querySelector('dialog [role=status]').textContent", 'the label to be turned', 60)
+        # A black label is looked for there too: the whole photo is shown at once, then the label.
+        page.js("$('dialog').close(); $('main .row').click(); press('Étiquette avant');" + black)
+        browser.wait("[...document.querySelectorAll('dialog .choice button')].map((b) => b.getAttribute('aria-pressed')).join() === 'true'", 'the whole photo to be shown')
+        equal(page.js("return title($('dialog .choice button'))"), "Photo entière (recherche de l'étiquette…)")
+        browser.wait("[...document.querySelectorAll('dialog .choice button')].map((b) => b.getAttribute('aria-pressed')).join() === 'true,false' && !document.querySelector('dialog [role=status]').textContent", 'the black label to be found', 60)
+        equal(page.js("const c = $('dialog .choice canvas'); press('Enregistrer'); return [title($('dialog .choice button')), c.height < c.width]"), ['Étiquette à plat', True])
+        browser.wait("!document.querySelector('dialog .choice')", 'the black label to be saved')
         page.js("localStorage.clear()")
         page.open(url)
         page.js("localStorage.setItem('secret', 'x')")
@@ -1192,6 +1218,13 @@ def label_photo(browser):
             equal(page.js("const f = $('dialog form').elements; return [f.appellation.value, f.vintage.value]"), ['Tavel', '2021'])
             equal(page.js("return [...document.querySelectorAll('dialog .choice button')].map((b) => [title(b), b.getAttribute('aria-pressed')])"), [['Étiquette à plat', 'true'], ['Photo entière', 'false']])
             equal(page.js(f'return [{dark}(0.72), {dark}(0.16)]'), [True, False])
+
+        # A black label with a single word is found around it, although it hardly differs from the glass.
+        page.js("$('dialog').close(); slot(0).click();" + black)
+        browser.wait(f"{STATUS}.startsWith('Champs remplis')", 'the black label to be read', 60)
+        equal(page.js("return [...document.querySelectorAll('dialog .choice button')].map((b) => [title(b), b.getAttribute('aria-pressed')])"), [['Étiquette à plat', 'true'], ['Photo entière', 'false']])
+        # About 480 x 580 on the photo, without the glass around it.
+        equal(page.js("const c = $('dialog .choice canvas'); return [c.height < c.width, $('dialog form').elements.appellation.value]"), [True, 'Tavel'])
 
         # Wines of the reference list are suggested, from a photo or while typing. Only a tap fills in the form.
         rows = "[...document.querySelectorAll('.suggestions:not([hidden]) .row')]"
@@ -1239,6 +1272,7 @@ def label_photo(browser):
         browser.wait('window.gone', 'the right file to be forgotten')
         page.js(PHOTO + "slot(0).click(); photo([['TAVEL', 90]])")
         browser.wait(f"{STATUS}.includes('pas celui attendu')", 'the altered file to be refused')
+        equal(page.js("return [...document.querySelectorAll('dialog .choice button')].map(title).filter((text) => text.includes('recherche'))"), [])
 
         # Once a photo was read, the next ones are without a connection, in a sandbox that is just as closed.
         shutil.copy(ROOT / 'app/ocr/vendor/ort.js', folder / 'app/ocr/vendor/ort.js')

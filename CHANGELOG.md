@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+## 0.18.0 - 2026-12-25
+
 ### Changed
 
 - When a browser stops answering during the tests, their log tells whether its driver or the page is concerned.
@@ -12,12 +14,27 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
   ([#136](https://github.com/caveavin/caveavin.github.io/issues/136))
 - A version is published with a button on GitHub, also from a phone.
   ([#137](https://github.com/caveavin/caveavin.github.io/issues/137))
+- The changes of a version are gathered in its own branch, and reviewed together in one pull request.
+  ([#141](https://github.com/caveavin/caveavin.github.io/issues/141))
 
 ### Fixed
 
 - In the form, a black label is cropped around its text when it cannot be told from the glass, and its barcode is no longer kept in its
   place. The alcohol content and the size of the bottle are looked for again on the cropped back label when they are missing.
   ([#139](https://github.com/caveavin/caveavin.github.io/issues/139))
+- A black label, on the front or on the back, is flattened like a light one, even with only a few words on it. The front one is then read
+  again, which can find small or golden letters.
+  ([#144](https://github.com/caveavin/caveavin.github.io/issues/144))
+- A black label is also flattened when a medal goes over its edge, and when its photo is added from the screen of a wine.
+  ([#146](https://github.com/caveavin/caveavin.github.io/issues/146))
+- The text of a black label is level once flattened, even when a medal or a reflection hides an edge.
+  ([#148](https://github.com/caveavin/caveavin.github.io/issues/148))
+- While a black label is looked for, the form says so, instead of already saying that it was not found.
+  ([#150](https://github.com/caveavin/caveavin.github.io/issues/150))
+- The flat label of a black bottle is kept even when the wine is saved, or the photo touched, before this label is found.
+  ([#152](https://github.com/caveavin/caveavin.github.io/issues/152))
+- The screen of a wine shows its photo even when it is opened before this photo is saved.
+  ([#154](https://github.com/caveavin/caveavin.github.io/issues/154))
 
 ## 0.17.0 - 2026-12-24
 

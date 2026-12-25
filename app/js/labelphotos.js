@@ -1,13 +1,15 @@
 // Taking and choosing the photos of the labels, in a form or for a wine already there.
 
+import { icon } from './components.js';
 import { album, errorText, store } from './context.js';
+import { addLines, holdsText, textArea } from './darklabel.js';
 import { readAlcohol, readSize, saysMore, withFigures } from './details.js';
 import { button, el } from './dom.js';
-import { holdsText, textArea } from './flatten.js';
 import { t } from './i18n.js';
 import { mend } from './label.js';
 import * as cave from './model.js';
-import { flatten, picture, readPhoto, reduce } from './photo.js';
+import { flatten, flattenDark, picture, readPhoto, reduce } from './photo.js';
+import { photoOf } from './records.js';
 
 // Two buttons, because a phone that offers to choose a photo does not always offer to take one.
 /** @param {(file: File, say: (text: string) => void) => Promise<void>} work what to do with the photo. "say" shows how it goes */
@@ -41,7 +43,7 @@ export function photoButtons(work) {
 export function photoChoice() {
   /** @type {{ bytes: ArrayBuffer }} */
   let chosen;
-  /** @type {{ file: File, found: PhotoArea | null, whole: Awaited<ReturnType<typeof option>>, touched: boolean } | null} */
+  /** @type {{ file: File, found: PhotoArea | null, whole: Awaited<ReturnType<typeof option>>, touched: boolean, better: Promise<ArrayBuffer | null>, end: (better: ArrayBuffer | null) => void } | null} */
   let offered = null;
   const node = el('div', { className: 'photos choice', hidden: true });
   /**
@@ -55,16 +57,19 @@ export function photoChoice() {
       chosen = kept;
       for (const other of node.children) other.setAttribute('aria-pressed', String(other === tile));
     };
-    const tile = el('button', { type: 'button', onclick: () => { choose(); if (offered) offered.touched = true; } }, shown, el('small', { textContent: text }));
+    const name = el('small', { textContent: text });
+    const tile = el('button', { type: 'button', onclick: () => { choose(); if (offered && node.children.length > 1) offered.touched = true; } }, shown, name);
     const replace = async (/** @type {ArrayBuffer} */ better) => {
       shown.replaceChildren(await picture(better));
       kept.bytes = better;
     };
-    return { tile, kept, choose, replace };
+    return { tile, name, kept, choose, replace };
   };
   return {
     node,
     read: () => chosen.bytes,
+    // What replaces the photo if it is saved before the search of a dark label is over: the label, or null if it is not found.
+    later: () => (offered && !offered.touched ? offered.better : null),
     // Returns the label if it was found: then, there is a choice. The node is left for the caller to show. "turn" replaces the label of a
     // lying bottle once it is upright, and returns its text. It is long: the photo can be saved meanwhile.
     offer: async (/** @type {File} */ file) => {
@@ -72,10 +77,12 @@ export function photoChoice() {
       offered = null;
       const whole = await reduce(file);
       const found = await flatten(file).catch(() => null);
-      const options = await Promise.all(found ? [option(found.photo, t('photo.flat')), option(whole, t('photo.whole'))] : [option(whole, t('photo.onlyWhole'))]);
+      const options = await Promise.all(found ? [option(found.photo, t('photo.flat')), option(whole, t('photo.whole'))] : [option(whole, t('photo.searching'))]);
       node.replaceChildren(...options.map(({ tile }) => tile));
       options[0].choose();
-      offered = { file, found: found?.area ?? null, whole: options[options.length - 1], touched: false };
+      let end = /** @type {(better: ArrayBuffer | null) => void} */ (() => {});
+      const better = /** @type {Promise<ArrayBuffer | null>} */ (new Promise((resolve) => { end = resolve; }));
+      offered = { file, found: found?.area ?? null, whole: options[options.length - 1], touched: false, better, end };
       if (!found) return null;
       const { photo, turn } = found;
       return { photo, turn: turn && (async () => {
@@ -84,31 +91,38 @@ export function photoChoice() {
         return upright;
       }) };
     },
-    // Once the whole photo is read, its text tells whether the label was missed. The label is then cropped around it, or the whole photo is
-    // kept if there is too little text. What the person chose meanwhile stays chosen. Returns the part that was cropped, or null.
-    crop: async (/** @type {LabelLine[]} */ lines) => {
+    // Once the whole photo is read, its text tells whether the label was missed. A dark label is then looked for around it, or else the
+    // photo is cropped, or kept whole if there is too little text. What the person chose meanwhile stays chosen. Returns the new picture.
+    again: async (/** @type {LabelLine[]} */ lines) => {
       const mine = offered;
-      if (!mine || (mine.found && holdsText(lines, mine.found))) return null;
-      const area = textArea(lines);
-      if (!area) {
+      if (!mine) return null;
+      if (mine.found && holdsText(lines, mine.found)) {
+        mine.end(null);
+        return null;
+      }
+      const flat = await flattenDark(mine.file, lines).catch(() => null), area = flat ? null : textArea(lines);
+      const photo = flat ?? (area && await reduce(mine.file, area).catch(() => null));
+      mine.end(photo);
+      if (offered !== mine) return null; // another photo was taken
+      if (!photo) {
+        if (!mine.found) mine.whole.name.textContent = t('photo.onlyWhole');
         if (!mine.touched) mine.whole.choose();
         return null;
       }
-      const cropped = await reduce(mine.file, area).then((bytes) => option(bytes, t('photo.cropped'))).catch(() => null);
-      if (!cropped || offered !== mine) return null; // another photo was taken
-      if (mine.touched && chosen !== mine.whole.kept) return area;
-      const whole = await option(mine.whole.kept.bytes, t('photo.whole'));
+      const [better, whole] = await Promise.all([option(photo, flat ? t('photo.flat') : t('photo.cropped')), option(mine.whole.kept.bytes, t('photo.whole'))]);
       if (offered !== mine) return null;
-      node.replaceChildren(cropped.tile, whole.tile);
-      (mine.touched ? whole : cropped).choose();
-      return area;
+      if (!mine.touched || chosen === mine.whole.kept) {
+        node.replaceChildren(better.tile, whole.tile);
+        (mine.touched ? whole : better).choose();
+      }
+      return { photo, flat: Boolean(flat) };
     },
   };
 }
 
 // Filled in once the photo is read on this device, or received from another one.
 /** @param {string} file */
-export function showPhoto(file) {
+function showPhoto(file) {
   const node = el('span', { className: 'photo' });
   const draw = async () => {
     const canvas = await album.get(file).then((bytes) => bytes && picture(bytes)).catch(() => null);
@@ -120,6 +134,47 @@ export function showPhoto(file) {
   });
   draw();
   return node;
+}
+
+/** @type {Set<() => void>} */
+const followers = new Set(); // the photos of the wines on the screen
+store.subscribe(() => followers.forEach((follow) => follow()));
+
+// The photo of a side of the label, or a place to add one. It follows the changes of the wine: its photo can be saved, or replaced by the
+// label found in it, just after the screen of the wine was opened.
+/**
+ * @param {string} wineId
+ * @param {string} side
+ */
+export function sidePhoto(wineId, side) {
+  let file = photoOf(store.state, wineId, side);
+  const draw = () => (file ? showPhoto(file) : el('span', { className: 'photo' }, icon('add')));
+  let node = draw();
+  const follow = () => {
+    if (!node.isConnected) return void followers.delete(follow);
+    const now = photoOf(store.state, wineId, side);
+    if (now === file) return;
+    file = now;
+    const next = draw();
+    node.replaceWith(next);
+    node = next;
+  };
+  followers.add(follow);
+  return node;
+}
+
+// Reads the whole photo. If this fails, the label is not looked for any more, and the choice says so.
+/**
+ * @param {File} whole
+ * @param {ReturnType<typeof photoChoice>} choice
+ */
+async function readWhole(whole, choice) {
+  try {
+    return await readPhoto(whole);
+  } catch (error) {
+    await choice.again([]);
+    throw error;
+  }
 }
 
 /** @param {BlobPart} photo */
@@ -135,12 +190,22 @@ export const readBack = async (photo) => mend(await readPhoto(new Blob([photo]))
 async function readNewBack(whole, alone, choice) {
   const first = alone ? await readBack(alone) : [];
   if (saysMore(first)) return first;
-  const read = await readPhoto(whole);
+  const read = await readWhole(whole, choice);
   const lines = withFigures(mend(read), first);
-  const area = await choice.crop(read);
-  if (!area || (readAlcohol(lines) !== null && readSize(lines) !== null)) return lines;
+  const better = await choice.again(read);
+  if (!better || (readAlcohol(lines) !== null && readSize(lines) !== null)) return lines;
   // The rest is known already: it only looks for the small print, and a failure must not lose the first reading.
-  return withFigures(lines, mend(await readPhoto(whole, area).catch(() => [])));
+  return withFigures(lines, await readBack(better.photo).catch(() => []));
+}
+
+// The front label is read on the whole photo. A dark one that was flattened is read again, for what was missed.
+/**
+ * @param {File} whole
+ * @param {ReturnType<typeof photoChoice>} choice
+ */
+export async function readFront(whole, choice) {
+  const lines = await readWhole(whole, choice), better = await choice.again(lines);
+  return better?.flat ? addLines(lines, await readPhoto(new Blob([better.photo])).catch(() => [])) : lines;
 }
 
 // Saving a form while one of its photos is being prepared would leave this photo out. Both can be prepared at the same time.
@@ -194,6 +259,7 @@ export function backPhoto(use) {
   return {
     node: el('div', { className: 'back', hidden: true }, add, part),
     read: () => (choice.node.hidden ? null : choice.read()),
+    later: choice.later,
   };
 }
 
@@ -203,8 +269,12 @@ export function backPhoto(use) {
  * @param {string} wineId
  * @param {string} side
  * @param {ArrayBuffer} bytes
+ * @param {Promise<ArrayBuffer | null> | null} [later] what replaces it once ready, unless the photo was changed or deleted meanwhile
  */
-export async function savePhoto(cellar, wineId, side, bytes) {
+export async function savePhoto(cellar, wineId, side, bytes, later = null) {
   const file = await album.add(bytes);
   store.changeIn(cellar, (state) => cave.setPhoto(state, wineId, side, file));
+  later?.then(async (better) => {
+    if (better && better !== bytes && photoOf(store.stateOf(cellar), wineId, side) === file) await savePhoto(cellar, wineId, side, better);
+  }).catch(() => {}); // the first photo stays
 }

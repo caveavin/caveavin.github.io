@@ -1,12 +1,13 @@
 // The dialogs about a bottle, a wine or a wish: what is shown, and what is done with a tap.
 
 import { estimate } from './aging.js';
-import { cap, givenTag, group, icon, iconButton, rowText, starRating } from './components.js';
+import { cap, givenTag, group, iconButton, rowText, starRating } from './components.js';
 import { album, attempt, cellarNamed, cellarNames, compareNames, errorText, FIRST, formatAlcohol, formatDate, formatGrapes, formatPrice, formatRating, formatSize, label, origin, place, store, tried, ui } from './context.js';
 import { missing, readDetails } from './details.js';
 import { $, button, closeDialog, compact, el, showDialog, toast } from './dom.js';
 import { t } from './i18n.js';
-import { photoButtons, photoChoice, readBack, savePhoto, showPhoto } from './labelphotos.js';
+import { photoButtons, photoChoice, readBack, savePhoto, sidePhoto } from './labelphotos.js';
+import { readPhoto } from './photo.js';
 import * as cave from './model.js';
 import * as records from './records.js';
 import { actions, ask, heading, terms } from './sheets.js';
@@ -64,11 +65,8 @@ export function openWine(id) {
  */
 function labelPhotos(wineId, back, all = false) {
   const sides = records.SIDES.filter((side) => all || records.photoOf(store.state, wineId, side));
-  return sides.length > 0 && el('div', { className: 'photos' }, ...sides.map((side) => {
-    const file = records.photoOf(store.state, wineId, side);
-    return el('button', { type: 'button', onclick: () => openPhoto(wineId, side, back) },
-      file ? showPhoto(file) : el('span', { className: 'photo' }, icon('add')), el('small', { textContent: t(`photo.${side}`) }));
-  }));
+  return sides.length > 0 && el('div', { className: 'photos' }, ...sides.map((side) => el('button', { type: 'button', onclick: () => openPhoto(wineId, side, back) },
+    sidePhoto(wineId, side), el('small', { textContent: t(`photo.${side}`) }))));
 }
 
 /**
@@ -82,11 +80,16 @@ function openPhoto(wineId, side, back) {
   const file = records.photoOf(store.state, wineId, side);
   const cellar = store.current;
   const choice = photoChoice();
+  let saved = false;
   const save = async () => {
     try {
-      await savePhoto(cellar, wineId, side, choice.read());
+      saved = true;
+      await savePhoto(cellar, wineId, side, choice.read(), choice.later());
       if (buttons.isConnected && $('dialog').open) back();
-    } catch (error) { toast(errorText(error)); }
+    } catch (error) {
+      saved = false;
+      toast(errorText(error));
+    }
   };
   const confirm = button(t('common.save'), save, 'primary wide');
   confirm.hidden = true;
@@ -94,22 +97,24 @@ function openPhoto(wineId, side, back) {
     confirm.hidden = true;
     const flat = await choice.offer(chosen);
     read.hidden = status.hidden = true; // they are about the previous photo
-    if (!flat) return void await save(); // nothing to choose, and the wine shows it
+    saved = false;
     current?.remove();
     choice.node.hidden = confirm.hidden = false;
-    if (!flat.turn) return;
     say(t('label.reading'));
-    await flat.turn();
+    if (flat?.turn) await flat.turn();
+    // A dark label is found from its text. Without the reader, for example offline, the photo stays whole.
+    else if (!await choice.again(await readPhoto(chosen).catch(() => [])) && !flat && !saved) return void await save(); // nothing to choose, and the wine shows it
     say('');
+    if (!flat && !saved && !buttons.isConnected) await save(); // the sheet was closed before there was a choice
   });
-  const current = file ? el('div', { className: 'photos whole' }, showPhoto(file)) : null;
+  const current = file ? el('div', { className: 'photos whole' }, sidePhoto(wineId, side)) : null;
   const status = el('p', { className: 'help' });
   status.setAttribute('role', 'status');
   const read = button(t('label.complete'), async () => {
     read.disabled = true;
     status.textContent = t('label.reading');
     try {
-      const bytes = await album.get(file ?? '');
+      const bytes = await album.get(records.photoOf(store.state, wineId, side) ?? '');
       const found = bytes && readDetails(await readBack(bytes), wine);
       // A closed sheet keeps its content, and the cellar may have changed.
       if (!read.isConnected || read.hidden || !$('dialog').open || store.current !== cellar) return;
@@ -310,7 +315,7 @@ export function openForm(bottle, position = null) {
         if (bottle) cave.updateBottle(state, bottle.id, fields, Boolean(fields.all));
         else [{ wineId }] = cave.addBottles(state, fields, Number(fields.quantity), position, /** @type {string[]} */ (fields.read));
       });
-      if (saved) keepPhotos(wineId, { front: fields.photo, back: fields.backPhoto });
+      if (saved) keepPhotos(wineId, { front: fields.photo, back: fields.backPhoto }, { front: fields.better, back: fields.backBetter });
       return saved;
     },
   });
@@ -320,8 +325,9 @@ export function openForm(bottle, position = null) {
 /**
  * @param {string} wineId
  * @param {Record<string, unknown>} photos by side
+ * @param {Record<string, any>} later what replaces them once ready
  */
-async function keepPhotos(wineId, photos) {
+async function keepPhotos(wineId, photos, later) {
   const cellar = store.current;
   await null; // the form closes first: a message shown in it would go away with it
   const already = [];
@@ -329,7 +335,7 @@ async function keepPhotos(wineId, photos) {
     const bytes = photos[side];
     if (!(bytes instanceof ArrayBuffer)) continue;
     if (records.photoOf(store.stateOf(cellar), wineId, side)) already.push(t(`photo.${side}`).toLowerCase());
-    else await savePhoto(cellar, wineId, side, bytes).catch((error) => toast(errorText(error)));
+    else await savePhoto(cellar, wineId, side, bytes, later[side]).catch((error) => toast(errorText(error)));
   }
   if (already.length) toast(t('photo.already', already.join(', ')));
 }

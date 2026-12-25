@@ -63,8 +63,8 @@ a file, change its address in the script and its fingerprint in `photo.js`, then
   bottler is left out. The alcohol content needs "alc" or "vol" next to it, and only a usual size of bottle is accepted. Two values that
   disagree give nothing. A pairing needs the name of a food: "goes with your best moments" is not one, nor are tasting notes.
 - The back label is read once cropped, as its text is small. If nothing useful is found, the whole photo is read: on a dark label,
-  only a sticker may have been cropped. If the label is then [cropped around its text](#when-the-label-is-not-found) and the alcohol
-  content or the size is missing, this part is read again, only for these two. It takes a few more seconds.
+  only a sticker may have been cropped. If the label is then [found around its text](#when-the-label-is-not-found) and the alcohol
+  content or the size is missing, this picture is read again, only for these two. It takes a few more seconds.
 - What is read only fills in empty fields. `addBottles` is told which fields come from a label and were not changed by hand: they
   never replace what is known of the wine. A value corrected or erased by hand only comes back with another photo.
 - `completion.js` applies this to the form: what the labels fill in, what another photo or another vintage takes back, and what a
@@ -97,13 +97,33 @@ The sides are less sharp: the photo shows them at an angle. Only one image is sa
 ### When the label is not found
 
 Black paper hardly differs from dark glass: the label is often not found, or only its white barcode is. The reader tells where each
-line of text is on the photo, and `flatten.js` uses it once the whole photo is read:
+line of text is on the photo, and `darklabel.js` uses it once the whole photo is read:
 
-- A label that holds less than half of the letters of the photo is only a barcode or a sticker: it is not kept.
-- The photo is then cropped around the largest group of lines, with a margin. The label is not flattened: its edges are unknown.
-- With fewer than 6 lines or 60 letters, the whole photo is kept. A name alone does not tell where the label ends, and a drawing would be cut.
+1. A label that holds less than half of the letters of the photo is only a barcode or a sticker: it is not kept.
+2. The edges of the paper are looked for around the text, as very small steps of lightness. Lightness is compared as a ratio, so that a
+   step in the dark counts as much as one in the light. Four edges that fit together are needed: two straight sides that the text does not cross,
+   an arc above and an arc below, which bends further down. The bottom is the lowest edge above something darker: a line or a drawing on the label is
+   higher, and the table below the bottle is lighter. The arcs go up to the sides, and the text is about
+   in the middle: this tells the paper from the bottle.
+   What is printed on a label is level, so the arcs are then bent and tilted, a little, until its lines are as sharp as possible in rows: a medal or a
+   reflection may have hidden a part of an edge. The label is then unrolled like the others.
+3. Without these edges, the photo is cropped around the largest group of lines, with a margin, and not flattened. With fewer than
+   6 lines or 60 letters, the whole photo is kept: a name alone does not tell where the label ends.
 
-This is not done when the reader is not available, nor when a photo is added from the screen of a wine, as its text is not read there.
+A flattened front label is read again, as small or golden letters are read better there. Only the lines that were missed are added.
+
+A medal is often stuck across the edge of a label: up to 15% of the text, in width, can be outside. What a line of text hides of an edge does not count.
+
+Until the text is read, the whole photo is shown as one whose label is being looked for. It is only said not to be found at the end, also when the
+reader fails. A photo saved meanwhile is replaced by the label once it is found, unless it was changed or deleted since.
+
+A photo added from the screen of a wine is read too, only to find the label. The whole photo is shown meanwhile, and can be saved without waiting.
+
+This is not done for a lying bottle, nor when the reader is not available.
+
+The limits were set with nine real photos of black labels, seven of them back labels, which are not in the repository. With eight variants of each (darker, lighter,
+tilted by 3°, cut, smaller or further), the four edges are within 3 % of the photo for 47 of 72. The others mostly keep a strip of glass next to the label, or lose a part of a drawing above
+the text: the text itself is level.
 
 ## Appellations
 

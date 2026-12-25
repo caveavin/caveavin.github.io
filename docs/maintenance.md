@@ -71,6 +71,7 @@ These settings are not visible in the files. Changing them requires the maintain
 | Setting | Value |
 |---|---|
 | Ruleset on `main` | Pull request required, no approval needed, conversations resolved. `test`, `lint`, `chrome` and `firefox` must pass on an up-to-date branch. No deletion, no force-push, no bypass |
+| `release/X.Y` branches | No ruleset: the [contributing guide](../.github/CONTRIBUTING.md#the-branch-of-a-version) says what to check before merging |
 | Ruleset on `v*` tags | No deletion, no move, no bypass |
 | Security | Secret scanning with push protection, Dependabot alerts and fixes, CodeQL, private vulnerability reporting |
 | Workflows | Read-only by default. Each job asks for the extra rights it needs |
