@@ -2,9 +2,8 @@
 // network, storage or access to the page, and only receives the pixels of the photo. See docs/labels.md.
 import { fingerprint } from './album.js';
 import { AppError } from './errors.js';
+import { findDarkLabel } from './darklabel.js';
 import { areaOf, findLabel, turn, unroll } from './flatten.js';
-
-/** @typedef {Parameters<typeof turn>[0]} Pixels */
 
 const FOLDER = new URL('../ocr/', import.meta.url);
 // Name and SHA-256 fingerprint of each file. A file that differs is never run.
@@ -84,12 +83,9 @@ async function draw(file, side, [left, top, right, bottom] = [0, 0, 1, 1]) {
   return { canvas, context };
 }
 
-/**
- * @param {Blob} file
- * @param {PhotoArea} [area]
- */
-async function pixels(file, area) {
-  const { canvas, context } = await draw(file, MAX_SIDE, area);
+/** @param {Blob} file */
+async function pixels(file) {
+  const { canvas, context } = await draw(file, MAX_SIDE);
   const { data, width, height } = context.getImageData(0, 0, canvas.width, canvas.height);
   return { data, width, height };
 }
@@ -160,6 +156,16 @@ export async function flatten(file) {
     return { photo: await saved(best.image), lines: best.lines };
   };
   return { photo: await saved(flat), area: areaOf(label, image.width, image.height), turn: label.lying ? turned : null };
+}
+
+// The same for a dark label, once the text of the whole photo tells where to look.
+/**
+ * @param {Blob} file
+ * @param {LabelLine[]} lines
+ */
+export async function flattenDark(file, lines) {
+  const image = await pixels(file), label = findDarkLabel(image, lines);
+  return label && saved(unroll(image, label));
 }
 
 /** @param {Pixels} image */
@@ -237,8 +243,5 @@ async function readPixels(image) {
   }
 }
 
-/**
- * @param {Blob} file
- * @param {PhotoArea} [area] to read only a part of the photo, where small print is then larger
- */
-export const readPhoto = async (file, area) => readPixels(await pixels(file, area));
+/** @param {Blob} file */
+export const readPhoto = async (file) => readPixels(await pixels(file));

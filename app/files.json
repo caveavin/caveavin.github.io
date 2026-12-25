@@ -20,6 +20,7 @@
   "js/errors.js",
   "js/filterdialog.js",
   "js/filters.js",
+  "js/darklabel.js",
   "js/flatten.js",
   "js/format.js",
   "js/grapepicker.js",

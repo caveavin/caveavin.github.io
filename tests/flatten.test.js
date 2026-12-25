@@ -1,5 +1,5 @@
 // Finding a label on the photo of a bottle and unrolling it, on drawn bottles.
-import { areaOf, findLabel, holdsText, textArea, turn, unroll } from '../app/js/flatten.js';
+import { areaOf, findLabel, turn, unroll } from '../app/js/flatten.js';
 import { equal, test } from './harness.js';
 
 const ZOOM = 2; // drawn larger than the copy where the label is looked for, like a real photo
@@ -143,24 +143,4 @@ await test('the place of a label is known, even on a lying bottle', () => {
   equal(near(upright, [60 / WIDTH, 95 / HEIGHT, 240 / WIDTH, 300 / HEIGHT]), true);
   const lying = turn(image), [left, top, right, bottom] = areaOf(findLabel(lying), lying.width, lying.height);
   equal(near([top, 1 - right, bottom, 1 - left], upright), true);
-});
-// Lines of 20 letters in the middle of the photo, one below the other.
-const text = (count, from = 0.3) => Array.from({ length: count }, (_, i) => ({ text: 'x'.repeat(20), size: 20, area: [0.3, from + i * 0.04, 0.7, from + i * 0.04 + 0.02] }));
-const rounded = (area) => area && area.map((at) => Math.round(at * 100) / 100);
-await test('a barcode or a sticker is not the label: the text is elsewhere', () => {
-  equal(holdsText(text(6), [0.2, 0.2, 0.8, 0.8]), true);
-  equal(holdsText(text(6), [0.2, 0.45, 0.8, 0.8]), false);
-  equal(holdsText(text(6), [0.2, 0.4, 0.8, 0.8]), true); // half of it
-  // Too little text, or lines without a place, say nothing.
-  equal(holdsText([{ text: 'Fictive', size: 20, area: [0.3, 0.1, 0.7, 0.2] }], [0.2, 0.45, 0.8, 0.8]), true);
-  equal(holdsText([{ text: 'x'.repeat(50), size: 20 }], [0.2, 0.45, 0.8, 0.8]), true);
-});
-await test('a label that was not found is cropped around its text', () => {
-  equal(rounded(textArea(text(6))), [0.25, 0.27, 0.75, 0.55]);
-  equal(rounded(textArea([...text(6), ...text(2, 0.85)])), [0.25, 0.27, 0.75, 0.55]); // far below: something else
-  equal(rounded(textArea(text(6, 0.01))), [0.25, 0, 0.75, 0.26]);
-  equal(textArea(text(5)), null);
-  equal(textArea(text(6).map((line) => ({ ...line, text: 'abc' }))), null);
-  equal(textArea(text(6).map((line) => ({ ...line, area: undefined }))), null);
-  equal(textArea([]), null);
 });

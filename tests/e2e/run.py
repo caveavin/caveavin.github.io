@@ -1193,6 +1193,18 @@ def label_photo(browser):
             equal(page.js("return [...document.querySelectorAll('dialog .choice button')].map((b) => [title(b), b.getAttribute('aria-pressed')])"), [['Étiquette à plat', 'true'], ['Photo entière', 'false']])
             equal(page.js(f'return [{dark}(0.72), {dark}(0.16)]'), [True, False])
 
+        # A black label with a single word is found around it, although it hardly differs from the glass.
+        page.js("""$('dialog').close(); slot(0).click(); const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 1200 }), c = canvas.getContext('2d');
+          c.fillStyle = '#888'; c.fillRect(0, 0, 900, 1200); c.fillStyle = '#191919'; c.fillRect(180, 0, 540, 1080); c.fillStyle = '#2d2d2d'; c.beginPath();
+          c.ellipse(450, 370, 240, 45, 0, Math.PI, 0); c.ellipse(450, 860, 240, 45, 0, 0, Math.PI); c.fill();
+          c.fillStyle = '#eee'; c.textAlign = 'center'; c.font = '90px serif'; c.fillText('TAVEL', 450, 640);
+          canvas.toBlob((blob) => { const input = document.querySelectorAll('dialog input[type=file]')[1], data = new DataTransfer();
+            data.items.add(new File([blob], 'black.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change')); });""")
+        browser.wait(f"{STATUS}.startsWith('Champs remplis')", 'the black label to be read', 60)
+        equal(page.js("return [...document.querySelectorAll('dialog .choice button')].map((b) => [title(b), b.getAttribute('aria-pressed')])"), [['Étiquette à plat', 'true'], ['Photo entière', 'false']])
+        # About 480 x 580 on the photo, without the glass around it.
+        equal(page.js("const c = $('dialog .choice canvas'); return [c.height < c.width, $('dialog form').elements.appellation.value]"), [True, 'Tavel'])
+
         # Wines of the reference list are suggested, from a photo or while typing. Only a tap fills in the form.
         rows = "[...document.querySelectorAll('.suggestions:not([hidden]) .row')]"
         page.js(PHOTO + "$('dialog').close(); slot(0).click(); photo([['CHATEAU MARGAUX', 70], ['MARGAUX', 60], ['2015', 60]])")

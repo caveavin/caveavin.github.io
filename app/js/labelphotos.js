@@ -1,13 +1,13 @@
 // Taking and choosing the photos of the labels, in a form or for a wine already there.
 
 import { album, errorText, store } from './context.js';
+import { addLines, holdsText, textArea } from './darklabel.js';
 import { readAlcohol, readSize, saysMore, withFigures } from './details.js';
 import { button, el } from './dom.js';
-import { holdsText, textArea } from './flatten.js';
 import { t } from './i18n.js';
 import { mend } from './label.js';
 import * as cave from './model.js';
-import { flatten, picture, readPhoto, reduce } from './photo.js';
+import { flatten, flattenDark, picture, readPhoto, reduce } from './photo.js';
 
 // Two buttons, because a phone that offers to choose a photo does not always offer to take one.
 /** @param {(file: File, say: (text: string) => void) => Promise<void>} work what to do with the photo. "say" shows how it goes */
@@ -84,24 +84,25 @@ export function photoChoice() {
         return upright;
       }) };
     },
-    // Once the whole photo is read, its text tells whether the label was missed. The label is then cropped around it, or the whole photo is
-    // kept if there is too little text. What the person chose meanwhile stays chosen. Returns the part that was cropped, or null.
-    crop: async (/** @type {LabelLine[]} */ lines) => {
+    // Once the whole photo is read, its text tells whether the label was missed. A dark label is then looked for around it, or else the
+    // photo is cropped, or kept whole if there is too little text. What the person chose meanwhile stays chosen. Returns the new picture.
+    again: async (/** @type {LabelLine[]} */ lines) => {
       const mine = offered;
       if (!mine || (mine.found && holdsText(lines, mine.found))) return null;
-      const area = textArea(lines);
-      if (!area) {
+      const flat = await flattenDark(mine.file, lines).catch(() => null), area = flat ? null : textArea(lines);
+      const photo = flat ?? (area && await reduce(mine.file, area).catch(() => null));
+      if (offered !== mine) return null; // another photo was taken
+      if (!photo) {
         if (!mine.touched) mine.whole.choose();
         return null;
       }
-      const cropped = await reduce(mine.file, area).then((bytes) => option(bytes, t('photo.cropped'))).catch(() => null);
-      if (!cropped || offered !== mine) return null; // another photo was taken
-      if (mine.touched && chosen !== mine.whole.kept) return area;
-      const whole = await option(mine.whole.kept.bytes, t('photo.whole'));
+      const [better, whole] = await Promise.all([option(photo, flat ? t('photo.flat') : t('photo.cropped')), option(mine.whole.kept.bytes, t('photo.whole'))]);
       if (offered !== mine) return null;
-      node.replaceChildren(cropped.tile, whole.tile);
-      (mine.touched ? whole : cropped).choose();
-      return area;
+      if (!mine.touched || chosen === mine.whole.kept) {
+        node.replaceChildren(better.tile, whole.tile);
+        (mine.touched ? whole : better).choose();
+      }
+      return { photo, flat: Boolean(flat) };
     },
   };
 }
@@ -137,10 +138,20 @@ async function readNewBack(whole, alone, choice) {
   if (saysMore(first)) return first;
   const read = await readPhoto(whole);
   const lines = withFigures(mend(read), first);
-  const area = await choice.crop(read);
-  if (!area || (readAlcohol(lines) !== null && readSize(lines) !== null)) return lines;
+  const better = await choice.again(read);
+  if (!better || (readAlcohol(lines) !== null && readSize(lines) !== null)) return lines;
   // The rest is known already: it only looks for the small print, and a failure must not lose the first reading.
-  return withFigures(lines, mend(await readPhoto(whole, area).catch(() => [])));
+  return withFigures(lines, await readBack(better.photo).catch(() => []));
+}
+
+// The front label is read on the whole photo. A dark one that was flattened is read again, for what was missed.
+/**
+ * @param {File} whole
+ * @param {ReturnType<typeof photoChoice>} choice
+ */
+export async function readFront(whole, choice) {
+  const lines = await readPhoto(whole), better = await choice.again(lines);
+  return better?.flat ? addLines(lines, await readPhoto(new Blob([better.photo])).catch(() => [])) : lines;
 }
 
 // Saving a form while one of its photos is being prepared would leave this photo out. Both can be prepared at the same time.

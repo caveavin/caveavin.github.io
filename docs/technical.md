@@ -99,6 +99,7 @@ classDiagram
     details.js
     completion.js
     flatten.js
+    darklabel.js
     wines.js
     aging.js
   }
@@ -154,7 +155,7 @@ classDiagram
 | | `merge.js`, `format.js` | Merging two versions; format of the saved data, migrations, import and export |
 | | `filters.js` | Search and filters |
 | | `label.js`, `backlabel.js`, `details.js`, `completion.js` | What the lines of a label say, and how they fill in a form |
-| | `flatten.js`, `wines.js`, `aging.js` | Unrolling a label; suggesting wines; estimating a drinking window |
+| | `flatten.js`, `darklabel.js`, `wines.js`, `aging.js` | Unrolling a label; suggesting wines; estimating a drinking window |
 | Base | `errors.js`, `text.js`, `version.js` | Expected errors, comparing texts, generated version number |
 | | `appellations.js`, `grapes.js`, `agingtable.js` | Lists: French appellations and aging durations, both generated, and usual grape varieties |
 

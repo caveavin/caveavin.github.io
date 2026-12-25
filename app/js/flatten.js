@@ -9,10 +9,6 @@ const CLEAR = 35; // enough for an edge, even next to another light thing
 /** How far around the bottle the edges of the label can be, as the sine of the angle. */
 const REACHES = [0.985, 0.9, 0.8, 0.7, 0.6, 0.5];
 
-/** @typedef {{ data: Uint8ClampedArray, width: number, height: number }} Pixels RGBA */
-/** @typedef {(at: number) => number} Curve */
-/** @typedef {{ left: Curve, right: Curve, top: Curve, bottom: Curve, reach: number, lying: boolean }} Label left and right for each row, top and bottom from -1 to 1 across the label, in pixels of the photo. For a lying bottle, rows and columns are swapped */
-
 // Three views of a smaller copy, each point being the average of an area: the lightness, the whiteness, which is lower for skin,
 // wood or gold than for paper, and the color, for a red label on dark glass.
 /**
@@ -258,50 +254,6 @@ export function areaOf({ left, right, top, bottom, lying }, width, height) {
   const [across, down] = lying ? [height, width] : [width, height];
   const [l, t, r, b] = [Math.min(...xs) / across, from / down, Math.max(...xs) / across, to / down];
   return lying ? [t, l, b, r] : [l, t, r, b];
-}
-
-/** @param {{ text: string }[]} lines */
-const letters = (lines) => lines.reduce((sum, { text }) => sum + (text.match(/[\p{L}\p{N}]/gu) ?? []).length, 0);
-/** @param {LabelLine[]} lines */
-const placed = (lines) => lines.flatMap(({ text, area }) => (area ? [{ text, area }] : []));
-
-const ENOUGH = 20; // letters: with fewer, a label without readable text would be left out for a few words found elsewhere
-
-// Whether the label that was found holds the text of the photo. Otherwise, it is only the barcode or a sticker of a dark label.
-/**
- * @param {LabelLine[]} lines read on the whole photo
- * @param {PhotoArea} found
- */
-export function holdsText(lines, [left, top, right, bottom]) {
-  const all = placed(lines);
-  const held = all.filter(({ area: [l, t, r, b] }) => (l + r) / 2 > left && (l + r) / 2 < right && (t + b) / 2 > top && (t + b) / 2 < bottom);
-  return letters(all) < ENOUGH || letters(held) >= letters(all) / 2;
-}
-
-const LINES = 6; // fewer do not tell where the label ends: a drawing or a name can be far from them
-const LETTERS = 60;
-const APART = 0.12; // of the height of the photo, between two groups of lines
-const MARGIN = [0.05, 0.03];
-
-// The part of the photo that holds the text, when the label itself was not found: black paper hardly differs from dark glass.
-// Null if there is too little text.
-/**
- * @param {LabelLine[]} lines read on the whole photo
- * @returns {PhotoArea | null}
- */
-export function textArea(lines) {
-  /** @type {ReturnType<typeof placed>[]} */
-  const groups = [];
-  let end = 0;
-  for (const line of placed(lines).sort((a, b) => a.area[1] - b.area[1])) {
-    if (groups.length && line.area[1] - end < APART) groups[groups.length - 1].push(line);
-    else groups.push([line]);
-    end = Math.max(end, line.area[3]);
-  }
-  const text = groups.sort((a, b) => letters(b) - letters(a))[0] ?? [];
-  if (text.length < LINES || letters(text) < LETTERS) return null;
-  const edge = (/** @type {0 | 1 | 2 | 3} */ i) => text.map(({ area }) => area[i]), [x, y] = MARGIN;
-  return [Math.max(0, Math.min(...edge(0)) - x), Math.max(0, Math.min(...edge(1)) - y), Math.min(1, Math.max(...edge(2)) + x), Math.min(1, Math.max(...edge(3)) + y)];
 }
 
 /** @param {Pixels} image */

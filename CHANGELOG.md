@@ -20,6 +20,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 - In the form, a black label is cropped around its text when it cannot be told from the glass, and its barcode is no longer kept in its
   place. The alcohol content and the size of the bottle are looked for again on the cropped back label when they are missing.
   ([#139](https://github.com/caveavin/caveavin.github.io/issues/139))
+- A black label, on the front or on the back, is flattened like a light one, even with only a few words on it. The front one is then read
+  again, which can find small or golden letters.
+  ([#144](https://github.com/caveavin/caveavin.github.io/issues/144))
 
 ## 0.17.0 - 2026-12-24
 
