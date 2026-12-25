@@ -1,5 +1,6 @@
 // Taking and choosing the photos of the labels, in a form or for a wine already there.
 
+import { icon } from './components.js';
 import { album, errorText, store } from './context.js';
 import { addLines, holdsText, textArea } from './darklabel.js';
 import { readAlcohol, readSize, saysMore, withFigures } from './details.js';
@@ -119,12 +120,9 @@ export function photoChoice() {
   };
 }
 
-/** @type {Set<(file: string | null, better: string) => void>} */
-const followers = new Set(); // the photos shown, told when one of them is replaced by its label
-
 // Filled in once the photo is read on this device, or received from another one.
 /** @param {string} file */
-export function showPhoto(file) {
+function showPhoto(file) {
   const node = el('span', { className: 'photo' });
   const draw = async () => {
     const canvas = await album.get(file).then((bytes) => bytes && picture(bytes)).catch(() => null);
@@ -134,15 +132,34 @@ export function showPhoto(file) {
     if (!node.isConnected) forget();
     else if (id === file) draw();
   });
-  const follow = (/** @type {string | null} */ from, /** @type {string} */ better) => {
-    if (!node.isConnected) followers.delete(follow);
-    else if (from === file) {
-      file = better;
-      draw();
-    }
+  draw();
+  return node;
+}
+
+/** @type {Set<() => void>} */
+const followers = new Set(); // the photos of the wines on the screen
+store.subscribe(() => followers.forEach((follow) => follow()));
+
+// The photo of a side of the label, or a place to add one. It follows the changes of the wine: its photo can be saved, or replaced by the
+// label found in it, just after the screen of the wine was opened.
+/**
+ * @param {string} wineId
+ * @param {string} side
+ */
+export function sidePhoto(wineId, side) {
+  let file = photoOf(store.state, wineId, side);
+  const draw = () => (file ? showPhoto(file) : el('span', { className: 'photo' }, icon('add')));
+  let node = draw();
+  const follow = () => {
+    if (!node.isConnected) return void followers.delete(follow);
+    const now = photoOf(store.state, wineId, side);
+    if (now === file) return;
+    file = now;
+    const next = draw();
+    node.replaceWith(next);
+    node = next;
   };
   followers.add(follow);
-  draw();
   return node;
 }
 
@@ -253,15 +270,11 @@ export function backPhoto(use) {
  * @param {string} side
  * @param {ArrayBuffer} bytes
  * @param {Promise<ArrayBuffer | null> | null} [later] what replaces it once ready, unless the photo was changed or deleted meanwhile
- * @returns {Promise<string | null>} its name
  */
 export async function savePhoto(cellar, wineId, side, bytes, later = null) {
   const file = await album.add(bytes);
   store.changeIn(cellar, (state) => cave.setPhoto(state, wineId, side, file));
   later?.then(async (better) => {
-    if (!better || better === bytes || photoOf(store.stateOf(cellar), wineId, side) !== file) return;
-    const label = await savePhoto(cellar, wineId, side, better);
-    if (label) followers.forEach((follow) => follow(file, label));
+    if (better && better !== bytes && photoOf(store.stateOf(cellar), wineId, side) === file) await savePhoto(cellar, wineId, side, better);
   }).catch(() => {}); // the first photo stays
-  return file;
 }
