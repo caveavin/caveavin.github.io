@@ -956,6 +956,9 @@ def two_photos(browser):
         page.js(choose + "press('Étiquette arrière'); send('#00c', 300)")
         browser.wait(f"{shown} === 2", 'both photos to be shown')
         shared(2, 'both photos to be sent')
+        deadline = time.time() + 12
+        while len(hub.data['photos']) != 2 and time.time() < deadline:  # the cellar lists a photo once its file is sent
+            time.sleep(.1)
         for content in hub.photos.values():
             data = base64.b64decode(content)
             equal([data[:3], b'Exif' in data], [b'\xff\xd8\xff', False])

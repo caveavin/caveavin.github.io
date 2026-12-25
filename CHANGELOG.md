@@ -25,6 +25,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
   ([#144](https://github.com/caveavin/caveavin.github.io/issues/144))
 - A black label is also flattened when a medal goes over its edge, and when its photo is added from the screen of a wine.
   ([#146](https://github.com/caveavin/caveavin.github.io/issues/146))
+- The text of a black label is level once flattened, even when a medal or a reflection hides an edge.
+  ([#148](https://github.com/caveavin/caveavin.github.io/issues/148))
 
 ## 0.17.0 - 2026-12-24
 
