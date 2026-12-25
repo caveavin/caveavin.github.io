@@ -203,6 +203,26 @@ export function findLines(map, width, height) {
   return rows.flatMap((row) => row.sort((a, b) => a.x - b.x));
 }
 
+// Where a line is on the photo, bent as it is: left, top, right and bottom, from 0 to 1.
+/**
+ * @param {Box} box
+ * @param {number} width of the photo
+ * @param {number} height
+ * @returns {[number, number, number, number]}
+ */
+export function areaOf(box, width, height) {
+  const xs = [], ys = [];
+  for (const side of [-0.5, 0, 0.5]) {
+    const u = side * box.width;
+    for (const v of [box.bend * u * u - box.height / 2, box.bend * u * u + box.height / 2]) {
+      xs.push((box.x + u * box.cos - v * box.sin) / width);
+      ys.push((box.y + u * box.sin + v * box.cos) / height);
+    }
+  }
+  const inside = (/** @type {number} */ value) => Math.max(0, Math.min(1, value));
+  return [inside(Math.min(...xs)), inside(Math.min(...ys)), inside(Math.max(...xs)), inside(Math.max(...ys))];
+}
+
 // The second model gives, for each step along the line, a score for each character. The first one means "nothing new", and the one after the last is the space.
 /**
  * @param {ArrayLike<number>} scores
@@ -245,7 +265,7 @@ async function read({ engine, wasm, detection, recognition, characters, image })
     const length = Math.max(LINE_HEIGHT, Math.min(1600, Math.round(line.width / line.height * LINE_HEIGHT * STRETCH)));
     const scores = await run(reader, extract(image, line, length, LINE_HEIGHT, [0.5, 0.5, 0.5], [0.5, 0.5, 0.5]), length, LINE_HEIGHT);
     const { text, confidence } = decode(scores.data, scores.dims[1], names);
-    if (text.length > 1 && confidence > 0.6) lines.push({ text, size: Math.round(line.height) });
+    if (text.length > 1 && confidence > 0.6) lines.push({ text, size: Math.round(line.height), area: areaOf(line, image.width, image.height) });
   }
   return lines;
 }

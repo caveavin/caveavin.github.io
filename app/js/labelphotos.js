@@ -1,8 +1,9 @@
 // Taking and choosing the photos of the labels, in a form or for a wine already there.
 
 import { album, errorText, store } from './context.js';
-import { saysMore, withFigures } from './details.js';
+import { readAlcohol, readSize, saysMore, withFigures } from './details.js';
 import { button, el } from './dom.js';
+import { holdsText, textArea } from './flatten.js';
 import { t } from './i18n.js';
 import { mend } from './label.js';
 import * as cave from './model.js';
@@ -40,6 +41,8 @@ export function photoButtons(work) {
 export function photoChoice() {
   /** @type {{ bytes: ArrayBuffer }} */
   let chosen;
+  /** @type {{ file: File, found: PhotoArea | null, whole: Awaited<ReturnType<typeof option>>, touched: boolean } | null} */
+  let offered = null;
   const node = el('div', { className: 'photos choice', hidden: true });
   /**
    * @param {ArrayBuffer} bytes
@@ -48,15 +51,16 @@ export function photoChoice() {
   const option = async (bytes, text) => {
     const shown = el('span', { className: 'photo' }, await picture(bytes));
     const kept = { bytes };
-    const tile = el('button', { type: 'button', onclick: () => {
+    const choose = () => {
       chosen = kept;
       for (const other of node.children) other.setAttribute('aria-pressed', String(other === tile));
-    } }, shown, el('small', { textContent: text }));
+    };
+    const tile = el('button', { type: 'button', onclick: () => { choose(); if (offered) offered.touched = true; } }, shown, el('small', { textContent: text }));
     const replace = async (/** @type {ArrayBuffer} */ better) => {
       shown.replaceChildren(await picture(better));
       kept.bytes = better;
     };
-    return { tile, replace };
+    return { tile, kept, choose, replace };
   };
   return {
     node,
@@ -65,11 +69,13 @@ export function photoChoice() {
     // lying bottle once it is upright, and returns its text. It is long: the photo can be saved meanwhile.
     offer: async (/** @type {File} */ file) => {
       node.hidden = true;
+      offered = null;
       const whole = await reduce(file);
       const found = await flatten(file).catch(() => null);
       const options = await Promise.all(found ? [option(found.photo, t('photo.flat')), option(whole, t('photo.whole'))] : [option(whole, t('photo.onlyWhole'))]);
       node.replaceChildren(...options.map(({ tile }) => tile));
-      options[0].tile.click();
+      options[0].choose();
+      offered = { file, found: found?.area ?? null, whole: options[options.length - 1], touched: false };
       if (!found) return null;
       const { photo, turn } = found;
       return { photo, turn: turn && (async () => {
@@ -77,6 +83,25 @@ export function photoChoice() {
         if (upright) await options[0].replace(upright.photo);
         return upright;
       }) };
+    },
+    // Once the whole photo is read, its text tells whether the label was missed. The label is then cropped around it, or the whole photo is
+    // kept if there is too little text. What the person chose meanwhile stays chosen. Returns the part that was cropped, or null.
+    crop: async (/** @type {LabelLine[]} */ lines) => {
+      const mine = offered;
+      if (!mine || (mine.found && holdsText(lines, mine.found))) return null;
+      const area = textArea(lines);
+      if (!area) {
+        if (!mine.touched) mine.whole.choose();
+        return null;
+      }
+      const cropped = await reduce(mine.file, area).then((bytes) => option(bytes, t('photo.cropped'))).catch(() => null);
+      if (!cropped || offered !== mine) return null; // another photo was taken
+      if (mine.touched && chosen !== mine.whole.kept) return area;
+      const whole = await option(mine.whole.kept.bytes, t('photo.whole'));
+      if (offered !== mine) return null;
+      node.replaceChildren(cropped.tile, whole.tile);
+      (mine.touched ? whole : cropped).choose();
+      return area;
     },
   };
 }
@@ -97,15 +122,26 @@ export function showPhoto(file) {
   return node;
 }
 
-// The text of a back label is small: once the label is alone in the picture, it is read better.
+/** @param {BlobPart} photo */
+export const readBack = async (photo) => mend(await readPhoto(new Blob([photo])));
+
+// The text of a back label is small: once the label is alone in the picture, it is read better. The whole photo is read if there is no
+// such picture, or if it says nothing: on a dark label, only a small sticker may have been cut out.
 /**
- * @param {BlobPart} photo
- * @param {File | null} [whole] read too if nothing is found: on a dark label, only a small sticker may have been cut out
+ * @param {File} whole
+ * @param {BlobPart | null} alone
+ * @param {ReturnType<typeof photoChoice>} choice
  */
-export const readBack = async (photo, whole = null) => {
-  const lines = mend(await readPhoto(new Blob([photo])));
-  return !whole || saysMore(lines) ? lines : withFigures(mend(await readPhoto(whole)), lines);
-};
+async function readNewBack(whole, alone, choice) {
+  const first = alone ? await readBack(alone) : [];
+  if (saysMore(first)) return first;
+  const read = await readPhoto(whole);
+  const lines = withFigures(mend(read), first);
+  const area = await choice.crop(read);
+  if (!area || (readAlcohol(lines) !== null && readSize(lines) !== null)) return lines;
+  // The rest is known already: it only looks for the small print, and a failure must not lose the first reading.
+  return withFigures(lines, mend(await readPhoto(whole, area).catch(() => [])));
+}
 
 // Saving a form while one of its photos is being prepared would leave this photo out. Both can be prepared at the same time.
 /**
@@ -150,7 +186,7 @@ export function backPhoto(use) {
     choice.node.hidden = turn !== mine;
     // The photo is ready, and kept even if it cannot be read.
     const upright = await flat?.turn?.();
-    const lines = await readBack(upright?.photo ?? flat?.photo ?? file, flat && file);
+    const lines = await readNewBack(file, upright?.photo ?? flat?.photo ?? null, choice);
     if (part.isConnected) say(turn === mine ? use(lines) : '');
   });
   const part = el('fieldset', { hidden: true }, el('legend', { textContent: t('photo.back') }), buttons, choice.node,

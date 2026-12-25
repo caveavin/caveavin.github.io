@@ -245,6 +245,65 @@ export function findLabel(image) {
   return { left: enlarged(best.left.curve, scale), right: enlarged(best.right.curve, scale), top: enlarged(top.curve), bottom: enlarged(bottom.curve), reach, lying: best.lying };
 }
 
+// Where the label is on the photo.
+/**
+ * @param {Label} label
+ * @param {number} width of the photo
+ * @param {number} height
+ * @returns {PhotoArea}
+ */
+export function areaOf({ left, right, top, bottom, lying }, width, height) {
+  const ys = [-1, 0, 1].flatMap((s) => [top(s), bottom(s)]), from = Math.min(...ys), to = Math.max(...ys);
+  const xs = [from, to].flatMap((y) => [left(y), right(y)]);
+  const [across, down] = lying ? [height, width] : [width, height];
+  const [l, t, r, b] = [Math.min(...xs) / across, from / down, Math.max(...xs) / across, to / down];
+  return lying ? [t, l, b, r] : [l, t, r, b];
+}
+
+/** @param {{ text: string }[]} lines */
+const letters = (lines) => lines.reduce((sum, { text }) => sum + (text.match(/[\p{L}\p{N}]/gu) ?? []).length, 0);
+/** @param {LabelLine[]} lines */
+const placed = (lines) => lines.flatMap(({ text, area }) => (area ? [{ text, area }] : []));
+
+const ENOUGH = 20; // letters: with fewer, a label without readable text would be left out for a few words found elsewhere
+
+// Whether the label that was found holds the text of the photo. Otherwise, it is only the barcode or a sticker of a dark label.
+/**
+ * @param {LabelLine[]} lines read on the whole photo
+ * @param {PhotoArea} found
+ */
+export function holdsText(lines, [left, top, right, bottom]) {
+  const all = placed(lines);
+  const held = all.filter(({ area: [l, t, r, b] }) => (l + r) / 2 > left && (l + r) / 2 < right && (t + b) / 2 > top && (t + b) / 2 < bottom);
+  return letters(all) < ENOUGH || letters(held) >= letters(all) / 2;
+}
+
+const LINES = 6; // fewer do not tell where the label ends: a drawing or a name can be far from them
+const LETTERS = 60;
+const APART = 0.12; // of the height of the photo, between two groups of lines
+const MARGIN = [0.05, 0.03];
+
+// The part of the photo that holds the text, when the label itself was not found: black paper hardly differs from dark glass.
+// Null if there is too little text.
+/**
+ * @param {LabelLine[]} lines read on the whole photo
+ * @returns {PhotoArea | null}
+ */
+export function textArea(lines) {
+  /** @type {ReturnType<typeof placed>[]} */
+  const groups = [];
+  let end = 0;
+  for (const line of placed(lines).sort((a, b) => a.area[1] - b.area[1])) {
+    if (groups.length && line.area[1] - end < APART) groups[groups.length - 1].push(line);
+    else groups.push([line]);
+    end = Math.max(end, line.area[3]);
+  }
+  const text = groups.sort((a, b) => letters(b) - letters(a))[0] ?? [];
+  if (text.length < LINES || letters(text) < LETTERS) return null;
+  const edge = (/** @type {0 | 1 | 2 | 3} */ i) => text.map(({ area }) => area[i]), [x, y] = MARGIN;
+  return [Math.max(0, Math.min(...edge(0)) - x), Math.max(0, Math.min(...edge(1)) - y), Math.min(1, Math.max(...edge(2)) + x), Math.min(1, Math.max(...edge(3)) + y)];
+}
+
 /** @param {Pixels} image */
 function swap({ data, width, height }) {
   const from = new Uint32Array(data.buffer, data.byteOffset, width * height), to = new Uint32Array(from.length);

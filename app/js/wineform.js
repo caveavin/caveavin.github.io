@@ -116,8 +116,11 @@ export function openWineForm({ title, current, before = [], known = [], scan = f
       upright = await flat?.turn?.();
       if (!form.isConnected) return; // saved meanwhile
     }
-    const lines = mend(upright?.lines ?? await readPhoto(file));
+    const read = upright?.lines ?? await readPhoto(file);
     if (!form.isConnected) return;
+    if (keep && !upright?.lines) await choice.crop(read);
+    if (!form.isConnected) return;
+    const lines = mend(read);
     const filled = labels.front(lines, keep);
     propose(lines);
     say(filled ? t('label.filled') : t('label.nothing'));

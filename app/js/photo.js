@@ -2,7 +2,7 @@
 // network, storage or access to the page, and only receives the pixels of the photo. See docs/labels.md.
 import { fingerprint } from './album.js';
 import { AppError } from './errors.js';
-import { findLabel, turn, unroll } from './flatten.js';
+import { areaOf, findLabel, turn, unroll } from './flatten.js';
 
 /** @typedef {Parameters<typeof turn>[0]} Pixels */
 
@@ -70,21 +70,26 @@ async function verified([name, expected]) {
 /**
  * @param {Blob} file
  * @param {number} side
+ * @param {PhotoArea} [area] to draw only a part of the photo
  */
-async function draw(file, side) {
+async function draw(file, side, [left, top, right, bottom] = [0, 0, 1, 1]) {
   const bitmap = await createImageBitmap(file).catch(() => { throw new AppError('photo'); });
-  const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
-  const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(bitmap.width * scale)), height: Math.max(1, Math.round(bitmap.height * scale)) });
+  const width = (right - left) * bitmap.width, height = (bottom - top) * bitmap.height;
+  const scale = Math.min(1, side / Math.max(width, height));
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) });
   const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
   context.imageSmoothingQuality = 'high';
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  context.drawImage(bitmap, left * bitmap.width, top * bitmap.height, width, height, 0, 0, canvas.width, canvas.height);
   bitmap.close();
   return { canvas, context };
 }
 
-/** @param {Blob} file */
-async function pixels(file) {
-  const { canvas, context } = await draw(file, MAX_SIDE);
+/**
+ * @param {Blob} file
+ * @param {PhotoArea} [area]
+ */
+async function pixels(file, area) {
+  const { canvas, context } = await draw(file, MAX_SIDE, area);
   const { data, width, height } = context.getImageData(0, 0, canvas.width, canvas.height);
   return { data, width, height };
 }
@@ -119,8 +124,11 @@ async function compress(canvas) {
   throw new AppError('photo');
 }
 
-/** @param {Blob} file */
-export const reduce = async (file) => compress((await draw(file, KEPT_SIDE)).canvas);
+/**
+ * @param {Blob} file
+ * @param {PhotoArea} [area]
+ */
+export const reduce = async (file, area) => compress((await draw(file, KEPT_SIDE, area)).canvas);
 
 // The label of a lying bottle, turned the way that gives the most text: upside down, the reader finds almost nothing.
 /** @param {Pixels} image */
@@ -151,7 +159,7 @@ export async function flatten(file) {
     const best = await upright(flat);
     return { photo: await saved(best.image), lines: best.lines };
   };
-  return { photo: await saved(flat), turn: label.lying ? turned : null };
+  return { photo: await saved(flat), area: areaOf(label, image.width, image.height), turn: label.lying ? turned : null };
 }
 
 /** @param {Pixels} image */
@@ -168,13 +176,17 @@ function saved({ data, width, height }) {
 /** @param {ArrayBuffer} bytes */
 export const picture = async (bytes) => (await draw(new Blob([bytes]), KEPT_SIDE)).canvas;
 
+// A line can come without its place, but not with a wrong one.
+/** @param {any} area */
+const isArea = (area) => Array.isArray(area) && area.length === 4 && area.every((at) => typeof at === 'number' && at >= 0 && at <= 1) && area[0] < area[2] && area[1] < area[3];
+
 // What comes out of the sandbox is checked like any input.
 /** @param {any} answer */
 export function checkLines(answer) {
   if (!Array.isArray(answer?.lines)) throw new AppError('scanner');
   return answer.lines.slice(0, 100)
     .filter((/** @type {any} */ line) => typeof line?.text === 'string' && Number.isFinite(line.size))
-    .map((/** @type {any} */ { text, size }) => ({ text: text.slice(0, 200), size }));
+    .map((/** @type {any} */ { text, size, area }) => ({ text: text.slice(0, 200), size, ...(isArea(area) && { area: [...area] }) }));
 }
 
 /**
@@ -225,5 +237,8 @@ async function readPixels(image) {
   }
 }
 
-/** @param {Blob} file */
-export const readPhoto = async (file) => readPixels(await pixels(file));
+/**
+ * @param {Blob} file
+ * @param {PhotoArea} [area] to read only a part of the photo, where small print is then larger
+ */
+export const readPhoto = async (file, area) => readPixels(await pixels(file, area));

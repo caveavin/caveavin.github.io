@@ -1,7 +1,7 @@
 // The photo reader: its published files, its sandbox and what is accepted from it.
 import { fingerprint } from '../app/js/album.js';
 import { checkLines, download, FILES, withoutDescriptions } from '../app/js/photo.js';
-import { decode, findLines } from '../app/ocr/reader.js';
+import { areaOf, decode, findLines } from '../app/ocr/reader.js';
 import { equal, read, readBytes, rejects, test, throws } from './harness.js';
 import { modules } from './modules.js';
 
@@ -28,6 +28,18 @@ await test('the app never runs the third-party code itself', async () => {
 await test('what the sandbox answers is checked', () => {
   equal(checkLines({ lines: [{ text: 'x'.repeat(500), size: 3, other: 1 }, { text: 5, size: 1 }, { text: 'a' }, null] }), [{ text: 'x'.repeat(200), size: 3 }]);
   for (const answer of [null, 'text', { error: 'x' }, { lines: 'x' }]) throws(() => checkLines(answer), 'scanner');
+});
+await test('the place of a line is kept only if it is on the photo', () => {
+  const area = (value) => checkLines({ lines: [{ text: 'a', size: 1, area: value }] })[0].area;
+  equal(area([0, 0.1, 0.5, 1]), [0, 0.1, 0.5, 1]);
+  for (const wrong of [undefined, 'text', [0, 0, 1], [0, 0, 1, 2], [-1, 0, 1, 1], [0.5, 0, 0.5, 1], [0, 0, 1, NaN], [0, 0, 1, '1']]) equal(area(wrong), undefined);
+});
+await test('the place of a line includes its curve and stays on the photo', () => {
+  const line = { x: 50, y: 40, width: 40, height: 10, cos: 1, sin: 0, bend: 0 };
+  equal(areaOf(line, 100, 100), [0.3, 0.35, 0.7, 0.45]);
+  equal(areaOf({ ...line, bend: 0.025 }, 100, 100), [0.3, 0.35, 0.7, 0.55]);
+  equal(areaOf({ ...line, cos: 0, sin: 1 }, 100, 100), [0.45, 0.2, 0.55, 0.6]);
+  equal(areaOf({ ...line, x: 10 }, 100, 100), [0, 0.35, 0.3, 0.45]);
 });
 await test('a slow download goes on, one that stopped ends', async () => {
   const { fetch } = globalThis;

@@ -63,7 +63,8 @@ a file, change its address in the script and its fingerprint in `photo.js`, then
   bottler is left out. The alcohol content needs "alc" or "vol" next to it, and only a usual size of bottle is accepted. Two values that
   disagree give nothing. A pairing needs the name of a food: "goes with your best moments" is not one, nor are tasting notes.
 - The back label is read once cropped, as its text is small. If nothing useful is found, the whole photo is read: on a dark label,
-  only a sticker may have been cropped.
+  only a sticker may have been cropped. If the label is then [cropped around its text](#when-the-label-is-not-found) and the alcohol
+  content or the size is missing, this part is read again, only for these two. It takes a few more seconds.
 - What is read only fills in empty fields. `addBottles` is told which fields come from a label and were not changed by hand: they
   never replace what is known of the wine. A value corrected or erased by hand only comes back with another photo.
 - `completion.js` applies this to the form: what the labels fill in, what another photo or another vintage takes back, and what a
@@ -92,6 +93,17 @@ The label is refused, and the whole photo kept, if a side is cut by the photo, i
 sharp, if paper seems to go on beyond them (a reflection), or if the shape is unlikely. A wrong label would be worse than none.
 
 The sides are less sharp: the photo shows them at an angle. Only one image is saved, the one shown.
+
+### When the label is not found
+
+Black paper hardly differs from dark glass: the label is often not found, or only its white barcode is. The reader tells where each
+line of text is on the photo, and `flatten.js` uses it once the whole photo is read:
+
+- A label that holds less than half of the letters of the photo is only a barcode or a sticker: it is not kept.
+- The photo is then cropped around the largest group of lines, with a margin. The label is not flattened: its edges are unknown.
+- With fewer than 6 lines or 60 letters, the whole photo is kept. A name alone does not tell where the label ends, and a drawing would be cut.
+
+This is not done when the reader is not available, nor when a photo is added from the screen of a wine, as its text is not read there.
 
 ## Appellations
 

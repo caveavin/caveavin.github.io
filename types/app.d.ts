@@ -80,10 +80,13 @@ type Fields = Record<string, unknown>;
 interface SyncConfig { repo: string; token: string }
 
 /** The label cut out of a photo. "turn" is there for a lying bottle only. */
-interface FlatLabel { photo: ArrayBuffer; turn: (() => Promise<{ photo: ArrayBuffer; lines: LabelLine[] | null }>) | null }
+/** A part of a photo: left, top, right and bottom, from 0 to 1. */
+type PhotoArea = [number, number, number, number];
 
-/** A line of text read on a label. "size" is the height of the letters. */
-interface LabelLine { text: string; size: number }
+interface FlatLabel { photo: ArrayBuffer; area: PhotoArea; turn: (() => Promise<{ photo: ArrayBuffer; lines: LabelLine[] | null }>) | null }
+
+/** A line of text read on a label. "size" is the height of the letters, "area" where the line is on the photo. */
+interface LabelLine { text: string; size: number; area?: PhotoArea }
 
 /** "setItem" throws the "storageFull" error when there is no room left: see "deviceStorage" in store.js. */
 type DeviceStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> & { keys(): string[] };
