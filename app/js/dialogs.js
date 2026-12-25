@@ -1,12 +1,12 @@
 // The dialogs about a bottle, a wine or a wish: what is shown, and what is done with a tap.
 
 import { estimate } from './aging.js';
-import { cap, givenTag, group, icon, iconButton, rowText, starRating } from './components.js';
+import { cap, givenTag, group, iconButton, rowText, starRating } from './components.js';
 import { album, attempt, cellarNamed, cellarNames, compareNames, errorText, FIRST, formatAlcohol, formatDate, formatGrapes, formatPrice, formatRating, formatSize, label, origin, place, store, tried, ui } from './context.js';
 import { missing, readDetails } from './details.js';
 import { $, button, closeDialog, compact, el, showDialog, toast } from './dom.js';
 import { t } from './i18n.js';
-import { photoButtons, photoChoice, readBack, savePhoto, showPhoto } from './labelphotos.js';
+import { photoButtons, photoChoice, readBack, savePhoto, sidePhoto } from './labelphotos.js';
 import { readPhoto } from './photo.js';
 import * as cave from './model.js';
 import * as records from './records.js';
@@ -65,11 +65,8 @@ export function openWine(id) {
  */
 function labelPhotos(wineId, back, all = false) {
   const sides = records.SIDES.filter((side) => all || records.photoOf(store.state, wineId, side));
-  return sides.length > 0 && el('div', { className: 'photos' }, ...sides.map((side) => {
-    const file = records.photoOf(store.state, wineId, side);
-    return el('button', { type: 'button', onclick: () => openPhoto(wineId, side, back) },
-      file ? showPhoto(file) : el('span', { className: 'photo' }, icon('add')), el('small', { textContent: t(`photo.${side}`) }));
-  }));
+  return sides.length > 0 && el('div', { className: 'photos' }, ...sides.map((side) => el('button', { type: 'button', onclick: () => openPhoto(wineId, side, back) },
+    sidePhoto(wineId, side), el('small', { textContent: t(`photo.${side}`) }))));
 }
 
 /**
@@ -110,14 +107,14 @@ function openPhoto(wineId, side, back) {
     say('');
     if (!flat && !saved && !buttons.isConnected) await save(); // the sheet was closed before there was a choice
   });
-  const current = file ? el('div', { className: 'photos whole' }, showPhoto(file)) : null;
+  const current = file ? el('div', { className: 'photos whole' }, sidePhoto(wineId, side)) : null;
   const status = el('p', { className: 'help' });
   status.setAttribute('role', 'status');
   const read = button(t('label.complete'), async () => {
     read.disabled = true;
     status.textContent = t('label.reading');
     try {
-      const bytes = await album.get(file ?? '');
+      const bytes = await album.get(records.photoOf(store.state, wineId, side) ?? '');
       const found = bytes && readDetails(await readBack(bytes), wine);
       // A closed sheet keeps its content, and the cellar may have changed.
       if (!read.isConnected || read.hidden || !$('dialog').open || store.current !== cellar) return;

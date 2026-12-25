@@ -31,6 +31,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
   ([#150](https://github.com/caveavin/caveavin.github.io/issues/150))
 - The flat label of a black bottle is kept even when the wine is saved, or the photo touched, before this label is found.
   ([#152](https://github.com/caveavin/caveavin.github.io/issues/152))
+- The screen of a wine shows its photo even when it is opened before this photo is saved.
+  ([#154](https://github.com/caveavin/caveavin.github.io/issues/154))
 
 ## 0.17.0 - 2026-12-24
 
