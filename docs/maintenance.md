@@ -32,7 +32,7 @@ The interface is only exercised by the end-to-end tests, and is not measured.
 | `ci.yml` | Push to `main`, pull request | Checks versions, code (ESLint and types) and unit tests |
 | `chrome.yml`, `firefox.yml` | Push to `main`, pull request | Run the end-to-end tests in one browser, on Linux, with the steps of `.github/actions/e2e` |
 | `safari.yml` | Push to `main`, manual | The same on macOS. GitHub gives one badge per workflow, and the README shows these three |
-| `release.yml` | `v*` tag | Checks versions, code and unit tests, then creates the GitHub release |
+| `release.yml` | Manual from `main`, `v*` tag | Checks versions, code and unit tests, then creates the GitHub release, and its tag if it was started by hand |
 | `pages.yml` | Manual | Runs the tests, then deploys to GitHub Pages |
 
 CodeQL also analyzes the code on each pull request and every week. It is set up in the repository settings, without a file.
@@ -47,6 +47,14 @@ running a test. A problem that only exists on an iPhone can therefore be publish
 
 Safari runs on an Intel Mac, because GitHub had no Apple silicon machine available. The version of Safari is the same, but a
 bug specific to Apple processors would not be seen.
+
+Now and then, Safari stops answering in the middle of a scenario, not always the same one: the failure is a `TimeoutError`. The log then
+tells whether the driver, the browser and the page still answer, what uses the processor, and how the log of safaridriver ends. A
+Safari process using all the processor points to the app.
+
+One cause is known: safaridriver sends a damaged message, Safari answers that it "must be in JSON format", and safaridriver waits
+for ever. The app never received the command. When the log has this answer, and only then, the scenario is run a second time, once,
+and its result says so. Any other silence stays a failure.
 
 These are desktop browsers, driven directly rather than through a tool such as Playwright, whose WebKit is not Safari. They
 do not replace a try on a real phone: camera, memory, installed app.

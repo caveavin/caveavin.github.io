@@ -66,18 +66,25 @@ The project follows [SemVer](https://semver.org/): `MAJOR.MINOR.PATCH`.
 - **Minor**: a new feature compatible with existing data.
 - **Major**: a breaking change, for example to the backup format. Before 1.0.0, it goes in the minor number.
 
-To publish a release, first run `python3 scripts/version.py X.Y.Z` in a pull request. Once it is merged:
+To publish a release, first run `python3 scripts/version.py X.Y.Z` in a pull request. Once it is merged, open
+[*Actions > Release*](https://github.com/caveavin/caveavin.github.io/actions/workflows/release.yml), choose *Run workflow*, keep
+the branch `main` and enter the version, without a `v`. This also works in the browser of a phone.
+
+GitHub then checks the version numbers, runs the tests, and creates the tag and the release with the notes from the changelog.
+Do not create the release by hand before: the workflow would fail.
+
+Pushing the tag with Git does the same:
 
     git switch main && git pull
     git tag -a vX.Y.Z -m "Version X.Y.Z"
     git push origin vX.Y.Z
 
-GitHub then checks the version numbers, runs the tests and creates the release with the notes from the changelog.
 A published version tag can be neither moved nor deleted: a mistake is fixed by a new version.
 
 Close the milestone of the version once it is released.
 
-Deploying the app remains a separate manual step, from `main`:
+Deploying the app remains a separate manual step, from `main`, with *Run workflow* in
+[*Actions > Deploy*](https://github.com/caveavin/caveavin.github.io/actions/workflows/pages.yml) or:
 
     gh workflow run pages.yml --ref main
 

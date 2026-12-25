@@ -7,6 +7,7 @@ import base64
 import http.client
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -43,6 +44,14 @@ class Browser:
                 return
             time.sleep(.1)
         raise AssertionError(f'timed out waiting for: {what}')
+
+    def silence(self):
+        """What can be known of a browser that stopped answering, to tell a busy page from a driver that stopped."""
+        return ''
+
+    def lost_command(self):
+        """Whether the driver is proved to have lost a command by itself: the app never received it."""
+        return False
 
     def downloaded(self, pattern, timeout=15):
         """The text of the file just downloaded."""
@@ -151,9 +160,11 @@ class NotStarted(Exception):
 class WebDriver(Browser):
     """A browser driven by a program of its own, over HTTP."""
 
-    def __init__(self, program, capabilities):
+    patience = 60  # seconds to wait for an answer
+
+    def __init__(self, command, capabilities):
         self.port, self.session = free_port(), None
-        self.process = subprocess.Popen([program, f'--port={self.port}'] if program.endswith('chromedriver') else [program, '--port', str(self.port)],
+        self.process = subprocess.Popen([*command, f'--port={self.port}'] if command[0].endswith('chromedriver') else [*command, '--port', str(self.port)],
                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             self._connect()
@@ -174,7 +185,7 @@ class WebDriver(Browser):
                 time.sleep(.2)
 
     def _request(self, method, path, body=None):
-        connection = http.client.HTTPConnection('localhost', self.port, timeout=60)
+        connection = http.client.HTTPConnection('localhost', self.port, timeout=self.patience)
         try:
             connection.request(method, path, None if body is None else json.dumps(body), {'Content-Type': 'application/json'})
             response = connection.getresponse()
@@ -187,6 +198,19 @@ class WebDriver(Browser):
 
     def command(self, method, path, body=None):
         return self._request(method, f'/session/{self.session}/{path}', body)
+
+    def silence(self):
+        self.patience = 5  # it was already given a minute
+        said = []
+        for what, ask in (('the driver', lambda: self._request('GET', '/status')), ('the browser', lambda: self.command('GET', 'window')),
+                          ('the page', lambda: self.js('return [document.readyState, document.visibilityState, document.hasFocus()]'))):
+            try:
+                said.append(f'{what} answers: {ask()}')
+            except Exception as error:  # whatever it is, it is what we want to know
+                said.append(f'{what} does not answer: {type(error).__name__}: {error}')
+        stopped = self.process.poll()
+        said.append('the driver is running' if stopped is None else f'the driver stopped with the code {stopped}')
+        return '\n'.join(said)
 
     def open(self, url):
         self.command('POST', 'url', {'url': url})
@@ -244,7 +268,7 @@ class Chrome(WebDriver):
     def __init__(self, language='fr'):
         self.downloads = Path(tempfile.mkdtemp(prefix='cave-e2e-'))
         prefs = {'intl.accept_languages': language, 'download.default_directory': str(self.downloads)}
-        super().__init__(self._program(), {'browserName': 'chrome', 'goog:chromeOptions': {'args': ['--headless=new'], 'prefs': prefs}})
+        super().__init__([self._program()], {'browserName': 'chrome', 'goog:chromeOptions': {'args': ['--headless=new'], 'prefs': prefs}})
 
     def close(self):
         super().close()
@@ -254,6 +278,9 @@ class Chrome(WebDriver):
 class Safari(WebDriver):
     """Needs macOS, "Allow remote automation" in the settings of Safari, and French as its first language."""
     parallel = 1  # safaridriver accepts one session at a time
+    logs = Path.home() / 'Library/Logs/com.apple.WebDriver'
+    # What Safari answers to a message it cannot read. safaridriver ignores this answer, and waits for another one for ever.
+    unreadable = re.compile(r'^\S+ \S+ +AutomationProtocol: RECV \{"error":\{"code":-32700,', re.M)
 
     @staticmethod
     def missing():
@@ -262,14 +289,36 @@ class Safari(WebDriver):
     def __init__(self):
         self.downloads = Path.home() / 'Downloads'  # Safari has no option to choose another folder
         self.before = set(self.downloads.glob('*'))
+        self.older_logs = set(self.logs.glob('*'))
         for attempt in range(3):
             try:
-                super().__init__('safaridriver', {'browserName': 'safari'})
+                super().__init__(['safaridriver', '--diagnose'], {'browserName': 'safari'})
                 return
             except (OSError, http.client.HTTPException, NotStarted):  # safaridriver sometimes stops when a session follows another
                 if attempt == 2:
                     raise
                 time.sleep(2)
+
+    def silence(self):
+        said = [super().silence(), f'in front: {self._front()}', 'processor, state and time of each process:']
+        # Only the names: the other programs of this computer are nobody's business.
+        listed = subprocess.run(['ps', '-Aco', '%cpu,state,time,comm'], capture_output=True, text=True).stdout.splitlines()
+        said += [line for line in listed if 'safari' in line.lower() or 'webkit' in line.lower()]
+        said.append('end of the log of safaridriver:')
+        said += [line[:300] for line in self._log().splitlines()[-40:]]
+        return '\n'.join(said)
+
+    def lost_command(self):
+        return bool(self.unreadable.search(self._log()))
+
+    def _log(self):
+        """The log of this session only. A damaged message has null characters, which would make the log of the tests a binary file."""
+        logs = sorted(set(self.logs.glob('*')) - self.older_logs, key=lambda path: path.stat().st_mtime)
+        return logs[-1].read_text(errors='replace').replace('\0', '\N{REPLACEMENT CHARACTER}') if logs else ''
+
+    @staticmethod
+    def _front():
+        return subprocess.run('lsappinfo info -only name "$(lsappinfo front)"', shell=True, capture_output=True, text=True).stdout.strip()
 
     def click(self, selector):
         # macOS keeps the first click on a window that is not in front.
@@ -277,8 +326,7 @@ class Safari(WebDriver):
         try:
             self.wait('document.hasFocus()', 'the window of Safari to come to the front', 10)
         except AssertionError as error:
-            front = subprocess.run('lsappinfo info -only name "$(lsappinfo front)"', shell=True, capture_output=True, text=True).stdout.strip()
-            raise AssertionError(f'{error}. In front: {front}') from None
+            raise AssertionError(f'{error}. In front: {self._front()}') from None
         super().click(selector)
 
 
