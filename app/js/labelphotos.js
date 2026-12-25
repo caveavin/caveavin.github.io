@@ -55,12 +55,13 @@ export function photoChoice() {
       chosen = kept;
       for (const other of node.children) other.setAttribute('aria-pressed', String(other === tile));
     };
-    const tile = el('button', { type: 'button', onclick: () => { choose(); if (offered) offered.touched = true; } }, shown, el('small', { textContent: text }));
+    const name = el('small', { textContent: text });
+    const tile = el('button', { type: 'button', onclick: () => { choose(); if (offered) offered.touched = true; } }, shown, name);
     const replace = async (/** @type {ArrayBuffer} */ better) => {
       shown.replaceChildren(await picture(better));
       kept.bytes = better;
     };
-    return { tile, kept, choose, replace };
+    return { tile, name, kept, choose, replace };
   };
   return {
     node,
@@ -72,7 +73,7 @@ export function photoChoice() {
       offered = null;
       const whole = await reduce(file);
       const found = await flatten(file).catch(() => null);
-      const options = await Promise.all(found ? [option(found.photo, t('photo.flat')), option(whole, t('photo.whole'))] : [option(whole, t('photo.onlyWhole'))]);
+      const options = await Promise.all(found ? [option(found.photo, t('photo.flat')), option(whole, t('photo.whole'))] : [option(whole, t('photo.searching'))]);
       node.replaceChildren(...options.map(({ tile }) => tile));
       options[0].choose();
       offered = { file, found: found?.area ?? null, whole: options[options.length - 1], touched: false };
@@ -93,6 +94,7 @@ export function photoChoice() {
       const photo = flat ?? (area && await reduce(mine.file, area).catch(() => null));
       if (offered !== mine) return null; // another photo was taken
       if (!photo) {
+        if (!mine.found) mine.whole.name.textContent = t('photo.onlyWhole');
         if (!mine.touched) mine.whole.choose();
         return null;
       }
@@ -123,6 +125,20 @@ export function showPhoto(file) {
   return node;
 }
 
+// Reads the whole photo. If this fails, the label is not looked for any more, and the choice says so.
+/**
+ * @param {File} whole
+ * @param {ReturnType<typeof photoChoice>} choice
+ */
+async function readWhole(whole, choice) {
+  try {
+    return await readPhoto(whole);
+  } catch (error) {
+    await choice.again([]);
+    throw error;
+  }
+}
+
 /** @param {BlobPart} photo */
 export const readBack = async (photo) => mend(await readPhoto(new Blob([photo])));
 
@@ -136,7 +152,7 @@ export const readBack = async (photo) => mend(await readPhoto(new Blob([photo]))
 async function readNewBack(whole, alone, choice) {
   const first = alone ? await readBack(alone) : [];
   if (saysMore(first)) return first;
-  const read = await readPhoto(whole);
+  const read = await readWhole(whole, choice);
   const lines = withFigures(mend(read), first);
   const better = await choice.again(read);
   if (!better || (readAlcohol(lines) !== null && readSize(lines) !== null)) return lines;
@@ -150,7 +166,7 @@ async function readNewBack(whole, alone, choice) {
  * @param {ReturnType<typeof photoChoice>} choice
  */
 export async function readFront(whole, choice) {
-  const lines = await readPhoto(whole), better = await choice.again(lines);
+  const lines = await readWhole(whole, choice), better = await choice.again(lines);
   return better?.flat ? addLines(lines, await readPhoto(new Blob([better.photo])).catch(() => [])) : lines;
 }
 
