@@ -136,7 +136,7 @@ its bottles, in the cellar or gone, and its average rating. From a bottle, use "
 - **Black labels**: they are hard to tell from dark glass. Once the text is read, the app looks for
   the edges of the label around it, and flattens it. When it does not see them, it only crops the photo around the text: this is the "Cropped label". With only a few
   words on the label, the whole photo is then kept. It takes a few more seconds, during which you can
-  already save the whole photo. A cut that is not right can be left out with "Whole photo".
+  already save: the label then replaces the whole photo once it is found, if the app stays open. A cut that is not right can be left out with "Whole photo".
 - **Photos on the other devices**: with synchronization, each device downloads all the photos, about 0.1 to 0.2 MB each, after
   the cellar itself. They then show without a connection. A deleted photo goes away everywhere, but stays in the history of the
   private repository. Devices with an earlier version of the app do not show photos, and lose nothing.

@@ -87,7 +87,7 @@ function openPhoto(wineId, side, back) {
   const save = async () => {
     try {
       saved = true;
-      await savePhoto(cellar, wineId, side, choice.read());
+      await savePhoto(cellar, wineId, side, choice.read(), choice.later());
       if (buttons.isConnected && $('dialog').open) back();
     } catch (error) {
       saved = false;
@@ -318,7 +318,7 @@ export function openForm(bottle, position = null) {
         if (bottle) cave.updateBottle(state, bottle.id, fields, Boolean(fields.all));
         else [{ wineId }] = cave.addBottles(state, fields, Number(fields.quantity), position, /** @type {string[]} */ (fields.read));
       });
-      if (saved) keepPhotos(wineId, { front: fields.photo, back: fields.backPhoto });
+      if (saved) keepPhotos(wineId, { front: fields.photo, back: fields.backPhoto }, { front: fields.better, back: fields.backBetter });
       return saved;
     },
   });
@@ -328,8 +328,9 @@ export function openForm(bottle, position = null) {
 /**
  * @param {string} wineId
  * @param {Record<string, unknown>} photos by side
+ * @param {Record<string, any>} later what replaces them once ready
  */
-async function keepPhotos(wineId, photos) {
+async function keepPhotos(wineId, photos, later) {
   const cellar = store.current;
   await null; // the form closes first: a message shown in it would go away with it
   const already = [];
@@ -337,7 +338,7 @@ async function keepPhotos(wineId, photos) {
     const bytes = photos[side];
     if (!(bytes instanceof ArrayBuffer)) continue;
     if (records.photoOf(store.stateOf(cellar), wineId, side)) already.push(t(`photo.${side}`).toLowerCase());
-    else await savePhoto(cellar, wineId, side, bytes).catch((error) => toast(errorText(error)));
+    else await savePhoto(cellar, wineId, side, bytes, later[side]).catch((error) => toast(errorText(error)));
   }
   if (already.length) toast(t('photo.already', already.join(', ')));
 }
