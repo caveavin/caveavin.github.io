@@ -80,6 +80,17 @@ type Fields = Record<string, unknown>;
 interface SyncConfig { repo: string; token: string }
 
 /** The label cut out of a photo. "turn" is there for a lying bottle only. */
+/** RGBA */
+interface Pixels { data: Uint8ClampedArray; width: number; height: number }
+
+type Curve = (at: number) => number;
+
+/**
+ * The edges of a label: left and right for each row, top and bottom from -1 to 1 across the label, in pixels of the photo. For a lying
+ * bottle, rows and columns are swapped. "reach" is how far around the bottle the label goes, as the sine of the angle.
+ */
+interface Label { left: Curve; right: Curve; top: Curve; bottom: Curve; reach: number; lying: boolean }
+
 /** A part of a photo: left, top, right and bottom, from 0 to 1. */
 type PhotoArea = [number, number, number, number];
 

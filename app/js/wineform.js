@@ -8,7 +8,7 @@ import { isNamed } from './filters.js';
 import { grapePicker, searchList } from './grapepicker.js';
 import { t } from './i18n.js';
 import { mend } from './label.js';
-import { backPhoto, photoButtons, photoChoice, unsaved } from './labelphotos.js';
+import { backPhoto, photoButtons, photoChoice, readFront, unsaved } from './labelphotos.js';
 import { readPhoto } from './photo.js';
 import * as records from './records.js';
 import { actions, heading } from './sheets.js';
@@ -116,11 +116,8 @@ export function openWineForm({ title, current, before = [], known = [], scan = f
       upright = await flat?.turn?.();
       if (!form.isConnected) return; // saved meanwhile
     }
-    const read = upright?.lines ?? await readPhoto(file);
+    const lines = mend(upright?.lines ?? await (keep ? readFront(file, choice) : readPhoto(file)));
     if (!form.isConnected) return;
-    if (keep && !upright?.lines) await choice.crop(read);
-    if (!form.isConnected) return;
-    const lines = mend(read);
     const filled = labels.front(lines, keep);
     propose(lines);
     say(filled ? t('label.filled') : t('label.nothing'));

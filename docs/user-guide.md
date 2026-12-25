@@ -133,8 +133,9 @@ its bottles, in the cellar or gone, and its average rating. From a bottle, use "
   lose a part: check the picture before saving. The label of a lying bottle is
   turned upright by reading it, which takes a few more seconds and downloads the photo reader the first time. You can save without
   waiting: the label then stays lying. What goes behind the bottle stays missing.
-- **Black labels**: they are hard to tell from dark glass. In the form, once the text is read, the app crops the photo around it, without
-  flattening it: this is the "Cropped label". With only a few words on the label, the whole photo is kept. When you add a photo from the screen of
+- **Black labels**: they are hard to tell from dark glass. In the form, once the text is read, the app looks for
+  the edges of the label around it, and flattens it. When it does not see them, it only crops the photo around the text: this is the "Cropped label". With only a few
+  words on the label, the whole photo is then kept. It takes a few more seconds. When you add a photo from the screen of
   a wine, its text is not read: if only a barcode or a sticker is shown, tap "Whole photo".
 - **Photos on the other devices**: with synchronization, each device downloads all the photos, about 0.1 to 0.2 MB each, after
   the cellar itself. They then show without a connection. A deleted photo goes away everywhere, but stays in the history of the
