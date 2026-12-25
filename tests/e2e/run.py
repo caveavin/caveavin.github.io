@@ -1180,6 +1180,14 @@ def label_photo(browser):
         browser.wait("[...document.querySelectorAll('dialog .choice button')].map((b) => b.getAttribute('aria-pressed')).join() === 'true,false' && !document.querySelector('dialog [role=status]').textContent", 'the black label to be found', 60)
         equal(page.js("const c = $('dialog .choice canvas'); press('Enregistrer'); return [title($('dialog .choice button')), c.height < c.width]"), ['Étiquette à plat', True])
         browser.wait("!document.querySelector('dialog .choice')", 'the black label to be saved')
+        # Saved before the label is found: it replaces the whole photo once it is. Touching the only picture is not a choice.
+        page.js("$('dialog').close(); tab('plan'); slot(1).click();" + black)
+        browser.wait(f"document.querySelector('dialog .choice')?.checkVisibility() && !{SAVE}.disabled", 'the whole photo to be ready')
+        equal(page.js("$('dialog .choice button').click(); $('dialog [name=name]').value = 'Vin noir'; const { length } = document.querySelectorAll('dialog .choice button'); press('Enregistrer'); return length"), 1)
+        page.js("tab('list'); [...document.querySelectorAll('main .row')].find((row) => row.textContent.includes('Vin noir')).click()")
+        flat = "(document.querySelector('dialog .photos .photo canvas')?.width ?? 0) - (document.querySelector('dialog .photos .photo canvas')?.height ?? 0)"
+        browser.wait(f"{flat} < 0", 'the whole photo to be kept first')
+        browser.wait(f"{flat} > 0", 'the black label to replace it', 60)
         page.js("localStorage.clear()")
         page.open(url)
         page.js("localStorage.setItem('secret', 'x')")

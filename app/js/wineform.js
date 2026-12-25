@@ -32,7 +32,7 @@ export const PRICE = { min: 0, step: '0.01', inputMode: 'decimal' };
  * @param {(Node | null)[]} [options.before] fields placed before the name
  * @param {Wine[]} [options.known] wines that can be chosen to fill in the form
  * @param {boolean} [options.scan] whether a photo of the label can fill in the form
- * @param {boolean} [options.keep] whether this photo can be kept with the wine. It is then in "fields.photo", and that of the back label, if any, in "fields.backPhoto"
+ * @param {boolean} [options.keep] whether this photo can be kept with the wine. It is then in "fields.photo", and that of the back label, if any, in "fields.backPhoto". "better" and "backBetter" replace them once ready
  * @param {boolean} [options.quantity] whether to ask for a number of bottles
  * @param {string} [options.quantityText]
  * @param {string} [options.notesText]
@@ -94,9 +94,9 @@ export function openWineForm({ title, current, before = [], known = [], scan = f
       e.preventDefault();
       /** @type {Fields} */
       const fields = Object.fromEntries(new FormData(form));
-      if (!keeping.hidden && kept.checked) fields.photo = choice.read();
+      if (!keeping.hidden && kept.checked) Object.assign(fields, { photo: choice.read(), better: choice.later() });
       const other = back.read();
-      if (other) fields.backPhoto = other;
+      if (other) Object.assign(fields, { backPhoto: other, backBetter: back.later() });
       fields.read = labels.untouched();
       if (save(grapes.node.isConnected && !grapes.node.disabled ? { ...fields, grapes: grapes.read() } : fields)) closeDialog();
     },

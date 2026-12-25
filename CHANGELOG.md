@@ -29,6 +29,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
   ([#148](https://github.com/caveavin/caveavin.github.io/issues/148))
 - While a black label is looked for, the form says so, instead of already saying that it was not found.
   ([#150](https://github.com/caveavin/caveavin.github.io/issues/150))
+- The flat label of a black bottle is kept even when the wine is saved, or the photo touched, before this label is found.
+  ([#152](https://github.com/caveavin/caveavin.github.io/issues/152))
 
 ## 0.17.0 - 2026-12-24
 

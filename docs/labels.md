@@ -115,7 +115,7 @@ A flattened front label is read again, as small or golden letters are read bette
 A medal is often stuck across the edge of a label: up to 15% of the text, in width, can be outside. What a line of text hides of an edge does not count.
 
 Until the text is read, the whole photo is shown as one whose label is being looked for. It is only said not to be found at the end, also when the
-reader fails.
+reader fails. A photo saved meanwhile is replaced by the label once it is found, unless it was changed or deleted since.
 
 A photo added from the screen of a wine is read too, only to find the label. The whole photo is shown meanwhile, and can be saved without waiting.
 
