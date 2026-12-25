@@ -40,7 +40,8 @@ function bottle({ paper = 45, glass = 25, wall = 130, half = 80, extra = () => n
 const name = [{ text: 'Fictive', size: 20, area: [0.35, 0.45, 0.65, 0.52] }];
 await test('a black label is found around a single word', () => {
   // A golden line on the label is not its end, and the word itself has edges.
-  const extra = (x, y) => (y >= 180 && y < 208 && x > 105 && x < 195 && x % 9 < 4) || (y >= 240 && y < 243 && Math.abs(x - 150) < 60) ? 200 : null;
+  const line = (x) => 240 - 15 * 0.37 * (1 - Math.sqrt(1 - (0.97 * (x - 150) / 80) ** 2)); // bent as the label is at this height
+  const extra = (x, y) => (y >= 180 && y < 208 && x > 105 && x < 195 && x % 9 < 4) || (Math.abs(x - 150) < 60 && y >= line(x) && y < line(x) + 3) ? 200 : null;
   const { left, right, top, bottom, lying } = findDarkLabel(bottle({ extra }), name);
   const near = (found, expected) => Math.abs(found - expected) <= 3;
   equal([near(left(200), 70), near(right(200), 230), near(top(0), 110), near(bottom(0), 300), near(top(0.9), 118), near(bottom(0.9), 292), lying], [true, true, true, true, true, true, false]);
@@ -52,6 +53,16 @@ await test('a medal across the edge, and text next to the bottom, do not hide a 
   const lines = [{ ...name[0], text: 'Maison Fictive' }, { text: 'Or 2021', size: 10, area: [0.67, 0.25, 0.83, 0.3] }, { text: 'Bourgogne', size: 18, area: [0.36, 0.69, 0.64, 0.745] }];
   const { left, right, top, bottom } = findDarkLabel(image, lines);
   equal([left(200), right(200), top(0), bottom(0)].map((found, i) => Math.abs(found - [70, 230, 110, 300][i]) <= 4), [true, true, true, true]);
+});
+await test('the lines printed on a black label are level once it is unrolled, even when its edges are not', () => {
+  // The paper is stuck a bit askew: what is printed on it leans more than its edges.
+  const rows = [170, 225, 250], lean = (x) => (x - WIDTH / 2) * 0.05;
+  const extra = (x, y) => (Math.abs(x - 150) < 66 && rows.some((row) => Math.abs(y + 0.5 - row - lean(x)) < 2) ? 200 : null);
+  const { top, bottom } = findDarkLabel(bottle({ extra }), name);
+  for (const row of rows) {
+    const part = (row - top(0)) / (bottom(0) - top(0)), at = (s) => top(s) + (bottom(s) - top(s)) * part;
+    for (const s of [-0.75, -0.4, 0.4, 0.75]) equal([row, s, Math.abs(at(s) - row - lean(150 + s * 80)) < 2], [row, s, true]);
+  }
 });
 await test('without clear edges or text, a black label is not guessed', () => {
   const refused = {

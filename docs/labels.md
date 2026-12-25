@@ -103,7 +103,10 @@ line of text is on the photo, and `darklabel.js` uses it once the whole photo is
 2. The edges of the paper are looked for around the text, as very small steps of lightness. Lightness is compared as a ratio, so that a
    step in the dark counts as much as one in the light. Four edges that fit together are needed: two straight sides that the text does not cross,
    an arc above and an arc below, which bends further down. The bottom is the lowest edge above something darker: a line or a drawing on the label is
-   higher, and the table below the bottle is lighter. The label is then unrolled like the others.
+   higher, and the table below the bottle is lighter. The arcs go up to the sides, and the text is about
+   in the middle: this tells the paper from the bottle.
+   What is printed on a label is level, so the arcs are then bent and tilted, a little, until its lines are as sharp as possible in rows: a medal or a
+   reflection may have hidden a part of an edge. The label is then unrolled like the others.
 3. Without these edges, the photo is cropped around the largest group of lines, with a margin, and not flattened. With fewer than
    6 lines or 60 letters, the whole photo is kept: a name alone does not tell where the label ends.
 
@@ -116,7 +119,8 @@ A photo added from the screen of a wine is read too, only to find the label. The
 This is not done for a lying bottle, nor when the reader is not available.
 
 The limits were set with nine real photos of black labels, seven of them back labels, which are not in the repository. With eight variants of each (darker, lighter,
-tilted by 3°, cut, smaller or further), the edges are right for 67 of 72. The very tight cuts and the darkest photos are the ones that fail.
+tilted by 3°, cut, smaller or further), the four edges are within 3 % of the photo for 47 of 72. The others mostly keep a strip of glass next to the label, or lose a part of a drawing above
+the text: the text itself is level.
 
 ## Appellations
 

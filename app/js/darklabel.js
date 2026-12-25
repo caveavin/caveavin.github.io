@@ -92,7 +92,7 @@ const TILTS = [-0.04, -0.02, 0, 0.02, 0.04];
 /** @typedef {{ x: number, lean: number, share: number }} Side where it is in the middle of the text, and how it leans */
 /** @typedef {{ y: number, bend: number, tilt: number, share: number }} Arc "share" is the part of the edge that was found */
 
-// The steps of lightness of a small copy, in rows or in columns: 1 where there is an edge, and next to it. Lightness is compared as a
+// The lightness of a small copy, and its steps in rows or in columns: 1 where there is an edge, and next to it. Lightness is compared as a
 // ratio, or dark edges would be lost next to light ones.
 /** @param {Pixels} image */
 function steps({ data, width, height }) {
@@ -124,7 +124,57 @@ function steps({ data, width, height }) {
     return found;
   };
   // "below": what is under the edge is darker.
-  return { w, h, scale, columns: edges(1, w), rows: edges(w, 1), below: edges(w, 1, true) };
+  return { w, h, scale, light, columns: edges(1, w), rows: edges(w, 1), below: edges(w, 1, true) };
+}
+
+const DEPTH = 0.9; // the part of the label, from side to side, where its lines are followed
+const CLEAR = 0.4; // the most that a point counts, or a medal would hide the lines of text
+const EDGE = 2; // rows, to follow the edges too
+const FAR = 0.2; // from the edges that were found
+
+// The edges found may be a bit wrong, for example where a medal hides them, and the text would then stay bent once unrolled. What is
+// printed on a label is level: the arcs are bent and tilted until its lines, and the edges, are as sharp as possible in rows.
+/**
+ * @param {Pick<ReturnType<typeof steps>, 'w' | 'h' | 'light'>} image
+ * @param {{ score: number, left: Side, right: Side, top: Arc, bottom: Arc, half: number }} label
+ * @param {number} middle the row where the sides are measured
+ * @returns {{ top: Arc, bottom: Arc }}
+ */
+function straighten({ w, h, light }, { left, right, top, bottom, half }, middle) {
+  const points = Array.from({ length: 48 }, (_, i) => ((i + 0.5) / 24 - 1) * DEPTH).map((s) => [s, 1 - Math.sqrt(1 - (ROUND * s) ** 2)]);
+  const tall = bottom.y - top.y;
+  const sharp = (/** @type {number[]} */ [tilt, tiltBelow, bend, bendBelow]) => {
+    let total = 0;
+    for (let i = -EDGE; i < tall + EDGE; i++) {
+      const v = i / tall, slope = half * (tilt + (tiltBelow - tilt) * v), curve = half * (bend + (bendBelow - bend) * v);
+      let sum = 0;
+      for (const [s, round] of points) {
+        const y = top.y + i + slope * s + curve * round, down = y - middle, l = left.x + left.lean * down, r = right.x + right.lean * down;
+        const x = Math.max(0, Math.min(w - 1, Math.round((l + r + s * (r - l)) / 2))), row = Math.max(1, Math.min(h - 3, Math.floor(y))), part = y - row, at = row * w + x;
+        const step = (light[at + w] - light[at - w]) * (1 - part) + (light[at + 2 * w] - light[at]) * part;
+        sum += Math.max(-CLEAR, Math.min(CLEAR, step));
+      }
+      total += sum ** 2;
+    }
+    return total;
+  };
+  const start = [top.tilt, bottom.tilt, top.bend, bottom.bend];
+  let best = start, mark = sharp(start);
+  for (const step of [0.06, 0.03, 0.015, 0.0075]) {
+    for (let turn = 0, moved = true; moved && turn < 6; turn++) {
+      moved = false;
+      // Both arcs together, then each one.
+      for (const way of [[1, 1, 0, 0], [0, 0, 1, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]) {
+        for (const times of [-3, -2, -1, 1, 2, 3]) {
+          const next = best.map((value, i) => value + way[i] * times * step);
+          if (next.some((value, i) => Math.abs(value - start[i]) > FAR)) continue;
+          const found = sharp(next);
+          if (found > mark * 1.0001) [best, mark, moved] = [next, found, true];
+        }
+      }
+    }
+  }
+  return { top: { ...top, tilt: best[0], bend: best[2] }, bottom: { ...bottom, tilt: best[1], bend: best[3] } };
 }
 
 // The label around the text: two straight sides, and an arc above and below. Null if they are not seen.
@@ -136,7 +186,7 @@ function steps({ data, width, height }) {
 export function findDarkLabel(image, lines) {
   const text = mainText(lines);
   if (letters(text) < FEW) return null;
-  const { w, h, scale, columns, rows, below } = steps(image);
+  const { w, h, scale, light, columns, rows, below } = steps(image);
   // The letters have edges too, and hide those of the paper.
   for (const { area: [l, t, r, b] } of text) {
     for (let y = Math.max(0, Math.floor(t * h) - 1); y <= Math.min(h - 1, b * h + 1); y++) {
@@ -255,14 +305,34 @@ export function findDarkLabel(image, lines) {
         return side;
       };
       const [a, b] = [whole(left, 1), whole(right, -1)], weaker = Math.min(a.share, b.share);
+      // Almost the same arc, but it can be followed beyond the sides that are tried.
+      const bow = (/** @type {number} */ s) => {
+        const square = (ROUND * s) ** 2;
+        return square / 2 + square ** 2 / 8 + square ** 3 / 16;
+      };
+      // Whether an arc goes up to a side, just inside the label: it stops before the side of the bottle, and goes beyond a line printed on the paper.
+      const corner = (/** @type {Arc} */ arc, /** @type {Side} */ side, /** @type {1 | -1} */ way) => {
+        const down = arc.y - middle, l = a.x + a.lean * down, wide = b.x + b.lean * down - l, at = side.x + side.lean * down;
+        let seen = 0, count = 0;
+        for (let i = 2; i <= 12; i++) {
+          const x = Math.round(at + way * i), s = (x - l) / wide * 2 - 1, y = Math.round(arc.y + wide / 2 * (arc.tilt * s + arc.bend * bow(s)));
+          if (x < 2 || x > w - 3 || y < 3 || y > h - 4 || rows[y * w + x] === HIDDEN) continue;
+          count++;
+          seen += rows[y * w + x];
+        }
+        return count ? seen / count : 0.5;
+      };
+      const corners = 0.5 * (corner(top, a, 1) + corner(top, b, -1)) + 0.2 * (corner(bottom, a, 1) + corner(bottom, b, -1));
+      // The text is about in the middle of the paper.
+      const aside = Math.abs((start + end) / 2 - (a.x + b.x) / 2) / (b.x - a.x);
       // The weaker side counts more: a reflection or the level of the wine easily gives three edges out of four.
-      const score = 0.7 * (a.share + b.share) + weaker + 1.5 * top.share + bottom.share + 0.5 * (bottom.y - above) / h
+      const score = 0.7 * (a.share + b.share) + weaker + 1.5 * top.share + bottom.share + 0.5 * (bottom.y - above) / h + corners - 4 * aside
         - 2 * long(text.filter(({ area }) => area[1] * h < above)) / long(text);
       if (weaker >= LEAST && (!best || score > best.score)) best = { score, left: a, right: b, top, bottom, half: width / 2 };
     }
   }
   if (!best) return null;
-  const { left, right, top, bottom, half } = best;
+  const { left, right, half } = best, { top, bottom } = straighten({ w, h, light }, best, middle);
   const side = (/** @type {Side} */ { x, lean }) => (/** @type {number} */ y) => (x + 0.5 + lean * (y / scale - middle)) * scale;
   const arc = (/** @type {Arc} */ { y, bend, tilt }) => (/** @type {number} */ s) => (y + 0.5 + half * (tilt * s + bend * (1 - Math.sqrt(1 - (ROUND * s) ** 2)))) * scale;
   return { left: side(left), right: side(right), top: arc(top), bottom: arc(bottom), reach: ROUND, lying: false };
