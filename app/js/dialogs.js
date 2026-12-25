@@ -7,6 +7,7 @@ import { missing, readDetails } from './details.js';
 import { $, button, closeDialog, compact, el, showDialog, toast } from './dom.js';
 import { t } from './i18n.js';
 import { photoButtons, photoChoice, readBack, savePhoto, showPhoto } from './labelphotos.js';
+import { readPhoto } from './photo.js';
 import * as cave from './model.js';
 import * as records from './records.js';
 import { actions, ask, heading, terms } from './sheets.js';
@@ -82,11 +83,16 @@ function openPhoto(wineId, side, back) {
   const file = records.photoOf(store.state, wineId, side);
   const cellar = store.current;
   const choice = photoChoice();
+  let saved = false;
   const save = async () => {
     try {
+      saved = true;
       await savePhoto(cellar, wineId, side, choice.read());
       if (buttons.isConnected && $('dialog').open) back();
-    } catch (error) { toast(errorText(error)); }
+    } catch (error) {
+      saved = false;
+      toast(errorText(error));
+    }
   };
   const confirm = button(t('common.save'), save, 'primary wide');
   confirm.hidden = true;
@@ -94,13 +100,15 @@ function openPhoto(wineId, side, back) {
     confirm.hidden = true;
     const flat = await choice.offer(chosen);
     read.hidden = status.hidden = true; // they are about the previous photo
-    if (!flat) return void await save(); // nothing to choose, and the wine shows it
+    saved = false;
     current?.remove();
     choice.node.hidden = confirm.hidden = false;
-    if (!flat.turn) return;
     say(t('label.reading'));
-    await flat.turn();
+    if (flat?.turn) await flat.turn();
+    // A dark label is found from its text. Without the reader, for example offline, the photo stays whole.
+    else if (!await choice.again(await readPhoto(chosen).catch(() => [])) && !flat && !saved) return void await save(); // nothing to choose, and the wine shows it
     say('');
+    if (!flat && !saved && !buttons.isConnected) await save(); // the sheet was closed before there was a choice
   });
   const current = file ? el('div', { className: 'photos whole' }, showPhoto(file)) : null;
   const status = el('p', { className: 'help' });

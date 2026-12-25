@@ -45,6 +45,14 @@ await test('a black label is found around a single word', () => {
   const near = (found, expected) => Math.abs(found - expected) <= 3;
   equal([near(left(200), 70), near(right(200), 230), near(top(0), 110), near(bottom(0), 300), near(top(0.9), 118), near(bottom(0.9), 292), lying], [true, true, true, true, true, true, false]);
 });
+await test('a medal across the edge, and text next to the bottom, do not hide a black label', () => {
+  const medal = (x, y) => Math.hypot(x - 225, y - 115) < 28;
+  const image = bottle({ extra: (x, y) => (y >= 278 && y < 296 && x > 110 && x < 190 && x % 7 < 3 ? 200 : null) });
+  for (let y = 0; y < HEIGHT; y++) for (let x = 0; x < WIDTH; x++) if (medal(x, y)) image.data.fill(220, (y * WIDTH + x) * 4, (y * WIDTH + x) * 4 + 3);
+  const lines = [{ ...name[0], text: 'Maison Fictive' }, { text: 'Or 2021', size: 10, area: [0.67, 0.25, 0.83, 0.3] }, { text: 'Bourgogne', size: 18, area: [0.36, 0.69, 0.64, 0.745] }];
+  const { left, right, top, bottom } = findDarkLabel(image, lines);
+  equal([left(200), right(200), top(0), bottom(0)].map((found, i) => Math.abs(found - [70, 230, 110, 300][i]) <= 4), [true, true, true, true]);
+});
 await test('without clear edges or text, a black label is not guessed', () => {
   const refused = {
     'paper as dark as the glass': [bottle({ paper: 25 }), name],
