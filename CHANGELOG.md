@@ -5,6 +5,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+### Added
+
+- A bottle drunk outside the cellar, such as at a restaurant or with friends, is recorded from the journal with its wine, the photo of
+  its label, the day, the place, the occasion, a rating and impressions. It never counts as a bottle of the cellar.
+  ([#157](https://github.com/caveavin/caveavin.github.io/issues/157))
+
 ## 0.18.0 - 2026-12-25
 
 ### Changed

@@ -72,7 +72,7 @@ Deleting relies on two separate rules, so that it works with several devices:
    cannot be mistaken for a deleted one.
 
 If the use of a photo comes back while its file is being erased, a device that still has it sends it again. A photo is used as long
-as its wine has a bottle, even drunk or given away.
+as its wine has a bottle, even drunk, given away or drunk elsewhere.
 
 This does not replace the deletion mark of bottles. A file can go because `cave.json` still tells what is used; nothing else tells
 whether a bottle missing from `cave.json` was deleted or is still unknown to it. So these records stay, for about 200 to 300 bytes each.
@@ -89,4 +89,4 @@ whether a bottle missing from `cave.json` was deleted or is still unknown to it.
 - An erased photo stays in the history of the data repository. Removing it for good means rewriting this history.
 - The API lists up to 1000 files per folder, enough for 500 wines with two photos. Beyond that, some photos would no longer be
   received or erased.
-- The records of bottles deleted, drunk or given away are never purged. A bottle cannot be moved to another cellar.
+- The records of bottles deleted, drunk, given away or drunk elsewhere are never purged. A bottle cannot be moved to another cellar.

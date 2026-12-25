@@ -22,6 +22,7 @@ journal of the bottles drunk or given away. It works offline, with no mandatory 
 - French wines suggested while typing, from a list kept on the device.
 - Search by text, and filters by color, appellation, estate, vintage, grape variety, food pairing, town or "drink soon".
 - Journal of the bottles drunk, with rating, impressions and occasion, and of those given away. A mistake can be undone.
+- Bottles drunk elsewhere, such as at a restaurant, in the same journal but apart from the cellar.
 - Wishlist of the wines to buy.
 - JSON export and import.
 - English and French interface, light and dark themes, made for phones and usable on a computer.

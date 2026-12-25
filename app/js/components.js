@@ -1,7 +1,7 @@
 // Building blocks shared by the screens and the dialogs: icons, and rows of a list.
 import { compact, el, svg } from './dom.js';
 import { t } from './i18n.js';
-import { stars } from './records.js';
+import { isOutside, stars } from './records.js';
 
 /** @type {Record<string, string>} Drawn on a 24 x 24 grid. */
 const PATHS = {
@@ -71,10 +71,20 @@ export const cap = (bottle) => el('span', { className: `cap ${bottle.color}`, te
 /** @param {BottleView | Wine | Wish} bottle */
 export const shortVintage = ({ vintage }) => (vintage ? String(vintage).slice(-2) : '');
 
-export const givenTag = () => el('span', { className: 'tag given', textContent: t('gift.tag') });
+// What became of a bottle of the journal.
+/** @param {Bottle} bottle */
+export function goneMark(bottle) {
+  if (bottle.given) return el('span', { className: 'tag given', textContent: t('gift.tag') });
+  if (!isOutside(bottle)) return starRating(bottle);
+  return el('span', { className: 'amount' }, ...compact([el('span', { className: 'tag outside', textContent: t('outside.tag') }), starRating(bottle)]));
+}
+
+// Where, for whom, for what occasion, and the impressions.
+/** @param {Bottle} bottle */
+export const goneDetails = (bottle) => [isOutside(bottle) && bottle.place, bottle.givenTo, bottle.occasion, bottle.comment].filter(Boolean).join(' · ');
 
 /** @param {Bottle} bottle */
-export function starRating(bottle) {
+function starRating(bottle) {
   const count = stars(bottle);
   if (!count) return null;
   const node = el('span', { className: 'stars', textContent: '★'.repeat(count) });
