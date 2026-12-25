@@ -33,9 +33,9 @@ Five tabs, at the bottom of the screen on a phone and on the left on a computer:
 | Tab | Content |
 |---|---|
 | "Cellar" | The map of the wine shelves, with the number of bottles and those to drink soon, and the search |
-| "Wines" | The wines, with their number of bottles in the cellar, consumed and given, their average rating, and the search |
+| "Wines" | The wines, with their number of bottles in the cellar, consumed, given and drunk elsewhere, their average rating, and the search |
 | "Wishes" | The wines you would like to buy |
-| "Journal" | The bottles that left the cellar, drunk or given away, by month |
+| "Journal" | The bottles that left the cellar, drunk or given away, and those drunk elsewhere, by month |
 | "Settings" | Cellar, wine shelves, synchronization, backups, language and "About" |
 
 ## Describing your cellar
@@ -111,6 +111,20 @@ Update every device before creating a cellar: an older version of the app only s
 - **Undo**: tap the bottle in "Journal", then "Put back in the cellar". It comes back under "Unplaced". Its date, occasion,
   rating, impressions or the details of the gift are erased.
 - **Delete**: "Delete" removes a record created by mistake, without counting it as consumed.
+
+### Bottles drunk elsewhere
+
+A bottle drunk at a restaurant, with friends or at a tasting can be kept in the journal, without ever being in the cellar.
+
+- **Record**: in "Journal", tap "Add". Enter the tasting date, the place and the occasion, then the wine, by hand or with a photo of its
+  label, a rating and impressions. Only the name of the wine and the date are required. With several cellars, the bottle goes in the journal of the one shown.
+- **Recognize**: it is marked "Elsewhere" in the journal. It counts neither in the cellar nor as consumed, and a wine that was never in the
+  cellar is not in "Wines". If the wine is also one of the cellar, its rating counts in the average.
+- **Correct or delete**: tap it in "Journal", then "Edit" or "Delete". A correction is only for this bottle, unless you check the box
+  that applies it to the other bottles of the wine. The price and the notes always stay those of this bottle.
+- **Find the wine again**: tap it, then "Add to the wishes". When you add a bottle to the cellar, "Use a wine already known" offers it too.
+
+Update every device: a version before 0.19 keeps these bottles, but shows them as drunk from the cellar, without the place.
 
 ## Wines
 
@@ -197,7 +211,7 @@ Never share a token by email or text message: use a password manager. Note its e
 
 Backups are in "Settings" and only concern the cellar shown: with several cellars, export each of them.
 
-"Export the cellar" saves a JSON file with your wine shelves and bottles, including those drunk or given away but not the
+"Export the cellar" saves a JSON file with your wine shelves and bottles, including those drunk, given away or drunk elsewhere but not the
 deleted ones. The token and the photos of the labels are never included. An older version of the app cannot read a file exported by a newer one if the data
 format has changed.
 

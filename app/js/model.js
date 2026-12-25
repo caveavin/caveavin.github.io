@@ -2,7 +2,7 @@
 
 import { AppError } from './errors.js';
 import { FORMAT } from './format.js';
-import { bottlesOf, bySlot, canonical, COLORS, freeShelfName, grapesOf, LEVELS, localDay, MAX_CAPACITY, newId, now, photoOf, photoRecord, SIDES, shelves, slotKey, stamp, stored, wineIdFor, wineKey, wishes } from './records.js';
+import { bottlesOf, bySlot, canonical, COLORS, freeShelfName, grapesOf, isOutside, LEVELS, localDay, MAX_CAPACITY, newId, now, photoOf, photoRecord, SIDES, shelves, slotKey, stamp, stored, wineIdFor, wineKey, wishes } from './records.js';
 import { fold, spaced } from './text.js';
 
 const TEXT_FIELDS = ['name', 'producer', 'appellation', 'notes'];
@@ -100,6 +100,8 @@ export function addBottles(state, fields, quantity = 1, from = null, read = []) 
   return added;
 }
 
+const typed = (/** @type {unknown} */ value) => String(value ?? '').trim();
+
 /** @param {BottleDetails} data */
 const wineDetails = ({ name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes, town, pairings, alcohol }) => ({ name, producer, appellation, vintage, drinkFrom, drinkTo, color, grapes, town, pairings, alcohol });
 
@@ -189,7 +191,7 @@ export function updateWine(state, id, fields) {
 export const identical = (state, id) => bottlesOf(state, findBottle(state, id).wineId).filter((b) => b.id !== id);
 
 // With "all", the wine is corrected for all its bottles, and a new price or new notes are copied to them,
-// but not the size: a magnum stays a magnum.
+// but not the size: a magnum stays a magnum. What a bottle cost elsewhere, and its notes, are its own: they are neither copied nor replaced.
 // Without it, only this bottle changes: with other details, it leaves its wine for another one.
 /**
  * @param {Cellar} state
@@ -205,7 +207,7 @@ export function updateBottle(state, id, fields, all = false) {
   delete changes.size;
   if (all || !others.length) updateWine(state, wine.id, { ...wineDetails(data), notes: wine.notes });
   else if (wineKey(data) !== wineKey(wine)) assign(bottle, { wineId: wineFor(state, data).id });
-  if (all) for (const other of others) assign(other, changes);
+  if (all && !isOutside(bottle)) for (const other of others) if (!isOutside(other)) assign(other, changes);
 }
 
 /**
@@ -240,7 +242,36 @@ export function moveBottle(state, id, position) {
 export function drinkBottle(state, id, rating = null, comment = '', day = localDay(), occasion = '') {
   const bottle = findInStock(state, id);
   Object.assign(bottle, { position: null, consumedAt: consumptionDate(day), rating: rating || null, comment: String(comment).trim(), occasion: String(occasion).trim() });
+  // An earlier version can have put in the cellar a bottle that was recorded as drunk elsewhere.
+  delete bottle.outside;
+  delete bottle.place;
   stamp(bottle);
+}
+
+// A bottle drunk at a restaurant, with friends... which never was in the cellar. Versions before 0.19 do not know "outside" nor "place":
+// they show it as a bottle of the cellar that was drunk.
+/**
+ * @param {Cellar} state
+ * @param {Fields} fields those of a bottle, then "day", "place", "occasion", "rating" and "comment"
+ * @param {string[]} read as for "addBottles"
+ */
+export function addOutside(state, fields, read = []) {
+  const [bottle] = addBottles(state, fields, 1, null, read);
+  drinkBottle(state, bottle.id, Number(fields.rating), typed(fields.comment), typed(fields.day), typed(fields.occasion));
+  return Object.assign(bottle, { outside: true, place: typed(fields.place) });
+}
+
+/**
+ * @param {Cellar} state
+ * @param {string} id
+ * @param {Fields} fields as for "addOutside"
+ * @param {boolean} all as for "updateBottle"
+ */
+export function changeOutside(state, id, fields, all = false) {
+  if (!isOutside(findBottle(state, id))) throw new AppError('noBottle');
+  updateBottle(state, id, fields, all);
+  changeDrinkDate(state, id, typed(fields.day), typed(fields.occasion));
+  assign(findBottle(state, id), { place: typed(fields.place), rating: Number(fields.rating) || null, comment: typed(fields.comment) });
 }
 
 // Versions before 0.15 do not know "given": they show the bottle as drunk, without a rating.
@@ -276,7 +307,7 @@ export function changeGift(state, id, givenTo, occasion, day) {
  */
 export function putBack(state, id) {
   const bottle = findBottle(state, id);
-  if (!bottle.consumedAt) throw new AppError('noBottle');
+  if (!bottle.consumedAt || isOutside(bottle)) throw new AppError('noBottle');
   delete bottle.consumedAt;
   delete bottle.given;
   delete bottle.givenTo;

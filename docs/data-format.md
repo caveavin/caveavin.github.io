@@ -47,6 +47,9 @@ The local copy, the exports and the shared `cave.json` file use the same format,
   is saved at noon in UTC: devices show the same day from UTC-12 to UTC+11.
 - A bottle given away has the same fields and `"given": true`, and optionally `givenTo`. Versions before 0.15 show it as
   drunk, without a rating. Putting a bottle back in the cellar removes all these fields.
+- A bottle drunk elsewhere, which never was in the cellar, has the fields of a drunk bottle and `"outside": true`, and optionally `place`.
+  Its `position` is `null`. Versions before 0.19 keep both fields without showing them, so they show it as drunk from the cellar. If one of
+  them puts it "back" in the cellar, it is then a bottle like the others: without `consumedAt`, `outside` means nothing.
 - A deleted record is kept with `deletedAt`, so that another device cannot bring it back. Exports leave these records out:
   importing one never deletes anything.
 - Dates are in UTC, in ISO 8601 format with milliseconds.
