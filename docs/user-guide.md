@@ -116,8 +116,8 @@ Update every device before creating a cellar: an older version of the app only s
 
 A bottle drunk at a restaurant, with friends or at a tasting can be kept in the journal, without ever being in the cellar.
 
-- **Record**: in "Journal", tap "Add". The form is the one of the cellar, with the photo of the label, then the day, the place, the
-  occasion, a rating and impressions. Only the name of the wine and the day are required. With several cellars, the bottle goes in the journal of the one shown.
+- **Record**: in "Journal", tap "Add". Enter the tasting date, the place and the occasion, then the wine, by hand or with a photo of its
+  label, a rating and impressions. Only the name of the wine and the date are required. With several cellars, the bottle goes in the journal of the one shown.
 - **Recognize**: it is marked "Elsewhere" in the journal. It counts neither in the cellar nor as consumed, and a wine that was never in the
   cellar is not in "Wines". If the wine is also one of the cellar, its rating counts in the average.
 - **Correct or delete**: tap it in "Journal", then "Edit" or "Delete". A correction is only for this bottle, unless you check the box

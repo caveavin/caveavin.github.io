@@ -932,6 +932,8 @@ def drunk_elsewhere(browser):
           $('dialog [name=rating][value="4"]').click()""")
         equal(page.js("return [$('dialog h2').textContent, Boolean($('dialog [name=quantity]'))]"), ['Bouteille bue hors de la cave', False])
         browser.wait(f"document.querySelector('dialog .choice')?.checkVisibility() && !{SAVE}.disabled", 'the photo to be ready')
+        # The day, the place and the occasion come before the photo, which would push them below the screen.
+        equal(page.js("return [...document.querySelectorAll('dialog input[name]')].slice(0, 4).map((n) => n.name)"), ['day', 'place', 'occasion', 'name'])
         page.js("press('Enregistrer')")
         equal(page.js(f"return {rows}"), [['Vin du restaurant 2019', '28 février · Chez Fictif · Anniversaire · Très frais', 'Hors cave', '★★★★']])
         browser.wait("JSON.parse(localStorage.getItem('cave-a-vin')).photos?.length === 1", 'the photo to be kept')
@@ -940,7 +942,7 @@ def drunk_elsewhere(browser):
         equal(page.names(), ['Vin maison 2020'])
         page.count(1, 'the cellar without it')
         equal(page.js("tab('list'); return [...document.querySelectorAll('main .name, main .section')].map((n) => n.textContent)"), ['1 en cave', 'Vin maison 2020'])
-        page.js(fill + """tab('history'); $('#add').click(); const search = $('dialog .field input'); search.value = 'maison'; search.dispatchEvent(new Event('input'));
+        page.js(fill + """tab('history'); $('#add').click(); const search = $('dialog input[placeholder]'); search.value = 'maison'; search.dispatchEvent(new Event('input'));
           [...document.querySelectorAll('dialog .options button')].find((b) => b.textContent.includes('Vin maison')).click();
           fill({ day: '2024-03-01', place: 'Bar Fictif', price: 45 }); $('dialog [name=rating][value="2"]').click(); press('Enregistrer')""")
         equal(page.js("tab('list'); return [...document.querySelectorAll('main .amount')].map((n) => n.textContent)"), ['1 en cave1 hors cave★ 2'])
