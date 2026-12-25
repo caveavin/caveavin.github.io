@@ -23,6 +23,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 - A black label, on the front or on the back, is flattened like a light one, even with only a few words on it. The front one is then read
   again, which can find small or golden letters.
   ([#144](https://github.com/caveavin/caveavin.github.io/issues/144))
+- A black label is also flattened when a medal goes over its edge, and when its photo is added from the screen of a wine.
+  ([#146](https://github.com/caveavin/caveavin.github.io/issues/146))
 
 ## 0.17.0 - 2026-12-24
 

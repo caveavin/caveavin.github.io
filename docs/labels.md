@@ -101,7 +101,7 @@ line of text is on the photo, and `darklabel.js` uses it once the whole photo is
 
 1. A label that holds less than half of the letters of the photo is only a barcode or a sticker: it is not kept.
 2. The edges of the paper are looked for around the text, as very small steps of lightness. Lightness is compared as a ratio, so that a
-   step in the dark counts as much as one in the light. Four edges that fit together are needed: two straight sides that no line of text crosses,
+   step in the dark counts as much as one in the light. Four edges that fit together are needed: two straight sides that the text does not cross,
    an arc above and an arc below, which bends further down. The bottom is the lowest edge above something darker: a line or a drawing on the label is
    higher, and the table below the bottle is lighter. The label is then unrolled like the others.
 3. Without these edges, the photo is cropped around the largest group of lines, with a margin, and not flattened. With fewer than
@@ -109,9 +109,14 @@ line of text is on the photo, and `darklabel.js` uses it once the whole photo is
 
 A flattened front label is read again, as small or golden letters are read better there. Only the lines that were missed are added.
 
-This is not done for a lying bottle, when the reader is not available, nor when a photo is added from the screen of a wine, as its text is not read there.
+A medal is often stuck across the edge of a label: up to 15% of the text, in width, can be outside. What a line of text hides of an edge does not count.
 
-The limits were set with nine real photos of black labels, seven of them back labels, which are not in the repository.
+A photo added from the screen of a wine is read too, only to find the label. The whole photo is shown meanwhile, and can be saved without waiting.
+
+This is not done for a lying bottle, nor when the reader is not available.
+
+The limits were set with nine real photos of black labels, seven of them back labels, which are not in the repository. With eight variants of each (darker, lighter,
+tilted by 3°, cut, smaller or further), the edges are right for 67 of 72. The very tight cuts and the darkest photos are the ones that fail.
 
 ## Appellations
 

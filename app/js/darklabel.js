@@ -85,6 +85,8 @@ const ROUND = 0.97; // how far around the bottle the edges are supposed to go, t
 /** The points of an edge from side to side, and some beyond it, where the edge of a label stops. */
 const INSIDE = Array.from({ length: 39 }, (_, i) => (i - 19) / 20), BEYOND = [-1.16, -1.12, -1.08, 1.08, 1.12, 1.16];
 const LEAST = 0.45; // of a side: next to a dark background, a part of it is lost
+const STRAY = 0.15; // the part of the text that can be across an edge of the label: a medal is often stuck there
+const HIDDEN = 2; // for a point of an edge
 const TILTS = [-0.04, -0.02, 0, 0.02, 0.04];
 
 /** @typedef {{ x: number, lean: number, share: number }} Side where it is in the middle of the text, and how it leans */
@@ -135,13 +137,22 @@ export function findDarkLabel(image, lines) {
   const text = mainText(lines);
   if (letters(text) < FEW) return null;
   const { w, h, scale, columns, rows, below } = steps(image);
-  // The letters have edges too.
+  // The letters have edges too, and hide those of the paper.
   for (const { area: [l, t, r, b] } of text) {
     for (let y = Math.max(0, Math.floor(t * h) - 1); y <= Math.min(h - 1, b * h + 1); y++) {
-      for (let x = Math.max(0, Math.floor(l * w) - 1); x <= Math.min(w - 1, r * w + 1); x++) columns[y * w + x] = rows[y * w + x] = below[y * w + x] = 0;
+      for (let x = Math.max(0, Math.floor(l * w) - 1); x <= Math.min(w - 1, r * w + 1); x++) {
+        columns[y * w + x] = 0;
+        rows[y * w + x] = below[y * w + x] = HIDDEN;
+      }
     }
   }
-  const box = around(text), start = box[0] * w, end = box[2] * w, first = box[1] * h, last = box[3] * h;
+  const long = (/** @type {typeof text} */ some) => some.reduce((sum, { area }) => sum + area[2] - area[0], 0), stray = long(text) * STRAY;
+  // Where the text starts on a side, without the few words that may be on a medal, across the edge.
+  const limit = (/** @type {0 | 1 | 2} */ side) => {
+    const sorted = text.map(({ area }) => area[side]).sort((a, b) => (side === 2 ? b - a : a - b));
+    return sorted.find((at) => long(text.filter(({ area }) => (side === 2 ? area[2] >= at : area[side] <= at))) > stray) ?? sorted[0];
+  };
+  const start = limit(0) * w, end = limit(2) * w, first = limit(1) * h, last = around(text)[3] * h;
   const middle = (first + last) / 2, reach = Math.max(last - first, h * 0.12) * 0.6;
   const from = Math.ceil(Math.max(4, middle - reach)), to = Math.min(h - 5, middle + reach);
 
@@ -154,8 +165,8 @@ export function findDarkLabel(image, lines) {
     }
     return seen / Math.max(1, count);
   };
-  // Whether no line of text crosses a side. "way" is 1 for the left one, and -1 for the right one.
-  const holds = (/** @type {number} */ x, /** @type {number} */ lean, /** @type {1 | -1} */ way) => text.every(({ area }) => way * ((way > 0 ? area[0] : area[2]) * w - x - lean * ((area[1] + area[3]) / 2 * h - middle)) > -2);
+  // Whether no line of text crosses a side, except a medal. "way" is 1 for the left one, and -1 for the right one.
+  const holds = (/** @type {number} */ x, /** @type {number} */ lean, /** @type {1 | -1} */ way) => long(text.filter(({ area }) => way * ((way > 0 ? area[0] : area[2]) * w - x - lean * ((area[1] + area[3]) / 2 * h - middle)) <= -2)) <= stray;
   const sides = (/** @type {number} */ least, /** @type {number} */ most) => {
     /** @type {Side[]} */
     const all = [];
@@ -178,46 +189,60 @@ export function findDarkLabel(image, lines) {
       const width = right.x - left.x, upright = -(left.lean + right.lean) / 2;
       if (width < w * 0.25 || Math.abs(left.lean - right.lean) > 0.16 || left.share + right.share < 1.2) continue;
       const center = (left.x + right.x) / 2, lean = (left.lean + right.lean) / 2, closer = (right.lean - left.lean) / 2;
-      // The part of an arc where there is an edge, or 0 as soon as it is under "least".
+      // The part of an arc where there is an edge, or 0 if it is under "least". What the text hides does not count, unless it is most of it.
       const share = (/** @type {Uint8Array} */ edges, /** @type {number[]} */ points, /** @type {number} */ y, /** @type {number} */ bend, /** @type {number} */ tilt, least = 0) => {
-        let missed = 0;
+        let missed = 0, hidden = 0;
         for (const s of points) {
           const row = Math.round(y + tilt * s * width / 2 + bend * width / 2 * (1 - Math.sqrt(Math.max(0, 1 - (ROUND * s) ** 2)))), down = row - middle;
           const column = Math.round(center + lean * down + s * (width / 2 + closer * down));
-          if (!(row > 2 && row < h - 3 && column > 2 && column < w - 3 && edges[row * w + column]) && ++missed > points.length * (1 - least)) return 0;
+          const edge = row > 2 && row < h - 3 && column > 2 && column < w - 3 ? edges[row * w + column] : 0;
+          if (edge === HIDDEN) hidden++;
+          else if (!edge && ++missed > points.length * (1 - least)) return 0;
         }
-        return 1 - missed / points.length;
+        const known = points.length - hidden, seen = known < points.length / 2 ? 0 : 1 - missed / known;
+        return seen >= least ? seen : 0;
       };
       /** @type {Arc | null} */
       let top = null;
+      let mark = 0;
       for (let y = 4; y < first; y++) {
+        const higher = 0.4 * (first - y) / h; // a line or a drawing on the label is closer to the text
         for (let b = -10; b <= 15; b++) {
           for (const more of TILTS) {
-            const bend = b * 0.03, tilt = upright + more, seen = share(rows, INSIDE, y, bend, tilt, Math.max(0.75, top?.share ?? 0));
+            const bend = b * 0.03, tilt = upright + more, seen = share(rows, INSIDE, y, bend, tilt, Math.max(0.75, mark - higher));
             // An edge that goes on beyond the sides is something else.
             const value = seen && seen - 0.15 * share(rows, BEYOND, y, bend * 0.75, tilt);
-            if (value > (top?.share ?? 0)) top = { y, bend, tilt, share: value };
+            if (value && value + higher > mark) {
+              mark = value + higher;
+              top = { y, bend, tilt, share: value };
+            }
           }
         }
       }
       if (!top) continue;
       const { y: above, bend: bent, tilt } = top;
-      const lower = (/** @type {Uint8Array} */ edges, /** @type {number} */ y, /** @type {number} */ least, /** @type {Arc | null} */ found) => {
-        // The further below the eye, the more the edge of a round thing bends downward.
+      // The arc of a row with the best mark. The further below the eye, the more the edge of a round thing bends downward.
+      const lower = (/** @type {number} */ y, /** @type {Arc | null} */ found, /** @type {(bend: number, tilt: number, least: number) => number} */ look) => {
         for (let b = -15; b * 0.03 <= bent - 0.08 * (y - above) / width; b++) {
           for (const more of [-0.02, 0, 0.02]) {
-            const seen = share(edges, INSIDE, y, b * 0.03, tilt + more, Math.max(least, found?.share ?? 0));
+            const seen = look(b * 0.03, tilt + more, found?.share ?? 0);
             if (seen > (found?.share ?? 0)) found = { y, bend: b * 0.03, tilt: tilt + more, share: seen };
           }
         }
         return found;
       };
-      // The lowest edge above something darker: a line or a drawing on the label is higher, and the table below the bottle is lighter.
+      // The lowest clear edge, mostly above something darker: a line or a drawing on the label is higher, and the table below the bottle is lighter.
       /** @type {Arc | null} */
       let bottom = null;
-      for (let y = h - 4; y > last && !(bottom && y < bottom.y - 3); y--) bottom = lower(below, y, 0.7, bottom);
-      // The last line of text can hide a part of the edge, just below it.
-      if (!bottom) for (let y = Math.ceil(last); y < last + h * 0.06; y++) bottom = lower(rows, y, 0.55, bottom);
+      for (let y = h - 4, lowest = 0; y > last && !(bottom && y < lowest - 8); y--) {
+        bottom = lower(y, bottom, (bend, slope, seen) => {
+          const least = Math.max(0.72, seen), any = share(rows, INSIDE, y, bend, slope, 2 * least - 1), both = any && (any + share(below, INSIDE, y, bend, slope)) / 2;
+          return both >= least ? both : 0;
+        });
+        if (bottom) lowest ||= y;
+      }
+      // Else a weaker one, just below the last line of text.
+      if (!bottom) for (let y = Math.ceil(last); y < last + h * 0.06; y++) bottom = lower(y, bottom, (bend, slope, seen) => share(rows, INSIDE, y, bend, slope, Math.max(0.55, seen)));
       if (!bottom) continue;
       // The sides go from one arc to the other, further than the text.
       const [upper, under] = [above + 5, bottom.y - 5];
@@ -231,7 +256,8 @@ export function findDarkLabel(image, lines) {
       };
       const [a, b] = [whole(left, 1), whole(right, -1)], weaker = Math.min(a.share, b.share);
       // The weaker side counts more: a reflection or the level of the wine easily gives three edges out of four.
-      const score = 0.7 * (a.share + b.share) + weaker + 1.5 * top.share + bottom.share;
+      const score = 0.7 * (a.share + b.share) + weaker + 1.5 * top.share + bottom.share + 0.5 * (bottom.y - above) / h
+        - 2 * long(text.filter(({ area }) => area[1] * h < above)) / long(text);
       if (weaker >= LEAST && (!best || score > best.score)) best = { score, left: a, right: b, top, bottom, half: width / 2 };
     }
   }
