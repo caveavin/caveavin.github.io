@@ -1105,7 +1105,18 @@ def back_label(browser):
             data.items.add(new File([blob], 'dark.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change')); });""")
         browser.wait("document.querySelectorAll('dialog .grapes > div').length", 'the whole photo to be read', 60)
         equal(page.js(state)[0], ['Grenache noir 60', 'Cabernet franc 40'])
-        equal(page.js("return document.querySelectorAll('dialog .back .choice button').length"), 2)
+        # Its text is outside the sticker, and too short to tell where the label ends: the whole photo is kept.
+        choices = "return [...document.querySelectorAll('dialog .back .choice button')].map((b) => [title(b), b.getAttribute('aria-pressed')])"
+        equal(page.js(choices), [['Étiquette à plat', 'false'], ['Photo entière', 'true']])
+        # With enough text, a black label is cropped around it.
+        page.js("""press("Sans l'étiquette arrière"); press("Ajouter l'étiquette arrière"); const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 1600 }), c = canvas.getContext('2d');
+          c.fillStyle = '#222'; c.fillRect(0, 0, 900, 1600); c.fillStyle = '#eee'; c.textAlign = 'center'; c.font = '44px serif';
+          ['Domaine Fictif', 'Grenache 60%', 'Cabernet Franc 40%', 'Mis en bouteille au domaine', 'Contient des sulfites', 'Accompagne un rôti', 'Produit de France', '13,5% vol.    75 cl'].forEach((line, i) => c.fillText(line, 450, 500 + i * 80));
+          canvas.toBlob((blob) => { const input = document.querySelectorAll('dialog input[type=file]')[3], data = new DataTransfer();
+            data.items.add(new File([blob], 'black.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change')); });""")
+        browser.wait("document.querySelectorAll('dialog .grapes > div').length", 'the black label to be read', 60)
+        equal(page.js(choices), [['Étiquette recadrée', 'true'], ['Photo entière', 'false']])
+        equal(page.js("const [cropped, whole] = [...document.querySelectorAll('dialog .back .choice canvas')].map((c) => c.height / c.width); return cropped < whole"), True)
         # The color tells which Grenache it is. A known wine keeps what it has, and the label completes it.
         page.js("$('dialog [name=color][value=blanc]').click()")
         equal(page.js(state)[0], ['Grenache blanc 60', 'Cabernet franc 40'])

@@ -90,7 +90,7 @@ Update every device before creating a cellar: an older version of the app only s
   "2024 – 2030 (estimate)", from its appellation and color, or its classification. It is only a [rough guide](aging.md): the years you
   enter always replace it, and it does not count in "Drink soon".
 - **For a wine already in the cellar**: open one of its labels, then tap "Complete the wine from this label". The form is shown
-  before anything is saved. On a dark label, the app sometimes takes a sticker for the label: keep "Whole photo" instead.
+  before anything is saved.
 - **Suggested wines**: after a photo, or while you type the name or the estate, the app offers up to three French wines from
   a reference list. Tap one to fill in the name, estate, appellation and color, or ignore them. The list, about 0.5 MB, is
   downloaded the first time. Nothing you type is sent.
@@ -133,6 +133,9 @@ its bottles, in the cellar or gone, and its average rating. From a bottle, use "
   lose a part: check the picture before saving. The label of a lying bottle is
   turned upright by reading it, which takes a few more seconds and downloads the photo reader the first time. You can save without
   waiting: the label then stays lying. What goes behind the bottle stays missing.
+- **Black labels**: they are hard to tell from dark glass. In the form, once the text is read, the app crops the photo around it, without
+  flattening it: this is the "Cropped label". With only a few words on the label, the whole photo is kept. When you add a photo from the screen of
+  a wine, its text is not read: if only a barcode or a sticker is shown, tap "Whole photo".
 - **Photos on the other devices**: with synchronization, each device downloads all the photos, about 0.1 to 0.2 MB each, after
   the cellar itself. They then show without a connection. A deleted photo goes away everywhere, but stays in the history of the
   private repository. Devices with an earlier version of the app do not show photos, and lose nothing.

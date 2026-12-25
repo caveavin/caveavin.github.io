@@ -13,6 +13,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 - A version is published with a button on GitHub, also from a phone.
   ([#137](https://github.com/caveavin/caveavin.github.io/issues/137))
 
+### Fixed
+
+- In the form, a black label is cropped around its text when it cannot be told from the glass, and its barcode is no longer kept in its
+  place. The alcohol content and the size of the bottle are looked for again on the cropped back label when they are missing.
+  ([#139](https://github.com/caveavin/caveavin.github.io/issues/139))
+
 ## 0.17.0 - 2026-12-24
 
 ### Changed
