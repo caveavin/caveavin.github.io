@@ -1512,6 +1512,8 @@ def run(browser_class, scenario, again=''):
     # Only once, and only with the proof that the app is not concerned: any other failure stays one.
     if lost and not again:
         return run(browser_class, scenario, ', second try: the driver had damaged a command')
+    if browser and browser.sent_again:
+        again += f', commands damaged by the driver and sent again: {browser.sent_again}'
     text = f'{result} {browser_class.__name__}: {scenario.__name__} ({time.time() - started:.0f} s){again}'
     return text if ok else f'{text}\n{reason}', ok
 

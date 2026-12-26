@@ -25,6 +25,7 @@ def free_port():
 class Browser:
     """What the scenarios use. Each browser says how to send a command, and where its downloads go."""
     before = frozenset()  # files that were already in the download folder
+    sent_again = 0  # commands that the driver had damaged
     parallel = 5  # how many can run together: more browsers starting at once can time out
 
     # "close_tab" closes the page for good, with an empty tab in its place. After opening another address, the browser can keep the
@@ -298,6 +299,17 @@ class Safari(WebDriver):
                 if attempt == 2:
                     raise
                 time.sleep(2)
+
+    def execute(self, kind, script, args):
+        try:
+            return super().execute(kind, script, args)
+        except RuntimeError as error:
+            # The tests never send a null character: safaridriver damaged the script on its way. Safari refused to read it, so nothing of it ran:
+            # it can be sent again, once.
+            if not str(error).endswith(r"Invalid character: '\0'") or '\0' in script:
+                raise
+            self.sent_again += 1
+            return super().execute(kind, script, args)
 
     def silence(self):
         said = [super().silence(), f'in front: {self._front()}', 'processor, state and time of each process:']
