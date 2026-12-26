@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+### Changed
+
+- In Safari, a test command damaged by safaridriver, which never ran, is sent again once. One that got lost is noticed at once, not after a minute.
+  ([#179](https://github.com/caveavin/caveavin.github.io/issues/179))
+
 ## 0.21.0 - 2026-12-26
 
 ### Changed
@@ -15,8 +20,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
   ([#172](https://github.com/caveavin/caveavin.github.io/issues/172))
 - The end-to-end tests show each result as soon as it is known: the log of a run that was stopped tells how far it went.
   ([#177](https://github.com/caveavin/caveavin.github.io/issues/177))
-- In Safari, a test command damaged by safaridriver, which never ran, is sent again once. One that got lost is noticed at once, not after a minute.
-  ([#179](https://github.com/caveavin/caveavin.github.io/issues/179))
 
 ## 0.20.0 - 2026-12-26
 
