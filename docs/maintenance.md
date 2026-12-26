@@ -55,8 +55,8 @@ tells whether the driver, the browser and the page still answer, what uses the p
 Safari process using all the processor points to the app.
 
 One cause is known: safaridriver sends a damaged message, Safari answers that it "must be in JSON format", and safaridriver waits
-for ever. The app never received the command. When the log has this answer, and only then, the scenario is run a second time, once,
-and its result says so. Any other silence stays a failure.
+for ever. The app never received the command. As soon as the log has this answer, and only then, the scenario is run a second time,
+once, and its result says so. Any other silence stays a failure, after a minute.
 
 The damage can also be in the script of a command that Safari can read. It answers `Invalid character: '\0'`, a character that the tests never
 send, and runs nothing of it. Only this command is then sent again, once, and the result of the scenario says so.

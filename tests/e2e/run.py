@@ -1503,7 +1503,8 @@ def run(browser_class, scenario, again=''):
         if browser and isinstance(error, TimeoutError):
             try:
                 lost = browser.lost_command()
-                reason += f'When it stopped answering:\n{browser.silence()}\n'
+                if again or not lost:  # else it starts again, and nobody would read this
+                    reason += f'When it stopped answering:\n{browser.silence()}\n'
             except Exception:  # it must not hide the reason of the failure
                 reason += f'Nothing more is known:\n{traceback.format_exc()}'
     finally:

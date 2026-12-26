@@ -8,6 +8,7 @@ import http.client
 import json
 import os
 import re
+import select
 import shutil
 import socket
 import subprocess
@@ -189,6 +190,7 @@ class WebDriver(Browser):
         connection = http.client.HTTPConnection('localhost', self.port, timeout=self.patience)
         try:
             connection.request(method, path, None if body is None else json.dumps(body), {'Content-Type': 'application/json'})
+            self._wait_for(connection)
             response = connection.getresponse()
             value = json.loads(response.read())['value']
         finally:
@@ -196,6 +198,9 @@ class WebDriver(Browser):
         if response.status != 200:
             raise RuntimeError(f"{path.rpartition('/')[2]}: {value['error']}: {value['message']}")
         return value
+
+    def _wait_for(self, connection):
+        """Until the answer comes. The connection has its own time limit."""
 
     def command(self, method, path, body=None):
         return self._request(method, f'/session/{self.session}/{path}', body)
@@ -299,6 +304,16 @@ class Safari(WebDriver):
                 if attempt == 2:
                     raise
                 time.sleep(2)
+
+    def _wait_for(self, connection):
+        # No use waiting a whole minute for a command that the log proves lost.
+        deadline = time.time() + self.patience
+        while not select.select([connection.sock], [], [], 1)[0]:
+            if time.time() > deadline:
+                raise TimeoutError('timed out')
+            if self.patience > 5 and self.lost_command():
+                self.patience = 5  # the session may not even end
+                raise TimeoutError('safaridriver damaged a command, and waits for an answer that will not come')
 
     def execute(self, kind, script, args):
         try:
