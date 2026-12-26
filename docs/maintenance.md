@@ -47,6 +47,8 @@ running a test. A problem that only exists on an iPhone can therefore be publish
 
 Safari runs on an Intel Mac, because GitHub had no Apple silicon machine available. The version of Safari is the same, but a
 bug specific to Apple processors would not be seen.
+safaridriver accepts one session at a time: unlike in the other browsers, the scenarios run one after the other. The result of each one is
+shown as soon as it is known, which tells how far a run stopped by the time limit went.
 
 Now and then, Safari stops answering in the middle of a scenario, not always the same one: the failure is a `TimeoutError`. The log then
 tells whether the driver, the browser and the page still answer, what uses the processor, and how the log of safaridriver ends. A

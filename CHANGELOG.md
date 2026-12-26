@@ -13,6 +13,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
   of the bottle. ([#170](https://github.com/caveavin/caveavin.github.io/issues/170))
 - The buttons and highlights take the color of the wine shown, such as yellow for a white one, or that of the only color filtered.
   ([#172](https://github.com/caveavin/caveavin.github.io/issues/172))
+- The end-to-end tests show each result as soon as it is known: the log of a run that was stopped tells how far it went.
+  ([#177](https://github.com/caveavin/caveavin.github.io/issues/177))
 
 ## 0.20.0 - 2026-12-26
 
