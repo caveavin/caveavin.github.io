@@ -21,8 +21,6 @@ const KEPT_SIZE = 700_000; // bytes. The GitHub API used gives files up to 1 MB
 const REACH = 3000;
 const START = 15000;
 const READ = 120000;
-// The pixels are read back at once. Without this, Safari cannot make a file of them where the graphics processor is not fully available.
-const IN_MEMORY = { willReadFrequently: true };
 const SILENCE = 60000; // ms without receiving anything. A slow download goes on, a lost one ends
 
 /** @param {string} name */
@@ -78,7 +76,7 @@ async function draw(file, side, [left, top, right, bottom] = [0, 0, 1, 1]) {
   const width = (right - left) * bitmap.width, height = (bottom - top) * bitmap.height;
   const scale = Math.min(1, side / Math.max(width, height));
   const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) });
-  const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d', IN_MEMORY));
+  const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
   context.imageSmoothingQuality = 'high';
   context.drawImage(bitmap, left * bitmap.width, top * bitmap.height, width, height, 0, 0, canvas.width, canvas.height);
   bitmap.close();
@@ -111,12 +109,26 @@ export function withoutDescriptions(file) {
   return new Blob([...kept, bytes.subarray(at)]).arrayBuffer();
 }
 
+// Safari cannot make a file of a canvas drawn by some graphics processors. A copy in memory works, but drawing everything there is much slower.
+/** @param {HTMLCanvasElement} canvas */
+function inMemory(canvas) {
+  const copy = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
+  /** @type {CanvasRenderingContext2D} */ (copy.getContext('2d', { willReadFrequently: true })).drawImage(canvas, 0, 0);
+  return copy;
+}
+
+/**
+ * @param {HTMLCanvasElement} canvas
+ * @param {number} quality
+ * @returns {Promise<Blob | null>}
+ */
+const jpeg = (canvas, quality) => new Promise((resolve) => { canvas.toBlob(resolve, 'image/jpeg', quality); });
+
 // The photo to keep: smaller, and drawn again for the same reason.
 /** @param {HTMLCanvasElement} canvas */
 async function compress(canvas) {
   for (const quality of [0.8, 0.6, 0.4]) {
-    /** @type {Blob | null} */
-    const blob = await new Promise((resolve) => { canvas.toBlob(resolve, 'image/jpeg', quality); });
+    const blob = await jpeg(canvas, quality) ?? await jpeg(inMemory(canvas), quality);
     if (blob && blob.size <= KEPT_SIZE) return withoutDescriptions(await blob.arrayBuffer());
   }
   throw new AppError('photo');
@@ -173,7 +185,7 @@ export async function flattenDark(file, lines) {
 /** @param {Pixels} image */
 function saved({ data, width, height }) {
   const canvas = Object.assign(document.createElement('canvas'), { width, height });
-  const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d', IN_MEMORY));
+  const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
   const copy = context.createImageData(width, height);
   copy.data.set(data);
   context.putImageData(copy, 0, 0);
