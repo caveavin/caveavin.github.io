@@ -1527,19 +1527,24 @@ def main(names):
     with tempfile.TemporaryDirectory(prefix='cave-a-vin-tests-', ignore_cleanup_errors=True) as folder:
         tempfile.tempdir = os.environ['TMPDIR'] = folder
         outcomes = []
+
+        def tell(results):
+            # At once: a run stopped by a time limit still shows how far it went.
+            for text, ok in results:
+                print(text, flush=True)
+                outcomes.append(ok)
+
         for name in names or BROWSERS:
             if name in missing:
                 continue
             browser = BROWSERS[name]
             with ThreadPoolExecutor(max_workers=browser.parallel) as pool:
-                outcomes += pool.map(lambda scenario, browser=browser: run(browser, scenario), SCENARIOS)
-            outcomes += [run(browser, scenario) for scenario in (label_photo, back_label)]  # reading a photo takes the whole processor: the others would time out
+                tell(pool.map(lambda scenario, browser=browser: run(browser, scenario), SCENARIOS))
+            tell(run(browser, scenario) for scenario in (label_photo, back_label))  # reading a photo takes the whole processor: the others would time out
     tempfile.tempdir = None
-    for text, _ in outcomes:
-        print(text)
     for name, reason in missing.items():
         print(f'NOT TESTED in {name}: {reason}')
-    sys.exit(not outcomes or not all(ok for _, ok in outcomes) or bool(names and missing))
+    sys.exit(not outcomes or not all(outcomes) or bool(names and missing))
 
 
 if __name__ == '__main__':
