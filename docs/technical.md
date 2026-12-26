@@ -242,9 +242,10 @@ A page never mixes the files of two versions, which could fail to start.
   window on a wide screen. It closes if synchronization removes the cellar it is about.
 - A tap outside closes a dialog, except a form: what has been typed would be lost.
 - `render()` draws the current screen again after each change. The search field stays in place, to keep the focus.
-- What a wine can be filtered by is listed once, in `VALUES` of `filters.js`. The chosen values are kept until the app is closed.
+- What a bottle can be filtered by is listed once, in `VALUES` of `filters.js`. The journal has its own search and filters, in `ui.journal`. The chosen values are kept until the app is closed.
   Those that no bottle of the displayed cellar has any more are dropped.
-- Icons are drawn in `components.js`. System font and colors declared once for each theme at the top of `style.css`.
+- Icons are drawn in `components.js`. System font and colors declared once for each theme at the top of `style.css`. `data-color`, set by `paint()`
+  on the page or on the dialog, chooses those of a kind of wine. `tests/colors.test.js` checks that they stay readable.
 - The page needs container queries, `:has()` and `dvh` units: iOS 16, Chrome 108, Firefox 121 or later.
 
 ## Languages

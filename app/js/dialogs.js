@@ -4,13 +4,13 @@ import { estimate } from './aging.js';
 import { cap, goneDetails, goneMark, group, iconButton, rowText } from './components.js';
 import { album, attempt, cellarNamed, cellarNames, compareNames, errorText, FIRST, formatAlcohol, formatDate, formatDay, formatGrapes, formatPrice, formatRating, formatSize, label, mealDetails, origin, place, store, tried, ui } from './context.js';
 import { missing, readDetails } from './details.js';
-import { $, button, closeDialog, compact, el, showDialog, toast } from './dom.js';
+import { $, button, closeDialog, compact, el, toast } from './dom.js';
 import { t } from './i18n.js';
 import { photoButtons, photoChoice, readBack, savePhoto, sidePhoto } from './labelphotos.js';
 import { readPhoto } from './photo.js';
 import * as cave from './model.js';
 import * as records from './records.js';
-import { actions, ask, heading, terms } from './sheets.js';
+import { actions, ask, heading, showSheet, terms } from './sheets.js';
 import { compare } from './text.js';
 import { bottleDetails, COMPLETED, openWineForm, PRICE, wineFields } from './wineform.js';
 
@@ -33,7 +33,7 @@ export function openWine(id) {
   const gone = [...drunk, ...given, ...outside].sort((a, b) => compare(b.consumedAt ?? '', a.consumedAt ?? ''));
   const average = records.averageRating([...drunk, ...outside]);
   const placed = stock.filter((b) => b.position).length;
-  showDialog(...compact([
+  showSheet(wine, ...compact([
     heading(label(wine), origin(wine)),
     labelPhotos(wine.id, () => openWine(id), true),
     terms([
@@ -130,7 +130,7 @@ function openPhoto(wineId, side, back) {
       read.disabled = false;
     }
   }, 'tonal wide');
-  showDialog(...compact([
+  showSheet(wine, ...compact([
     heading(t(`photo.${side}`), label(wine)),
     current,
     choice.node,
@@ -170,7 +170,7 @@ const wineButton = (bottle) => button(t('wine.show'), () => openWine(bottle.wine
 export function openGone(bottle) {
   const outside = records.isOutside(bottle);
   const stars = records.stars(bottle);
-  showDialog(...compact([
+  showSheet(bottle, ...compact([
     heading(label(bottle), origin(bottle)),
     labelPhotos(bottle.wineId, () => openGone(bottle)),
     terms([
@@ -215,7 +215,7 @@ export function openBottle(bottle) {
     [t('bottle.notes'), bottle.notes],
     [t('wine.notes'), bottle.wineNotes],
   ]);
-  showDialog(...compact([
+  showSheet(bottle, ...compact([
     heading(label(bottle), origin(bottle)),
     labelPhotos(bottle.wineId, () => openBottle(bottle)),
     details,
@@ -239,7 +239,7 @@ export function openBottle(bottle) {
 /** @param {BottleView} bottle */
 export function openAway(bottle) {
   const meal = records.awayFor(bottle);
-  showDialog(...compact([
+  showSheet(bottle, ...compact([
     heading(label(bottle), origin(bottle)),
     labelPhotos(bottle.wineId, () => openAway(bottle)),
     terms([
@@ -271,7 +271,7 @@ function openMeal(bottle) {
   const where = placeInput(meal.place);
   const occasion = occasionInput(meal.occasion);
   const save = (/** @type {Cellar} */ state) => cave.takeAlong(state, bottle.id, { day: day.value, place: where.value, occasion: occasion.value });
-  showDialog(el('form', { onsubmit: (e) => { e.preventDefault(); if (attempt(save)) closeDialog(); } },
+  showSheet(bottle, el('form', { onsubmit: (e) => { e.preventDefault(); if (attempt(save)) closeDialog(); } },
     heading(label(bottle)),
     el('p', { className: 'help', textContent: t('away.help') }),
     el('label', { className: 'field', textContent: t('away.day') }, day),
@@ -304,7 +304,7 @@ function openDrink(bottle) {
   el('label', { className: 'field', textContent: t('gone.occasion') }, occasionInput(occasion)),
   el('label', { className: 'field', textContent: t('drink.date') }, dayInput(day)),
   actions(drunk ? t('common.save') : t('drink.confirm')));
-  showDialog(form);
+  showSheet(bottle, form);
 }
 
 // To give a bottle, or to correct a gift.
@@ -314,7 +314,7 @@ function openGift(bottle) {
   const occasion = occasionInput(bottle.given ? bottle.occasion : records.awayFor(bottle).occasion);
   const day = dayInput(bottle.consumedAt ? records.localDay(new Date(bottle.consumedAt)) : records.leavingDay(bottle));
   const save = (/** @type {Cellar} */ state) => (bottle.given ? cave.changeGift : cave.giveBottle)(state, bottle.id, to.value, occasion.value, day.value);
-  showDialog(el('form', { onsubmit: (e) => { e.preventDefault(); if (attempt(save)) closeDialog(); } },
+  showSheet(bottle, el('form', { onsubmit: (e) => { e.preventDefault(); if (attempt(save)) closeDialog(); } },
     heading(label(bottle)),
     el('label', { className: 'field', textContent: t('gift.date') }, day),
     el('label', { className: 'field', textContent: t('gift.to') }, to),
@@ -455,7 +455,8 @@ function onlyThisBottle({ target }) {
 
 /** @param {Wish} wish */
 export function openWish(wish) {
-  showDialog(
+  showSheet(
+    wish,
     heading(label(wish), origin(wish)),
     terms([
       [t('bottle.color'), t(`color.${wish.color}`)],

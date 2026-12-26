@@ -2,13 +2,27 @@
 :root {
   color-scheme: light dark;
   --bg: #f8f4f5; --card: #fff; --ink: #24161b; --soft: #6f5b62; --line: #eadfe3; --hole: #efe4e8;
-  --wine: #7a1f3d; --on-wine: #fff; --tint: #f6dfe6; --wood: #c79a6b; --due: #a85c00; --mark: #d97a00; --bad: #b3261e; --on-bad: #fff;
+  --wood: #c79a6b; --due: #a85c00; --mark: #d97a00; --bad: #b3261e; --on-bad: #fff; --alert: #f6dfe6;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #160e11; --card: #23181c; --ink: #f5ebee; --soft: #b9a5ac; --line: #3a2a30; --hole: #35262c;
-    --wine: #f2a9bf; --on-wine: #3f0a1c; --tint: #53233a; --wood: #7d5b3b; --due: #ffb14a; --mark: #ffb14a; --bad: #ffb4ab; --on-bad: #5c0b07;
+    --wood: #7d5b3b; --due: #ffb14a; --mark: #ffb14a; --bad: #ffb4ab; --on-bad: #5c0b07; --alert: #53233a;
   }
+}
+/* The color of the wine shown, or of the only one filtered: "wine" fills the buttons, "accent" is for texts and outlines, "tint" for what is
+   chosen. Without a wine, it is that of a red one. The contrasts are checked by tests/colors.test.js. */
+:root, [data-color="rouge"] { --wine: #7a1f3d; --on-wine: #fff; --accent: #7a1f3d; --tint: #f6dfe6; }
+[data-color="blanc"] { --wine: #dcc458; --on-wine: #3a3000; --accent: #6b5900; --tint: #f5eabb; }
+[data-color="rose"] { --wine: #eb93a6; --on-wine: #4a1020; --accent: #a8304f; --tint: #fde0e6; }
+[data-color="bulles"] { --wine: #34727e; --on-wine: #fff; --accent: #2a616c; --tint: #d6ebef; }
+[data-color="autre"] { --wine: #6e6a6c; --on-wine: #fff; --accent: #5d595b; --tint: #e6e2e4; }
+@media (prefers-color-scheme: dark) {
+  :root, [data-color="rouge"] { --wine: #f2a9bf; --on-wine: #3f0a1c; --accent: #f2a9bf; --tint: #53233a; }
+  [data-color="blanc"] { --wine: #e6d06a; --on-wine: #332a00; --accent: #e6d06a; --tint: #4a4010; }
+  [data-color="rose"] { --wine: #ff9aa8; --on-wine: #4a0a18; --accent: #ff9aa8; --tint: #64242f; }
+  [data-color="bulles"] { --wine: #8fd0dc; --on-wine: #06303a; --accent: #8fd0dc; --tint: #1d4750; }
+  [data-color="autre"] { --wine: #cfcacc; --on-wine: #2b282a; --accent: #cfcacc; --tint: #454143; }
 }
 .rouge { background: #7b1e36; color: #fff; }
 .blanc { background: #dcc458; color: #3a3000; }
@@ -29,7 +43,7 @@ h1, h2, p { margin: 0; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { border: 0; padding: 0; background: none; text-align: inherit; cursor: pointer; }
 button:disabled { opacity: .35; cursor: default; }
-:focus-visible { outline: 3px solid var(--wine); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 svg { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .dot { flex: none; width: .75rem; height: .75rem; border-radius: 50%; }
 .section { margin: 1.4rem .25rem .5rem; font-size: .95rem; font-weight: 600; color: var(--soft); }
@@ -48,7 +62,7 @@ h1 small { display: block; font-size: .9rem; font-weight: 400; color: var(--soft
 #cellar span { line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #back { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-left: -.6rem; border-radius: 50%; }
 #sync { flex: none; display: flex; align-items: center; justify-content: center; gap: .4rem; min-width: 2.75rem; height: 2.75rem; border-radius: 1.4rem; }
-#sync.problem { padding: 0 .9rem; background: var(--tint); font-size: .9rem; font-weight: 600; }
+#sync.problem { padding: 0 .9rem; background: var(--alert); font-size: .9rem; font-weight: 600; }
 #sync.quiet span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #sync.running svg { animation: turn 1.2s linear infinite; }
 @keyframes turn { to { transform: rotate(-360deg); } }
@@ -66,7 +80,7 @@ h1 small { display: block; font-size: .9rem; font-weight: 400; color: var(--soft
 #filters { margin-bottom: .75rem; }
 #filters > :first-child { display: flex; gap: .6rem; }
 #search-field { flex: 1; display: flex; align-items: center; gap: .6rem; height: 3.25rem; padding: 0 1rem; border-radius: 1.65rem; background: var(--card); color: var(--soft); }
-#search-field:focus-within { outline: 2px solid var(--wine); }
+#search-field:focus-within { outline: 2px solid var(--accent); }
 #search { flex: 1; height: 100%; border: 0; outline: 0; background: none; color: var(--ink); }
 #open-filters { flex: none; display: flex; align-items: center; gap: .45rem; height: 3.25rem; padding: 0 1.1rem 0 .9rem; border-radius: 1.65rem; background: var(--card); }
 #open-filters b { display: grid; place-items: center; min-width: 1.5rem; height: 1.5rem; padding: 0 .4rem; border-radius: .75rem; background: var(--wine); color: var(--on-wine); font-size: .85rem; }
@@ -83,7 +97,7 @@ h1 small { display: block; font-size: .9rem; font-weight: 400; color: var(--soft
 #chips button:not(.clear), .chip:has(:checked) { font-weight: 650; }
 #chips span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #chips svg { width: 1.1rem; height: 1.1rem; }
-#chips .clear { border-color: transparent; background: none; color: var(--wine); }
+#chips .clear { border-color: transparent; background: none; color: var(--accent); }
 
 /* Map of the cellar */
 .shelves { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: .9rem; }
@@ -124,7 +138,7 @@ h1 small { display: block; font-size: .9rem; font-weight: 400; color: var(--soft
 .tag { flex: none; font-size: .85rem; font-weight: 650; color: var(--due); }
 .tag.given, .tag.outside { color: var(--soft); }
 .check { display: flex; align-items: center; gap: .75rem; min-height: 48px; margin: .75rem 0; }
-.check input { flex: none; width: 1.4rem; height: 1.4rem; margin: 0; accent-color: var(--wine); }
+.check input { flex: none; width: 1.4rem; height: 1.4rem; margin: 0; accent-color: var(--accent); }
 .stars { flex: none; color: var(--mark); }
 .amount { flex: none; display: grid; justify-items: end; font-size: .9rem; color: var(--soft); }
 
@@ -132,7 +146,7 @@ h1 small { display: block; font-size: .9rem; font-weight: 400; color: var(--soft
 .primary, .tonal, .quiet:not(#sync), .danger:not(.row) { min-height: 3rem; padding: 0 1.4rem; border-radius: 1.5rem; font-weight: 650; text-align: center; }
 .primary { background: var(--wine); color: var(--on-wine); }
 .tonal { background: var(--tint); }
-.quiet:not(#sync) { color: var(--wine); }
+.quiet:not(#sync) { color: var(--accent); }
 .actions .danger { background: var(--bad); color: var(--on-bad); }
 .shelf .danger { margin-top: .5rem; color: var(--bad); }
 .wide { display: block; width: 100%; margin-top: .6rem; }
@@ -150,7 +164,7 @@ nav {
 nav button { flex: 1 1 auto; display: grid; justify-items: center; align-content: start; gap: .15rem; font-size: .75rem; font-weight: 500; color: var(--soft); }
 nav svg { width: 3.5rem; height: 2rem; padding: .25rem 0; border-radius: 1rem; }
 nav [aria-current] { font-weight: 700; color: var(--ink); }
-nav [aria-current] svg { background: var(--tint); color: var(--wine); }
+nav [aria-current] svg { background: var(--tint); color: var(--accent); }
 @media (min-width: 48rem) {
   body { padding-left: calc(7.5rem + env(safe-area-inset-left)); padding-bottom: 7rem; }
   nav { inset: 0 auto 0 0; width: calc(6.5rem + env(safe-area-inset-left)); flex-direction: column; justify-content: start; gap: 1.1rem; padding: 5rem .25rem 1rem calc(.25rem + env(safe-area-inset-left)); border: 0; }
@@ -200,7 +214,7 @@ hgroup:focus { outline: none; }
 .whole canvas { max-height: 48dvh; }
 .choice button { padding: .4rem; border: 3px solid transparent; border-radius: 1.25rem; }
 .choice [aria-pressed="false"] canvas { opacity: .45; }
-.choice [aria-pressed="true"] { border-color: var(--wine); color: var(--ink); }
+.choice [aria-pressed="true"] { border-color: var(--accent); color: var(--ink); }
 .choice [aria-pressed="true"] small::before { content: "✓ "; }
 .back { margin-bottom: 1.1rem; }
 .photos + .wide { margin-bottom: .75rem; }
@@ -208,7 +222,7 @@ dl { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; margin: 0 0 1.1r
 dt { font-size: .85rem; color: var(--soft); }
 dd { margin: 0; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
 .field { display: block; margin-bottom: .75rem; padding: .5rem 1rem .4rem; border-radius: 1rem; background: var(--bg); font-size: .85rem; color: var(--soft); }
-.field:focus-within { outline: 2px solid var(--wine); }
+.field:focus-within { outline: 2px solid var(--accent); }
 .field > * { display: block; width: 100%; min-height: 1.9rem; padding: 0; border: 0; outline: 0; background: none; font-size: 1rem; color: var(--ink); }
 .field option { background: var(--card); color: var(--ink); }
 input[type="number"] { appearance: textfield; }
@@ -233,7 +247,7 @@ legend { padding: 0 0 .4rem .25rem; font-size: .85rem; color: var(--soft); }
 .choices { display: flex; flex-wrap: wrap; gap: .5rem; }
 .size .choices { margin: -.1rem 0 .75rem; }
 .chip input, .star input { position: absolute; opacity: 0; pointer-events: none; }
-.chip:focus-within, .star:focus-within { outline: 3px solid var(--wine); outline-offset: 1px; }
+.chip:focus-within, .star:focus-within { outline: 3px solid var(--accent); outline-offset: 1px; }
 .chip:has(:focus:not(:focus-visible)), .star:has(:focus:not(:focus-visible)) { outline: none; }
 .rating { display: flex; flex-wrap: wrap; align-items: center; }
 .rating .chip { margin-right: .2rem; padding: 0 .75rem; }

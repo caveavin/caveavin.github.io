@@ -1,6 +1,6 @@
 // The screens. Each function returns the elements to display.
 import { cap, goneDetails, goneMark, group, icon, iconButton, row, rowText, shortVintage } from './components.js';
-import { attempt, cellarNamed, compareNames, errorText, FIRST, formatDate, formatMonth, formatPrice, formatRating, label, mealDetails, place, store, syncer, tried, ui } from './context.js';
+import { attempt, cellarNamed, chosenInJournal, compareNames, errorText, FIRST, formatDate, formatMonth, formatPrice, formatRating, isFiltering, label, mealDetails, place, store, syncer, tried, ui } from './context.js';
 import { openCellarName, openSyncForm } from './cellardialogs.js';
 import { openAway, openBottle, openForm, openGone, openWine, openWish } from './dialogs.js';
 import { ask } from './sheets.js';
@@ -23,7 +23,6 @@ export const views = { plan: renderPlan, list: renderList, wishes: renderWishes,
 // The search and the filters are shared by the map and the list.
 /** @param {BottleView} b */
 const chosen = (b) => matches(b, ui.filters.query, ui.filters);
-const filtering = () => Boolean(ui.filters.query.trim()) || ui.filters.due || Object.values(ui.filters.values).some((keys) => keys.length);
 /** @param {string} text */
 const section = (text) => el('h2', { className: 'section', textContent: text });
 /** @param {string} text */
@@ -81,7 +80,7 @@ function renderSlot(position, bottle) {
     node.classList.add('full', bottle.color);
     if (records.isDue(bottle)) node.classList.add('due');
     if (target) node.classList.add('target');
-    else if (filtering()) node.classList.add(chosen(bottle) ? 'found' : 'dimmed');
+    else if (isFiltering(ui.filters)) node.classList.add(chosen(bottle) ? 'found' : 'dimmed');
   }
   return node;
 }
@@ -160,13 +159,18 @@ function renderWishes() {
 function renderHistory() {
   const gone = records.history(store.state);
   if (!gone.length) return [empty(t('history.empty'))];
+  const found = gone.filter(chosenInJournal);
+  if (!found.length) return [empty(t('list.empty'))];
   /** @type {Map<string, BottleView[]>} */
   const months = new Map();
-  for (const b of gone) {
+  for (const b of found) {
     const month = formatMonth(b.consumedAt ?? '');
     months.set(month, [...(months.get(month) ?? []), b]);
   }
-  return [...months].flatMap(([month, bottles]) => [section(month), group(...bottles.map(renderGone))]);
+  return compact([
+    isFiltering(ui.journal) && el('p', { className: 'help', textContent: t('header.count', found.length) }),
+    ...[...months].flatMap(([month, bottles]) => [section(month), group(...bottles.map(renderGone))]),
+  ]);
 }
 
 /** @param {BottleView} b */

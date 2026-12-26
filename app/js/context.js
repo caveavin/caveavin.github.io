@@ -1,6 +1,7 @@
 // What the screens share: the cellar, synchronization, the state of the interface and common texts.
 import { createAlbum } from './album.js';
 import { AppError } from './errors.js';
+import { matchesGone } from './filters.js';
 import { language, locale, t } from './i18n.js';
 import { address, awayFor, grapesOf } from './records.js';
 import { createStore, deviceStorage } from './store.js';
@@ -22,11 +23,20 @@ export const ui = {
   moving: null, // id of the bottle being moved
   highlight: null, // id of the bottle or wine to point out on the map
   filters: { query: '', due: false, values: {} },
+  journal: { query: '', due: false, values: {} }, // apart, so that a search in the journal does not empty the list of wines
   // All are set by main.js.
   go: () => {},
   refresh: () => {},
   changeLanguage: () => {},
 };
+
+export const inJournal = () => ui.view === 'history';
+// The search and the filters of the screen shown.
+export const filtersShown = () => (inJournal() ? ui.journal : ui.filters);
+/** @param {Filters & { query: string }} filters */
+export const isFiltering = ({ query, due, values }) => Boolean(query.trim()) || due || Object.values(values).some((keys) => keys.length);
+/** @param {BottleView} bottle */
+export const chosenInJournal = (bottle) => matchesGone(bottle, ui.journal.query, ui.journal, formatDate(bottle.consumedAt ?? '', true));
 
 /** @param {unknown} error */
 export const errorText = (error) => (error instanceof AppError

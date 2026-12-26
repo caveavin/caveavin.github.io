@@ -1022,6 +1022,60 @@ def taken_along(browser):
         browser.wait("document.querySelectorAll('main .bottle').length === 1 && !document.querySelector('main .away')", 'the outcome on the first device')
 
 
+def journal_search(browser):
+    """The journal has a search and filters of its own."""
+    page = Page(browser)
+    drink = "const drink = (n, button, fields) => { slot(n).click(); press(button); for (const [k, v] of Object.entries(fields)) $(`dialog [name=${k}]`).value = v; press('Valider'); };"
+    rows = "[...document.querySelectorAll('main .row')].map(title)"
+    sections = "[...document.querySelectorAll('main .section')].map((n) => n.textContent)"
+    chips = "[...document.querySelectorAll('#chips button')].map((b) => b.textContent)"
+    with closing(static(ROOT / 'app')) as site:
+        page.open(f'http://127.0.0.1:{site.port}/')
+        equal(page.js("tab('history'); return $('#filters').checkVisibility()"), False)  # nothing to search yet
+        page.js("tab('plan'); add(0, { name: 'Vin de fête', vintage: 2010 }); add(1, { name: 'Vin offert', color: 'blanc' }); add(2, { name: 'Vin gardé' });" + drink
+                + "drink(0, \"J'ai bu cette bouteille\", { day: '2023-12-25', occasion: 'Noël', dishes: 'Gigot, gratin' });"
+                "drink(1, \"J'ai offert cette bouteille\", { day: '2024-03-01', to: 'Camille' })")
+        page.js("tab('history'); typed('#search', 'GIGOT decembre', 'input')")
+        equal(page.js(f"return [{rows}, {sections}, $('main .help').textContent]"), [['Vin de fête 2010'], ['décembre 2023'], '1 bouteille'])
+        equal(page.js("typed('#search', 'rien de tel', 'input'); return $('main').textContent"), 'Aucune bouteille.')
+
+        # The cellar and its wines keep their own search.
+        equal(page.js(f"tab('list'); return [$('#search').value, {rows}.length]"), ['', 3])
+        page.js("typed('#search', 'gardé', 'input'); filter('color', 'rouge'); $('dialog').close(); tab('history')")
+        equal(page.js(f"return [$('#search').value, $('#search').getAttribute('aria-label'), {chips}]"), ['rien de tel', 'Rechercher dans le carnet', []])
+        page.js("typed('#search', '', 'input'); $('#open-filters').click(); filter('outcome', 'given')")
+        equal(page.js(f"return [$('dialog .primary').textContent, Boolean($('dialog [name=due]')), {rows}]"), ['Voir 1 bouteille', False, ['Vin offert']])
+        page.js("filter('outcome', 'drunk'); filter('year', '2023'); $('dialog .primary').click()")
+        equal(page.js(f"return [{rows}, {chips}]"), [['Vin de fête 2010'], ['Bue, venant de la cave', 'Offerte', '2023', 'Tout effacer']])
+        equal(page.js(f"press('Tout effacer', '#chips'); return [{rows}.length, $('main .help')]"), [2, None])
+        equal(page.js(f"tab('list'); return [$('#search').value, {chips}, {rows}]"), ['gardé', ['Rouge'], ['Vin gardé']])
+
+
+def wine_colors(browser):
+    """The display follows the color of the wine shown, or the only one filtered."""
+    page = Page(browser)
+    painted = "const fill = (s) => getComputedStyle($(s)).backgroundColor; const screen = () => fill('#add'); const sheet = () => fill('dialog .primary');"
+    with closing(static(ROOT / 'app')) as site:
+        page.open(f'http://127.0.0.1:{site.port}/')
+        page.js("add(0, { name: 'Vin rouge' }); add(1, { name: 'Vin blanc', color: 'blanc' }); add(2, { name: 'Vin rosé', color: 'rose' })")
+        red, white, pink = page.js(painted + "return [0, 1, 2].map((n) => { slot(n).click(); const color = sheet(); $('dialog').close(); return color; })")
+        equal(len({red, white, pink}), 3)
+        equal(page.js(painted + "return screen()"), red)
+        # A question asked from the sheet and a form keep the color. The form follows the one being chosen.
+        equal(page.js(painted + "slot(1).click(); press('Modifier'); const before = sheet(); $('dialog [name=color][value=rose]').click(); return [before, sheet(), screen()]"), [white, pink, red])
+        page.js("$('dialog').close(); slot(1).click(); press('Supprimer')")
+        equal(page.js("const color = $('dialog').dataset.color; $('dialog').close(); return color"), 'blanc')
+        # A new bottle, or what is not about a wine, has the usual color again.
+        equal(page.js(painted + "$('#add').click(); const color = sheet(); $('dialog').close(); return color"), red)
+
+        # Filtered: the whole screen, but the sheet of a red wine stays red, and so do the other tabs.
+        page.js("filter('color', 'blanc'); $('dialog').close()")
+        equal(page.js(painted + "slot(0).click(); return [screen(), sheet()]"), [white, red])
+        equal(page.js(painted + "$('dialog').close(); tab('wishes'); const other = screen(); tab('list'); return [other, screen()]"), [red, white])
+        page.js("$('#open-filters').click(); filter('color', 'rose')")
+        equal(page.js(painted + "return [screen(), sheet()]"), [red, red])  # two colors: neither
+
+
 # Draws a fictional label, slightly tilted, and gives it to the form as a photo.
 PHOTO = """const photo = (lines) => {
   const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 900 }), c = canvas.getContext('2d');
@@ -1462,7 +1516,7 @@ def run(browser_class, scenario, again=''):
     return text if ok else f'{text}\n{reason}', ok
 
 
-SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, damaged_storage, wishlist, drunk_elsewhere, taken_along, updates, wines, two_photos)
+SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, damaged_storage, wishlist, drunk_elsewhere, taken_along, journal_search, wine_colors, updates, wines, two_photos)
 
 
 def main(names):
@@ -1473,19 +1527,24 @@ def main(names):
     with tempfile.TemporaryDirectory(prefix='cave-a-vin-tests-', ignore_cleanup_errors=True) as folder:
         tempfile.tempdir = os.environ['TMPDIR'] = folder
         outcomes = []
+
+        def tell(results):
+            # At once: a run stopped by a time limit still shows how far it went.
+            for text, ok in results:
+                print(text, flush=True)
+                outcomes.append(ok)
+
         for name in names or BROWSERS:
             if name in missing:
                 continue
             browser = BROWSERS[name]
             with ThreadPoolExecutor(max_workers=browser.parallel) as pool:
-                outcomes += pool.map(lambda scenario, browser=browser: run(browser, scenario), SCENARIOS)
-            outcomes += [run(browser, scenario) for scenario in (label_photo, back_label)]  # reading a photo takes the whole processor: the others would time out
+                tell(pool.map(lambda scenario, browser=browser: run(browser, scenario), SCENARIOS))
+            tell(run(browser, scenario) for scenario in (label_photo, back_label))  # reading a photo takes the whole processor: the others would time out
     tempfile.tempdir = None
-    for text, _ in outcomes:
-        print(text)
     for name, reason in missing.items():
         print(f'NOT TESTED in {name}: {reason}')
-    sys.exit(not outcomes or not all(ok for _, ok in outcomes) or bool(names and missing))
+    sys.exit(not outcomes or not all(outcomes) or bool(names and missing))
 
 
 if __name__ == '__main__':

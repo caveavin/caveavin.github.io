@@ -3,7 +3,7 @@
 import { createCompletion } from './completion.js';
 import { icon } from './components.js';
 import { formatVolume, label, origin } from './context.js';
-import { button, closeDialog, el, showDialog } from './dom.js';
+import { $, button, closeDialog, el, paint } from './dom.js';
 import { isNamed } from './filters.js';
 import { grapePicker, searchList } from './grapepicker.js';
 import { t } from './i18n.js';
@@ -11,7 +11,7 @@ import { mend } from './label.js';
 import { backPhoto, photoButtons, photoChoice, readFront, unsaved } from './labelphotos.js';
 import { readPhoto } from './photo.js';
 import * as records from './records.js';
-import { actions, heading } from './sheets.js';
+import { actions, heading, showSheet } from './sheets.js';
 import { fold } from './text.js';
 import { readWines, suggest } from './wines.js';
 
@@ -47,6 +47,8 @@ export function openWineForm({ title, current, before = [], known = [], scan = f
   const grapes = grapePicker(current);
   /** @type {(name: string) => any} */
   const field = (name) => form.elements.namedItem(name);
+  const chosenColor = () => ({ color: field('color').value });
+  const follow = () => { if (form.isConnected) paint($('dialog'), chosenColor().color); };
   const hidden = el('details', { open: ['producer', 'appellation', 'notes', ...details].some((name) => current[name]) },
     el('summary', {}, el('span', { textContent: t('form.more') }), icon('down')),
     input('producer', t('bottle.producer')),
@@ -59,6 +61,7 @@ export function openWineForm({ title, current, before = [], known = [], scan = f
   /** @param {Record<string, any>} values */
   const fill = (values) => {
     for (const [name, value] of Object.entries(values)) field(name).value = value;
+    follow();
     if (values.producer || values.appellation || values.size || COMPLETED.some((name) => values[name])) hidden.open = true;
   };
   const labels = createCompletion({
@@ -170,9 +173,10 @@ export function openWineForm({ title, current, before = [], known = [], scan = f
     });
   }
   form.addEventListener('change', ({ target }) => { if (['vintage', 'color'].includes(/** @type {HTMLInputElement} */ (target).name)) labels.again(); });
+  form.addEventListener('change', follow);
   // An invalid field must be visible for the browser to explain the problem.
   form.addEventListener('invalid', (e) => { if (hidden.contains(/** @type {Node} */ (e.target))) hidden.open = true; }, true);
-  showDialog(form);
+  showSheet(chosenColor(), form);
 }
 
 // The reference list, about 0.5 MB to download, is only loaded when it is needed. Without it, the form works as usual.

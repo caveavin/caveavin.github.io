@@ -1,7 +1,17 @@
 // What every dialog is made of: its title, its buttons, a question, a message, a list of details.
 
-import { button, closeDialog, el, showDialog } from './dom.js';
+import { $, button, closeDialog, el, paint, showDialog } from './dom.js';
 import { t } from './i18n.js';
+
+// A dialog about a wine, in its color.
+/**
+ * @param {{ color: string }} wine
+ * @param {...Node} content
+ */
+export function showSheet({ color }, ...content) {
+  showDialog(...content);
+  paint($('dialog'), color);
+}
 
 export const heading = (/** @type {string} */ title, /** @type {string} */ detail = '') => el('hgroup', {}, el('h2', { textContent: title }), detail && el('p', { textContent: detail }));
 

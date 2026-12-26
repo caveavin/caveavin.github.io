@@ -54,9 +54,17 @@ export function svg(path) {
  */
 export const button = (text, onclick, className = '') => el('button', { type: 'button', textContent: text, onclick, className });
 
+// Gives a part of the page the colors of a kind of wine, or with '' those of what is around it.
+/**
+ * @param {HTMLElement} node
+ * @param {string} color
+ */
+export const paint = (node, color) => { node.dataset.color = color; };
+
 /** @param {...Node} content */
 export function showDialog(...content) {
   const dialog = $('dialog');
+  if (!dialog.open) paint(dialog, ''); // a question asked from the sheet of a wine keeps its color
   dialog.replaceChildren(el('div', { className: 'sheet' }, ...content));
   // What a screen reader announces: the title, or the question.
   dialog.setAttribute('aria-label', dialog.querySelector('h2, .message')?.textContent ?? '');

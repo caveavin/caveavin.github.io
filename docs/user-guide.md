@@ -35,7 +35,7 @@ Five tabs, at the bottom of the screen on a phone and on the left on a computer:
 | "Cellar" | The map of the wine shelves, with the number of bottles and those to drink soon, the bottles taken along, and the search |
 | "Wines" | The wines, with their number of bottles in the cellar, taken along, consumed, given and drunk elsewhere, their average rating, and the search |
 | "Wishes" | The wines you would like to buy |
-| "Journal" | The bottles that left the cellar, drunk or given away, and those drunk elsewhere, by month |
+| "Journal" | The bottles that left the cellar, drunk or given away, and those drunk elsewhere, by month, and the search |
 | "Settings" | Cellar, wine shelves, synchronization, backups, language and "About" |
 
 ## Describing your cellar
@@ -182,6 +182,11 @@ next year at the latest.
     "2019" only show the reds of 2019.
   - The active filters are shown below the search. Tap one to remove it, or "Clear all".
   - The food pairings of a wine are split into dishes: "Lamb, game and cheese" gives three.
+- **Colors**: the screen of a wine takes its color, such as yellow for a white one. So does the whole screen when a single color is filtered.
+- **In "Journal"**: it has a search and filters of its own, which leave those of "Cellar" and "Wines" as they are. The search also covers the
+  place, the occasion, the dishes, the impressions, whom the bottle was given to, and the date: "christmas 2024" or "lamb december". The filters
+  are what became of the bottle, its rating, the year, the place, the occasion, the dishes, whom it was given to, and those of the wine.
+  The bottles found stay sorted by month.
 - **Grape variety**: in the form of a wine, under "More details", tap "Add a grape variety", type its first letters and
   choose it, then its percentage if you know it. A variety missing from the list can be added as typed. The main one comes
   first, and those without a percentage last, in alphabetical order.

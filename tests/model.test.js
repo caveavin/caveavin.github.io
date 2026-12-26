@@ -419,6 +419,28 @@ await test('the dishes eaten with a bottle are told and corrected, without chang
   cave.changeOutside(c, o.id, { ...evening, dishes: 'Sole' });
   equal([o.dishes, cave.parseBackup(JSON.stringify(cave.backup(c))).bottles.find((x) => x.id === o.id).dishes], ['Sole', 'Sole']);
 });
+await test('the screen takes the color filtered, if there is only one', () => {
+  equal([{}, { values: {} }, { values: { color: [] } }, { values: { color: ['blanc'], town: ['x'] } }, { values: { color: ['blanc', 'rouge'] } }].map(cave.filteredColor), ['', '', '', 'blanc', '']);
+});
+await test('the journal is searched and filtered by the wine and by what was told of the bottle', () => {
+  const c = cave.createCellar();
+  const [a, b, d] = cave.addBottles(c, wine, 3);
+  cave.drinkBottle(c, a.id, 4, 'Très bon', '2024-12-25', 'Noël', { place: 'Chez Camille', dishes: 'Gigot, gratin' });
+  cave.giveBottle(c, b.id, 'Camille', 'Anniversaire', '2025-03-01');
+  Object.assign(b, { place: 'Ailleurs', dishes: 'Sole' }); // left by an earlier version: never shown
+  cave.addOutside(c, { ...evening, day: '2025-06-01', dishes: 'Huîtres' });
+  const find = (query, values = {}) => cave.history(c).filter((x) => cave.matchesGone(x, query, { values }, x.consumedAt.slice(0, 4))).map((x) => (x.given ? 'given' : x.outside ? 'outside' : 'drunk'));
+  equal(['', 'camille', 'gigot', 'noel 2024', 'tres frais', 'chateau test', 'sole', 'ailleurs', 'camille 2023'].map((q) => find(q)),
+    [['outside', 'given', 'drunk'], ['given', 'drunk'], ['drunk'], ['drunk'], ['outside'], ['given', 'drunk'], [], [], []]);
+  const choices = cave.filterChoices(c, true);
+  equal(['outcome', 'rating', 'year', 'place', 'occasion', 'dish', 'recipient', 'color'].map((filter) => choices[filter].map(({ name }) => name)),
+    [['drunk', 'given', 'outside'], ['4'], ['2025', '2024'], ['Chez Camille', 'Chez Fictif'], ['Anniversaire', 'Noël'], ['Gigot', 'Gratin', 'Huîtres'], ['Camille'], ['rouge', 'blanc']]);
+  equal(find('', { outcome: ['given'] }), ['given']);
+  equal(find('', { outcome: ['given', 'outside'], year: ['2025'] }), ['outside', 'given']);
+  equal([find('', { rating: ['4'] }), find('', { dish: ['gratin'] }), find('camille', { rating: ['4'] }), find('', { rating: [] }).length], [['outside', 'drunk'], ['drunk'], ['drunk'], 3]);
+  // What was told of a bottle does not help to find its wine in the cellar, nor the other way round.
+  equal([cave.matches(cave.history(c)[2], 'gigot'), cave.filterChoices(c).year, cave.filterChoices(c).color.length, cave.stock(c).map((x) => x.id)], [false, undefined, 1, [d.id]]);
+});
 await test('a bottle taken along is kept by backups and merges, and an earlier version can place it', () => {
   const c = cave.createCellar(1, 8);
   const [a, b] = cave.addBottles(c, wine, 2, first(c));

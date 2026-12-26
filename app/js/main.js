@@ -1,15 +1,15 @@
 // Starts the app: language, redrawing and events.
 import { icon } from './components.js';
-import { album, cellarNamed, errorText, formatTime, label, storage, store, syncer, tried, ui } from './context.js';
+import { album, cellarNamed, errorText, filtersShown, formatTime, inJournal, label, storage, store, syncer, tried, ui } from './context.js';
 import { openCellars } from './cellardialogs.js';
 import { openForm, openOutside, openWishForm } from './dialogs.js';
 import { choiceText, clearFilters, openFilters } from './filterdialog.js';
 import { ask, openMessage } from './sheets.js';
-import { $, $$, closeDialog, el, toast } from './dom.js';
+import { $, $$, closeDialog, el, paint, toast } from './dom.js';
 import { codeOf } from './errors.js';
 import { isLanguage, language, preferredLanguage, setLanguage, t } from './i18n.js';
-import { filterChoices } from './filters.js';
-import { isDue, stock, usedPhotos } from './records.js';
+import { filterChoices, filteredColor } from './filters.js';
+import { history as gone, isDue, stock, usedPhotos } from './records.js';
 import { VERSION } from './version.js';
 import { views } from './views.js';
 
@@ -51,9 +51,10 @@ function render() {
   $('#summary').hidden = ui.view !== 'plan';
   $('#count').replaceChildren(el('strong', { textContent: bottles.length }), ` ${t('summary.bottles', bottles.length)}`);
   $('#due-count').replaceChildren(el('strong', { textContent: due }), ` ${t('summary.due')}`);
-  $('#filters').hidden = !withBottles;
+  $('#filters').hidden = !(withBottles || (inJournal() && gone(store.state).length));
   $('#due-count').setAttribute('aria-pressed', String(ui.filters.due));
   renderFilters();
+  paint(document.documentElement, withBottles || inJournal() ? filteredColor(filtersShown()) : '');
   $('#add').hidden = !(withBottles || ['wishes', 'history'].includes(ui.view)) || Boolean(moving);
   $('#moving').hidden = !moving;
   if (moving) $('#moving-text').textContent = t('plan.moving', label(moving));
@@ -64,8 +65,12 @@ function render() {
 
 // The active filters, each with a button that removes it.
 function renderFilters() {
-  const { filters } = ui;
-  const choices = filterChoices(store.state);
+  const filters = filtersShown();
+  const choices = filterChoices(store.state, inJournal());
+  const search = $('#search');
+  if (search.value !== filters.query) search.value = filters.query; // the other search was shown
+  search.placeholder = inJournal() ? t('filter.journalHint') : t('filter.search');
+  search.setAttribute('aria-label', inJournal() ? t('filter.journalSearch') : t('filter.search'));
   /** @type {Node[]} */
   const chips = [];
   /**
@@ -123,7 +128,6 @@ function translatePage() {
   document.title = t('app.name');
   for (const node of $$('[data-i18n]')) node.textContent = t(node.dataset.i18n ?? '');
   for (const node of $$('[data-i18n-label]')) node.setAttribute('aria-label', t(node.dataset.i18nLabel ?? ''));
-  $('#search').placeholder = t('filter.search');
   $('#add').replaceChildren(icon('add'), el('span', { textContent: t('header.add') }));
 }
 
@@ -190,7 +194,7 @@ $('#open-filters').onclick = openFilters;
 $('#add').onclick = () => (ui.view === 'wishes' ? openWishForm(null) : ui.view === 'history' ? openOutside(null) : openForm(null));
 $('#due-count').onclick = toggleDue;
 $('#cancel-move').onclick = () => { ui.moving = null; render(); };
-$('#search').oninput = () => { ui.filters.query = $('#search').value; render(); };
+$('#search').oninput = () => { filtersShown().query = $('#search').value; render(); };
 $('#sync').onclick = () => {
   if (mustUpdate()) {
     ask(t('sync.confirmReload', errorText(store.problem ?? syncer.error)), t('sync.reload'), () => location.reload());

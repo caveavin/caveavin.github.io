@@ -169,7 +169,9 @@ interface Interface {
   view: string;
   moving: string | null;
   highlight: string | null;
+  /** Those of the cellar and its wines, and those of the journal. */
   filters: Filters & { query: string };
+  journal: Filters & { query: string };
   go(view: string): void;
   refresh(): void;
   changeLanguage(code: string): void;
