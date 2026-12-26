@@ -1516,7 +1516,41 @@ def run(browser_class, scenario, again=''):
     return text if ok else f'{text}\n{reason}', ok
 
 
-SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, damaged_storage, wishlist, drunk_elsewhere, taken_along, journal_search, wine_colors, updates, wines, two_photos)
+def photo_probe(browser):
+    """Temporary: which step of a photo fails on this machine."""
+    with closing(static(ROOT / 'app')) as site:
+        browser.open(f'http://localhost:{site.port}/')
+        browser.js("""window.said = [];
+          (async () => {
+            const step = async (name, work, ms = 6000) => { const t = performance.now(); let r;
+              try { r = await Promise.race([work(), new Promise((_, no) => setTimeout(() => no(new Error('no answer')), ms))]); said.push(name + ': ok ' + (r?.size ?? r?.width ?? r?.byteLength ?? r) + ' ' + (r?.type ?? '') + ' ' + Math.round(performance.now() - t) + ' ms'); }
+              catch (e) { said.push(name + ': ' + e.name + ' ' + e.message + ' ' + Math.round(performance.now() - t) + ' ms'); } return r; };
+            const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 1200 }), c = canvas.getContext('2d');
+            c.fillStyle = '#c00'; c.fillRect(0, 0, 900, 1200);
+            const blob = (type, on = canvas) => new Promise((done) => on.toBlob(done, type, 0.8));
+            const png = await step('canvas to png', () => blob('image/png'));
+            const jpeg = await step('canvas to jpeg', () => blob('image/jpeg'));
+            const small = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }); small.getContext('2d').fillRect(0, 0, 9, 9);
+            await step('small canvas to jpeg', () => blob('image/jpeg', small));
+            await step('canvas to jpeg address', async () => canvas.toDataURL('image/jpeg', 0.8).slice(0, 30));
+            const read = Object.assign(document.createElement('canvas'), { width: 900, height: 1200 }); const rc = read.getContext('2d', { willReadFrequently: true }); rc.fillRect(0, 0, 900, 1200);
+            await step('canvas kept in memory to jpeg', () => blob('image/jpeg', read));
+            const off = new OffscreenCanvas(900, 1200); off.getContext('2d').fillRect(0, 0, 9, 9);
+            await step('offscreen canvas to jpeg', () => off.convertToBlob({ type: 'image/jpeg', quality: 0.8 }));
+            const bitmap = png && await step('png to bitmap', () => createImageBitmap(png));
+            if (jpeg) await step('jpeg to bitmap', () => createImageBitmap(jpeg));
+            if (bitmap) await step('bitmap to pixels', async () => { c.drawImage(bitmap, 0, 0); return c.getImageData(0, 0, 900, 1200).data.length; });
+            const m = await import('/js/photo.js');
+            if (png) { await step('reduce', () => m.reduce(png)); await step('flatten', () => m.flatten(png)); }
+            said.push('end');
+          })()""")
+        try:
+            browser.wait("said.includes('end')", 'the probe', 50)
+        finally:
+            print('\n'.join(browser.js('return said')), flush=True)
+
+
+SCENARIOS = (photo_probe,)
 
 
 def main(names):
@@ -1540,7 +1574,7 @@ def main(names):
             browser = BROWSERS[name]
             with ThreadPoolExecutor(max_workers=browser.parallel) as pool:
                 tell(pool.map(lambda scenario, browser=browser: run(browser, scenario), SCENARIOS))
-            tell(run(browser, scenario) for scenario in (label_photo, back_label))  # reading a photo takes the whole processor: the others would time out
+            tell(run(browser, scenario) for scenario in ())  # reading a photo takes the whole processor: the others would time out
     tempfile.tempdir = None
     for name, reason in missing.items():
         print(f'NOT TESTED in {name}: {reason}')
