@@ -45,8 +45,12 @@ running a test. A problem that only exists on an iPhone can therefore be publish
 `main`, read the log: a real failure gets its own issue. Before merging a change that may behave differently on an iPhone, run
 `gh workflow run safari.yml --ref <branch>`. A new run on a branch replaces the previous one.
 
-Safari runs on an Intel Mac, because GitHub had no Apple silicon machine available. The version of Safari is the same, but a
-bug specific to Apple processors would not be seen.
+Safari runs on `macos-latest`, which has an Apple processor, like an iPhone. If GitHub has no such machine for a long time, `macos-15-intel`
+also works, but takes most of the 10 minutes allowed. On `macos-26-intel`, Safari
+[does not start](https://github.com/actions/runner-images/issues/15262). safaridriver accepts one session at a time: unlike in the other
+browsers, the scenarios run one after the other.
+
+The result of each scenario is shown as soon as it is known: the log of a run that was stopped tells how far it went.
 
 Now and then, Safari stops answering in the middle of a scenario, not always the same one: the failure is a `TimeoutError`. The log then
 tells whether the driver, the browser and the page still answer, what uses the processor, and how the log of safaridriver ends. A
