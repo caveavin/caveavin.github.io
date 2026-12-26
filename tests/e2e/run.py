@@ -1078,7 +1078,7 @@ def wine_colors(browser):
 
 # Draws a fictional label, slightly tilted, and gives it to the form as a photo.
 PHOTO = """const photo = (lines) => {
-  const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 900 }), c = canvas.getContext('2d');
+  const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 900 }), c = canvas.getContext('2d', { willReadFrequently: true });
   c.fillStyle = '#f4efe2'; c.fillRect(0, 0, 900, 900); c.fillStyle = '#222'; c.textAlign = 'center'; c.rotate(0.06);
   lines.forEach(([text, size], i) => { c.font = size + 'px serif'; c.fillText(text, 470, 150 + i * Math.min(150, 750 / lines.length)); });
   canvas.toBlob((blob) => {
@@ -1106,7 +1106,7 @@ def two_photos(browser):
             time.sleep(.1)
 
     choose = """const send = (color, width) => {
-      const canvas = Object.assign(document.createElement('canvas'), { width, height: width * 2 }), c = canvas.getContext('2d');
+      const canvas = Object.assign(document.createElement('canvas'), { width, height: width * 2 }), c = canvas.getContext('2d', { willReadFrequently: true });
       c.fillStyle = color; c.fillRect(0, 0, width, width * 2);
       canvas.toBlob((blob) => { const input = document.querySelectorAll('dialog input[type=file]')[1], data = new DataTransfer();
         data.items.add(new File([blob], 'label.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change')); });
@@ -1167,7 +1167,7 @@ def two_photos(browser):
 
         # The photo of a bottle: its label is shown flat before it is saved, unless the whole photo is preferred.
         page.js("press('Étiquette arrière')")
-        bottle = """const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 1200 }), c = canvas.getContext('2d');
+        bottle = """const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 1200 }), c = canvas.getContext('2d', { willReadFrequently: true });
           c.fillStyle = '#222'; c.fillRect(0, 0, 900, 1200); c.fillStyle = '#eee'; c.beginPath();
           c.ellipse(450, 400, 270, 60, 0, Math.PI, 0); c.ellipse(450, 900, 270, 60, 0, 0, Math.PI, true); c.fill();
           canvas.toBlob((blob) => { const input = document.querySelectorAll('dialog input[type=file]')[1], data = new DataTransfer();
@@ -1266,7 +1266,7 @@ def back_label(browser):
         page.js("press(\"Sans l'étiquette arrière\")")
 
         # On a dark label, a light sticker without anything useful is cut out: the whole photo is then read.
-        page.js("""press("Ajouter l'étiquette arrière"); const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 1200 }), c = canvas.getContext('2d');
+        page.js("""press("Ajouter l'étiquette arrière"); const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 1200 }), c = canvas.getContext('2d', { willReadFrequently: true });
           c.fillStyle = '#222'; c.fillRect(0, 0, 900, 1200); c.fillStyle = '#eee'; c.beginPath();
           c.ellipse(450, 600, 270, 60, 0, Math.PI, 0); c.ellipse(450, 1000, 270, 60, 0, 0, Math.PI, true); c.fill();
           c.textAlign = 'center'; c.font = '60px serif'; c.fillText('Grenache 60%', 450, 200); c.fillText('Cabernet Franc 40%', 450, 350);
@@ -1278,7 +1278,7 @@ def back_label(browser):
         choices = "return [...document.querySelectorAll('dialog .back .choice button')].map((b) => [title(b), b.getAttribute('aria-pressed')])"
         equal(page.js(choices), [['Étiquette à plat', 'false'], ['Photo entière', 'true']])
         # With enough text, a black label is cropped around it.
-        page.js("""press("Sans l'étiquette arrière"); press("Ajouter l'étiquette arrière"); const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 1600 }), c = canvas.getContext('2d');
+        page.js("""press("Sans l'étiquette arrière"); press("Ajouter l'étiquette arrière"); const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 1600 }), c = canvas.getContext('2d', { willReadFrequently: true });
           c.fillStyle = '#222'; c.fillRect(0, 0, 900, 1600); c.fillStyle = '#eee'; c.textAlign = 'center'; c.font = '44px serif';
           ['Domaine Fictif', 'Grenache 60%', 'Cabernet Franc 40%', 'Mis en bouteille au domaine', 'Contient des sulfites', 'Accompagne un rôti', 'Produit de France', '13,5% vol.    75 cl'].forEach((line, i) => c.fillText(line, 450, 500 + i * 80));
           canvas.toBlob((blob) => { const input = document.querySelectorAll('dialog input[type=file]')[3], data = new DataTransfer();
@@ -1307,13 +1307,13 @@ def label_photo(browser):
     held, released = {'/ocr/vendor/recognition.onnx'}, threading.Event()
     site = static(folder / 'app', lambda path: path.split('?')[0] in held and released.wait(60))
     page, url = Page(browser), f'http://localhost:{site.port}/'
-    lying = """const canvas = Object.assign(document.createElement('canvas'), { width: 1200, height: 900 }), c = canvas.getContext('2d');
+    lying = """const canvas = Object.assign(document.createElement('canvas'), { width: 1200, height: 900 }), c = canvas.getContext('2d', { willReadFrequently: true });
       c.fillStyle = '#222'; c.fillRect(0, 0, 1200, 900); c.translate(600, 450); c.rotate(WAY * Math.PI / 2); c.fillStyle = '#eee'; c.beginPath();
       c.ellipse(0, -200, 270, 60, 0, Math.PI, 0); c.ellipse(0, 300, 270, 60, 0, 0, Math.PI, true); c.fill();
       c.fillStyle = '#222'; c.textAlign = 'center'; c.font = '90px serif'; c.fillText('TAVEL', 0, 0); c.font = '70px serif'; c.fillText('2021', 0, 150);
       canvas.toBlob((blob) => { const input = document.querySelectorAll('dialog input[type=file]')[1], data = new DataTransfer();
         data.items.add(new File([blob], 'lying.png', { type: 'image/png' })); input.files = data.files; input.dispatchEvent(new Event('change')); });"""
-    black = """const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 1200 }), c = canvas.getContext('2d');
+    black = """const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 1200 }), c = canvas.getContext('2d', { willReadFrequently: true });
           c.fillStyle = '#888'; c.fillRect(0, 0, 900, 1200); c.fillStyle = '#191919'; c.fillRect(180, 0, 540, 1080); c.fillStyle = '#2d2d2d'; c.beginPath();
           c.ellipse(450, 370, 240, 45, 0, Math.PI, 0); c.ellipse(450, 860, 240, 45, 0, 0, Math.PI); c.fill();
           c.fillStyle = '#eee'; c.textAlign = 'center'; c.font = '90px serif'; c.fillText('TAVEL', 450, 640);

@@ -21,6 +21,8 @@ const KEPT_SIZE = 700_000; // bytes. The GitHub API used gives files up to 1 MB
 const REACH = 3000;
 const START = 15000;
 const READ = 120000;
+// The pixels are read back at once. Without this, Safari cannot make a file of them where the graphics processor is not fully available.
+const IN_MEMORY = { willReadFrequently: true };
 const SILENCE = 60000; // ms without receiving anything. A slow download goes on, a lost one ends
 
 /** @param {string} name */
@@ -76,7 +78,7 @@ async function draw(file, side, [left, top, right, bottom] = [0, 0, 1, 1]) {
   const width = (right - left) * bitmap.width, height = (bottom - top) * bitmap.height;
   const scale = Math.min(1, side / Math.max(width, height));
   const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) });
-  const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+  const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d', IN_MEMORY));
   context.imageSmoothingQuality = 'high';
   context.drawImage(bitmap, left * bitmap.width, top * bitmap.height, width, height, 0, 0, canvas.width, canvas.height);
   bitmap.close();
@@ -171,7 +173,7 @@ export async function flattenDark(file, lines) {
 /** @param {Pixels} image */
 function saved({ data, width, height }) {
   const canvas = Object.assign(document.createElement('canvas'), { width, height });
-  const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+  const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d', IN_MEMORY));
   const copy = context.createImageData(width, height);
   copy.data.set(data);
   context.putImageData(copy, 0, 0);
