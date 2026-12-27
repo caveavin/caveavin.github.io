@@ -20,7 +20,8 @@ jobs:
     # Not macos-latest, which had no machine available, nor macos-26-intel, where Safari does not start:
     # https://github.com/actions/runner-images/issues/15262
     runs-on: macos-15-intel
-    timeout-minutes: 10
+    # A run takes 8 to 10 minutes: the scenarios run one after the other, and some machines are much slower than others.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/e2e

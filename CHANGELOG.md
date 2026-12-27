@@ -5,6 +5,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+### Changed
+
+- In Safari, a test command damaged by safaridriver, which never ran, is sent again once. One that got lost is noticed at once, not after a minute.
+  A run in Safari has 20 minutes instead of 10.
+  ([#179](https://github.com/caveavin/caveavin.github.io/issues/179))
+
 ## 0.21.0 - 2026-12-26
 
 ### Changed

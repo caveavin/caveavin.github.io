@@ -1503,7 +1503,8 @@ def run(browser_class, scenario, again=''):
         if browser and isinstance(error, TimeoutError):
             try:
                 lost = browser.lost_command()
-                reason += f'When it stopped answering:\n{browser.silence()}\n'
+                if again or not lost:  # else it starts again, and nobody would read this
+                    reason += f'When it stopped answering:\n{browser.silence()}\n'
             except Exception:  # it must not hide the reason of the failure
                 reason += f'Nothing more is known:\n{traceback.format_exc()}'
     finally:
@@ -1512,6 +1513,8 @@ def run(browser_class, scenario, again=''):
     # Only once, and only with the proof that the app is not concerned: any other failure stays one.
     if lost and not again:
         return run(browser_class, scenario, ', second try: the driver had damaged a command')
+    if browser and browser.sent_again:
+        again += f', commands damaged by the driver and sent again: {browser.sent_again}'
     text = f'{result} {browser_class.__name__}: {scenario.__name__} ({time.time() - started:.0f} s){again}'
     return text if ok else f'{text}\n{reason}', ok
 

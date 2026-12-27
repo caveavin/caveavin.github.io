@@ -45,8 +45,9 @@ running a test. A problem that only exists on an iPhone can therefore be publish
 `main`, read the log: a real failure gets its own issue. Before merging a change that may behave differently on an iPhone, run
 `gh workflow run safari.yml --ref <branch>`. A new run on a branch replaces the previous one.
 
-Safari runs on an Intel Mac, because GitHub had no Apple silicon machine available. The version of Safari is the same, but a
-bug specific to Apple processors would not be seen.
+Safari runs on an Intel Mac. The Apple silicon machines of `macos-latest` are often not available, and Safari cannot read back the images
+drawn there, which the photos need ([#176](https://github.com/caveavin/caveavin.github.io/issues/176)). The version of Safari is the same, but
+a bug specific to Apple processors would not be seen.
 safaridriver accepts one session at a time: unlike in the other browsers, the scenarios run one after the other. The result of each one is
 shown as soon as it is known, which tells how far a run stopped by the time limit went.
 
@@ -55,8 +56,11 @@ tells whether the driver, the browser and the page still answer, what uses the p
 Safari process using all the processor points to the app.
 
 One cause is known: safaridriver sends a damaged message, Safari answers that it "must be in JSON format", and safaridriver waits
-for ever. The app never received the command. When the log has this answer, and only then, the scenario is run a second time, once,
-and its result says so. Any other silence stays a failure.
+for ever. The app never received the command. As soon as the log has this answer, and only then, the scenario is run a second time,
+once, and its result says so. Any other silence stays a failure, after a minute.
+
+The damage can also be in the script of a command that Safari can read. It answers `Invalid character: '\0'`, a character that the tests never
+send, and runs nothing of it. Only this command is then sent again, once, and the result of the scenario says so.
 
 These are desktop browsers, driven directly rather than through a tool such as Playwright, whose WebKit is not Safari. They
 do not replace a try on a real phone: camera, memory, installed app.

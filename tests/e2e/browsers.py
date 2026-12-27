@@ -8,6 +8,7 @@ import http.client
 import json
 import os
 import re
+import select
 import shutil
 import socket
 import subprocess
@@ -25,6 +26,7 @@ def free_port():
 class Browser:
     """What the scenarios use. Each browser says how to send a command, and where its downloads go."""
     before = frozenset()  # files that were already in the download folder
+    sent_again = 0  # commands that the driver had damaged
     parallel = 5  # how many can run together: more browsers starting at once can time out
 
     # "close_tab" closes the page for good, with an empty tab in its place. After opening another address, the browser can keep the
@@ -188,6 +190,7 @@ class WebDriver(Browser):
         connection = http.client.HTTPConnection('localhost', self.port, timeout=self.patience)
         try:
             connection.request(method, path, None if body is None else json.dumps(body), {'Content-Type': 'application/json'})
+            self._wait_for(connection)
             response = connection.getresponse()
             value = json.loads(response.read())['value']
         finally:
@@ -195,6 +198,9 @@ class WebDriver(Browser):
         if response.status != 200:
             raise RuntimeError(f"{path.rpartition('/')[2]}: {value['error']}: {value['message']}")
         return value
+
+    def _wait_for(self, connection):
+        """Until the answer comes. The connection has its own time limit."""
 
     def command(self, method, path, body=None):
         return self._request(method, f'/session/{self.session}/{path}', body)
@@ -289,8 +295,10 @@ class Safari(WebDriver):
     def __init__(self):
         self.downloads = Path.home() / 'Downloads'  # Safari has no option to choose another folder
         self.before = set(self.downloads.glob('*'))
-        self.older_logs = set(self.logs.glob('*'))
         for attempt in range(3):
+            # Nothing is left of the attempt before: neither its shorter patience, nor its log, which can tell of a lost command.
+            self.patience = type(self).patience
+            self.older_logs = set(self.logs.glob('*'))
             try:
                 super().__init__(['safaridriver', '--diagnose'], {'browserName': 'safari'})
                 return
@@ -298,6 +306,27 @@ class Safari(WebDriver):
                 if attempt == 2:
                     raise
                 time.sleep(2)
+
+    def _wait_for(self, connection):
+        # No use waiting a whole minute for a command that the log proves lost.
+        deadline = time.time() + self.patience
+        while not select.select([connection.sock], [], [], 1)[0]:
+            if time.time() > deadline:
+                raise TimeoutError('timed out')
+            if self.patience > 5 and self.lost_command():
+                self.patience = 5  # the session may not even end
+                raise TimeoutError('safaridriver damaged a command, and waits for an answer that will not come')
+
+    def execute(self, kind, script, args):
+        try:
+            return super().execute(kind, script, args)
+        except RuntimeError as error:
+            # The tests never send a null character: safaridriver damaged the script on its way. Safari refused to read it, so nothing of it ran:
+            # it can be sent again, once.
+            if not str(error).endswith(r"Invalid character: '\0'") or '\0' in script:
+                raise
+            self.sent_again += 1
+            return super().execute(kind, script, args)
 
     def silence(self):
         said = [super().silence(), f'in front: {self._front()}', 'processor, state and time of each process:']
