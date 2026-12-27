@@ -45,8 +45,9 @@ running a test. A problem that only exists on an iPhone can therefore be publish
 `main`, read the log: a real failure gets its own issue. Before merging a change that may behave differently on an iPhone, run
 `gh workflow run safari.yml --ref <branch>`. A new run on a branch replaces the previous one.
 
-Safari runs on an Intel Mac, because GitHub had no Apple silicon machine available. The version of Safari is the same, but a
-bug specific to Apple processors would not be seen.
+Safari runs on an Intel Mac. The Apple silicon machines of `macos-latest` are often not available, and Safari cannot read back the images
+drawn there, which the photos need ([#176](https://github.com/caveavin/caveavin.github.io/issues/176)). The version of Safari is the same, but
+a bug specific to Apple processors would not be seen.
 safaridriver accepts one session at a time: unlike in the other browsers, the scenarios run one after the other. The result of each one is
 shown as soon as it is known, which tells how far a run stopped by the time limit went.
 
