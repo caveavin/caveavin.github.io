@@ -1491,8 +1491,18 @@ def label_photo(browser):
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def origin(browser, error):
+    """What tells a failure of the app from one of the program that drives the browser."""
+    said = ''
+    if isinstance(error, RuntimeError):  # refused by the driver, or by the page
+        said += browser.last_messages() + '\n'
+    if damaged := browser.damaged():
+        said += 'The driver damaged these messages, so the app may not be concerned:\n' + '\n'.join(damaged) + '\n'
+    return said
+
+
 def run(browser_class, scenario, again=''):
-    browser, started, lost = None, time.time(), False
+    browser, started, lost, damaged = None, time.time(), False, 0
     try:
         browser = browser_class()
         scenario(browser)
@@ -1500,21 +1510,26 @@ def run(browser_class, scenario, again=''):
     except Exception as error:
         result, ok = 'FAIL  ', False
         reason = traceback.format_exc()
-        if browser and isinstance(error, TimeoutError):
-            try:
+        try:
+            if browser:
+                reason += origin(browser, error)
+            if browser and isinstance(error, TimeoutError):
                 lost = browser.lost_command()
                 if again or not lost:  # else it starts again, and nobody would read this
                     reason += f'When it stopped answering:\n{browser.silence()}\n'
-            except Exception:  # it must not hide the reason of the failure
-                reason += f'Nothing more is known:\n{traceback.format_exc()}'
+        except Exception:  # it must not hide the reason of the failure
+            reason += f'Nothing more is known:\n{traceback.format_exc()}'
     finally:
         if browser:
             browser.close()
+            damaged = len(browser.damaged())
     # Only once, and only with the proof that the app is not concerned: any other failure stays one.
     if lost and not again:
         return run(browser_class, scenario, ', second try: the driver had damaged a command')
     if browser and browser.sent_again:
         again += f', commands damaged by the driver and sent again: {browser.sent_again}'
+    if damaged:
+        again += f', messages damaged by the driver: {damaged}'
     text = f'{result} {browser_class.__name__}: {scenario.__name__} ({time.time() - started:.0f} s){again}'
     return text if ok else f'{text}\n{reason}', ok
 
