@@ -297,6 +297,9 @@ class Safari(WebDriver):
     # What Safari answers to a message it cannot read. safaridriver ignores this answer, and waits for another one for ever.
     unreadable = re.compile(r'^\S+ \S+ +AutomationProtocol: RECV \{"error":\{"code":-32700,', re.M)
 
+    # What it answers to a script it cannot read. safaridriver only passes it on for a script of the tests.
+    refused = re.compile(r"""^\S+ \S+ +AutomationProtocol: RECV \{"error":\{"code":-32000,"message":"JavaScriptError;Invalid character: '\\\\0'""", re.M)
+
     @staticmethod
     def missing():
         return None if shutil.which('safaridriver') else 'Safari only exists on macOS'
@@ -326,16 +329,17 @@ class Safari(WebDriver):
                 self.patience = 5  # the session may not even end
                 raise TimeoutError('safaridriver damaged a command, and waits for an answer that will not come')
 
-    def execute(self, kind, script, args):
+    def command(self, method, path, body=None):
         try:
-            return super().execute(kind, script, args)
+            return super().command(method, path, body)
         except RuntimeError as error:
-            # The tests never send a null character: safaridriver damaged the script on its way. Safari refused to read it, so nothing of it ran:
-            # it can be sent again, once.
-            if not str(error).endswith(r"Invalid character: '\0'") or '\0' in script:
+            # Safari refuses to read a script with a null character, and runs nothing of it. The tests never send one: safaridriver damaged theirs,
+            # or the one it uses to find an element. Such a command can be sent again, once. Not the others, which can do several things.
+            alone = path == 'element' or path.startswith('execute/') and '\0' not in body['script']
+            if not alone or not (str(error).endswith(r"Invalid character: '\0'") or len(self.refused.findall(self._log())) > self.sent_again):
                 raise
             self.sent_again += 1
-            return super().execute(kind, script, args)
+            return super().command(method, path, body)
 
     def silence(self):
         said = [super().silence(), f'in front: {self._front()}', 'processor, state and time of each process:']

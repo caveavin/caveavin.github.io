@@ -60,7 +60,8 @@ for ever. The app never received the command. As soon as the log has this answer
 once, and its result says so. Any other silence stays a failure, after a minute.
 
 The damage can also be in the script of a command that Safari can read. It answers `Invalid character: '\0'`, a character that the tests never
-send, and runs nothing of it. Only this command is then sent again, once, and the result of the scenario says so.
+send, and runs nothing of it. The script can also be the one that safaridriver uses to find an element: it then says `unknown error`, and only its
+log has this answer. Only this command is then sent again, once, and the result of the scenario says so.
 
 Nothing notices the damage when it falls inside a quoted text: the test then gives wrong data to the app. The log of safaridriver has the null
 characters all the same. The result of each scenario, passed or failed, gives the number of damaged messages, and a failure shows them. Such
