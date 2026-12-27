@@ -295,8 +295,10 @@ class Safari(WebDriver):
     def __init__(self):
         self.downloads = Path.home() / 'Downloads'  # Safari has no option to choose another folder
         self.before = set(self.downloads.glob('*'))
-        self.older_logs = set(self.logs.glob('*'))
         for attempt in range(3):
+            # Nothing is left of the attempt before: neither its shorter patience, nor its log, which can tell of a lost command.
+            self.patience = type(self).patience
+            self.older_logs = set(self.logs.glob('*'))
             try:
                 super().__init__(['safaridriver', '--diagnose'], {'browserName': 'safari'})
                 return
