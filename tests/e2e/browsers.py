@@ -55,6 +55,14 @@ class Browser:
         """Whether the driver is proved to have lost a command by itself: the app never received it."""
         return False
 
+    def damaged(self):
+        """The messages that the driver is proved to have damaged, whether or not something noticed it."""
+        return []
+
+    def last_messages(self):
+        """The end of what the driver says of its work."""
+        return ''
+
     def downloaded(self, pattern, timeout=15):
         """The text of the file just downloaded."""
         deadline = time.time() + timeout
@@ -284,9 +292,13 @@ class Chrome(WebDriver):
 class Safari(WebDriver):
     """Needs macOS, "Allow remote automation" in the settings of Safari, and French as its first language."""
     parallel = 1  # safaridriver accepts one session at a time
+    null = '\N{SYMBOL FOR NULL}'  # shown for a null character, which would make the log of the tests a binary file
     logs = Path.home() / 'Library/Logs/com.apple.WebDriver'
     # What Safari answers to a message it cannot read. safaridriver ignores this answer, and waits for another one for ever.
     unreadable = re.compile(r'^\S+ \S+ +AutomationProtocol: RECV \{"error":\{"code":-32700,', re.M)
+
+    # What it answers to a script it cannot read. safaridriver only passes it on for a script of the tests.
+    refused = re.compile(r"""^\S+ \S+ +AutomationProtocol: RECV \{"error":\{"code":-32000,"message":"JavaScriptError;Invalid character: '\\\\0'""", re.M)
 
     @staticmethod
     def missing():
@@ -317,33 +329,46 @@ class Safari(WebDriver):
                 self.patience = 5  # the session may not even end
                 raise TimeoutError('safaridriver damaged a command, and waits for an answer that will not come')
 
-    def execute(self, kind, script, args):
+    def command(self, method, path, body=None):
         try:
-            return super().execute(kind, script, args)
+            return super().command(method, path, body)
         except RuntimeError as error:
-            # The tests never send a null character: safaridriver damaged the script on its way. Safari refused to read it, so nothing of it ran:
-            # it can be sent again, once.
-            if not str(error).endswith(r"Invalid character: '\0'") or '\0' in script:
+            # Safari refuses to read a script with a null character, and runs nothing of it. The tests never send one: safaridriver damaged theirs,
+            # or the one it uses to find an element. Such a command can be sent again, once. Not the others, which can do several things.
+            alone = path == 'element' or path.startswith('execute/') and '\0' not in body['script']
+            if not alone or not (str(error).endswith(r"Invalid character: '\0'") or len(self.refused.findall(self._log())) > self.sent_again):
                 raise
             self.sent_again += 1
-            return super().execute(kind, script, args)
+            return super().command(method, path, body)
 
     def silence(self):
         said = [super().silence(), f'in front: {self._front()}', 'processor, state and time of each process:']
         # Only the names: the other programs of this computer are nobody's business.
         listed = subprocess.run(['ps', '-Aco', '%cpu,state,time,comm'], capture_output=True, text=True).stdout.splitlines()
         said += [line for line in listed if 'safari' in line.lower() or 'webkit' in line.lower()]
-        said.append('end of the log of safaridriver:')
-        said += [line[:300] for line in self._log().splitlines()[-40:]]
+        said.append(self.last_messages())
         return '\n'.join(said)
+
+    def last_messages(self):
+        return '\n'.join(['end of the log of safaridriver:', *(line[:300] for line in self._log().splitlines()[-40:])])
+
+    def damaged(self):
+        # The tests, the app and Safari never write this character as it is: in a message, it would be "\\u0000".
+        found = []
+        for line in self._log().splitlines():
+            if self.null in line:
+                at, count = line.index(self.null), line.count(self.null)
+                # Its first letters tell when and which way it went, the others what was damaged.
+                found.append(f'{line[:52]} [...] {line[max(52, at - 60):at + count + 100]} ({count} null characters)')
+        return found
 
     def lost_command(self):
         return bool(self.unreadable.search(self._log()))
 
     def _log(self):
-        """The log of this session only. A damaged message has null characters, which would make the log of the tests a binary file."""
+        """The log of this session only."""
         logs = sorted(set(self.logs.glob('*')) - self.older_logs, key=lambda path: path.stat().st_mtime)
-        return logs[-1].read_text(errors='replace').replace('\0', '\N{REPLACEMENT CHARACTER}') if logs else ''
+        return logs[-1].read_text(errors='replace').replace('\0', self.null) if logs else ''
 
     @staticmethod
     def _front():
