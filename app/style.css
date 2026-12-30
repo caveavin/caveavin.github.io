@@ -129,7 +129,13 @@ h1 small { display: block; font-size: .9rem; font-weight: 400; color: var(--soft
 .row:not(:first-child) { border-top: 1px solid var(--line); }
 .row:focus-visible { outline-offset: -3px; border-radius: 1.25rem; }
 .row > svg { color: var(--soft); }
+/* An outing is a band of color, with its wines hanging from it. */
+.row.outing { background: var(--tint); }
 .row.outing > svg:first-child { width: 2.4rem; }
+.row.outing > svg { color: var(--accent); }
+.row.outing .name { font-weight: 650; }
+.row.outing small { color: inherit; }
+.row.outing ~ .row { width: calc(100% - 1.25rem); margin-left: 1.25rem; border-left: 3px solid var(--tint); }
 .row > .text { flex: 1; overflow-wrap: anywhere; }
 .row .name { display: block; }
 .row small { display: block; font-size: .9rem; color: var(--soft); }
