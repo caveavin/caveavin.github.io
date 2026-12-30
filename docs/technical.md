@@ -94,6 +94,7 @@ classDiagram
     merge.js
     format.js
     filters.js
+    sorting.js
     label.js
     backlabel.js
     details.js
@@ -153,7 +154,7 @@ classDiagram
 | | `sync.js`, `syncer.js` | Exchanges with the GitHub API; when to synchronize |
 | Logic | `records.js`, `model.js` | What a cellar holds and how to read it; the changes a person can make |
 | | `merge.js`, `format.js` | Merging two versions; format of the saved data, migrations, import and export |
-| | `filters.js` | Search and filters |
+| | `filters.js`, `sorting.js` | Search and filters; order of the wines and its headings |
 | | `label.js`, `backlabel.js`, `details.js`, `completion.js` | What the lines of a label say, and how they fill in a form |
 | | `flatten.js`, `darklabel.js`, `wines.js`, `aging.js` | Unrolling a label; suggesting wines; estimating a drinking window |
 | Base | `errors.js`, `text.js`, `version.js` | Expected errors, comparing texts, generated version number |

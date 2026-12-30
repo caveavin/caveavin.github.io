@@ -175,6 +175,8 @@ interface Interface {
   /** Those of the cellar and its wines, and those of the journal. */
   filters: Filters & { query: string };
   journal: Filters & { query: string };
+  /** How the wines are sorted: one of SORTS. */
+  sort: string;
   go(view: string): void;
   refresh(): void;
   changeLanguage(code: string): void;

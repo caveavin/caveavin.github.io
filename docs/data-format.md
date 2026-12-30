@@ -112,6 +112,7 @@ bottles in one slot.
 | `cave-a-vin-caves` | List of the other cellars, their branch, and the cellar displayed |
 | `cave-a-vin-synchro` | Repository and token, never exported |
 | `cave-a-vin-language` | Language chosen on this device |
+| `cave-a-vin-sort` | Order of the wines chosen on this device |
 | `cave-a-vin-vN` | Copy of the data in format N, before migration |
 | `cave-a-vin-illisible` | Copy of data the app could not read |
 | `cave-a-vin-caves-illisible` | Copy of a list of cellars the app could not read |

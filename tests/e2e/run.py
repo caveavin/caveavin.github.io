@@ -203,7 +203,7 @@ def everyday_use(browser):
 
         # The search and the filters are in the list and on the map.
         page.js("tab('list'); typed('#search', 'imagin', 'input')")
-        equal(page.js("return [document.querySelectorAll('main .row').length, $('main .section').textContent]"), [1, '1 vin · 3 bouteilles en cave'])
+        equal(page.js("return [document.querySelectorAll('main .row').length, $('main .sorting p').textContent]"), [1, '1 vin · 3 bouteilles en cave'])
         page.js("tab('plan')")
         marked = "[document.querySelectorAll('.found').length, document.querySelectorAll('.dimmed').length]"
         equal(page.js("return [$('#search').checkVisibility(), $('#search').value, ..." + marked + "]"), [True, 'imagin', 3, 5])
@@ -778,7 +778,7 @@ def wines(browser):
         page.open(first)
         equal(page.js("return JSON.parse(localStorage.getItem('cave-a-vin-v1')).bottles.length"), 4)
         equal(page.js("tab('list'); return [...document.querySelectorAll('main .row .name, main .section')].map((n) => n.textContent)"),
-              ['1 vin · 2 bouteilles en cave', 'Vin ancien 2015', 'Vins épuisés', 'Vin bu 2015'])
+              ['Rouge · 2 bouteilles', 'Vin ancien 2015', 'Vins épuisés', 'Vin bu 2015'])
         equal(page.js("return [...document.querySelectorAll('main .row .stars')].map((n) => n.textContent)"), ['★ 4', '★ 5'])
         page.js(SET_UP)
         page.status('Synchronisé', 'the conversion of the shared file')
@@ -942,7 +942,7 @@ def drunk_elsewhere(browser):
         # Neither in the cellar, nor among its wines, but it can be chosen again.
         equal(page.names(), ['Vin maison 2020'])
         page.count(1, 'the cellar without it')
-        equal(page.js("tab('list'); return [...document.querySelectorAll('main .name, main .section')].map((n) => n.textContent)"), ['1 vin · 1 bouteille en cave', 'Vin maison 2020'])
+        equal(page.js("tab('list'); return [...document.querySelectorAll('main .name, main .section')].map((n) => n.textContent)"), ['Rouge · 1 bouteille', 'Vin maison 2020'])
         page.js(fill + """tab('history'); $('#add').click(); const search = $('dialog input[placeholder]'); search.value = 'maison'; search.dispatchEvent(new Event('input'));
           [...document.querySelectorAll('dialog .options button')].find((b) => b.textContent.includes('Vin maison')).click();
           fill({ day: '2024-03-01', place: 'Bar Fictif', price: 45 }); $('dialog [name=rating][value="2"]').click(); press('Enregistrer')""")
@@ -1043,7 +1043,7 @@ def taken_along(browser):
         page.count(0, 'the cellar without them')
         equal(page.js(f"return [$('main > .section').textContent, {rows}[0]]"), ['Emportées (3)', ['Vin maison 2020', '28 février · Chez Fictif · Dîner']])
         equal(page.js("tab('history'); return document.querySelectorAll('main .row').length"), 0)
-        equal(page.js("tab('list'); return [...document.querySelectorAll('main .section, main .more, main .number')].map((n) => n.textContent)"), ['3 vins'] + ['1 emportée'] * 3)
+        equal(page.js("tab('list'); return [...document.querySelectorAll('main .sorting p, main .section, main .more, main .number')].map((n) => n.textContent)"), ['3 vins', 'Rouge'] + ['1 emportée'] * 3)
 
         shared = lambda: json.loads(base64.b64decode(hub.content))['bottles']
         wait_for(lambda: sum('away' in b for b in shared()) == 3, 'the bottles taken along to be sent')
@@ -1068,6 +1068,24 @@ def taken_along(browser):
         wait_for(lambda: not any('away' in b for b in shared()), 'the outcome to be sent')
         page.open(first)
         browser.wait("document.querySelectorAll('main .bottle').length === 1 && !document.querySelector('main .away')", 'the outcome on the first device')
+
+
+def sorting(browser):
+    """The order of the wines is chosen, told by headings, and kept on the device."""
+    page = Page(browser)
+    seen = "[...document.querySelectorAll('main .section, main .name')].map((n) => n.textContent)"
+    sort = lambda key: page.js(f"const s = $('.sorting select'); s.focus(); s.value = '{key}'; s.dispatchEvent(new Event('change')); return {seen}")
+    with closing(static(ROOT / 'app')) as site:
+        address = f'http://127.0.0.1:{site.port}/'
+        page.open(address)
+        page.js("add(0, { name: 'Zeste', color: 'blanc', appellation: 'Chablis' }); add(1, { name: 'Rubis', drinkTo: 2020 }); add(2, { name: 'Ambre', appellation: 'Madiran', quantity: 2 }); tab('list')")
+        equal(page.js(f"return {seen}"), ['Rouge · 3 bouteilles', 'Ambre', 'Rubis', 'Blanc · 1 bouteille', 'Zeste'])
+        equal(sort('due'), ['En retard · 1 bouteille', 'Rubis', 'Sans date · 3 bouteilles', 'Zeste', 'Ambre'])
+        equal(sort('appellation'), ['Chablis · 1 bouteille', 'Zeste', 'Madiran · 2 bouteilles', 'Ambre', 'Sans appellation · 1 bouteille', 'Rubis'])
+        equal(sort('name'), ['A', 'Ambre', 'R', 'Rubis', 'Z', 'Zeste'])
+        equal(page.js("return document.activeElement === $('.sorting select')"), True)  # the arrows of the keyboard still change it
+        page.open(address)
+        equal(page.js(f"tab('list'); return [$('.sorting select').value, {seen}]"), ['name', ['A', 'Ambre', 'R', 'Rubis', 'Z', 'Zeste']])
 
 
 def journal_search(browser):
@@ -1582,7 +1600,7 @@ def run(browser_class, scenario, again=''):
     return text if ok else f'{text}\n{reason}', ok
 
 
-SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, damaged_storage, wishlist, drunk_elsewhere, outing, taken_along, journal_search, wine_colors, updates, wines, two_photos)
+SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, damaged_storage, wishlist, drunk_elsewhere, outing, taken_along, sorting, journal_search, wine_colors, updates, wines, two_photos)
 
 
 def main(names):
