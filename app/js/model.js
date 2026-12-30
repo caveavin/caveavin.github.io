@@ -2,7 +2,7 @@
 
 import { AppError } from './errors.js';
 import { FORMAT } from './format.js';
-import { bottlesOf, bySlot, canonical, COLORS, freeShelfName, grapesOf, isAway, isDay, isOutside, LEVELS, localDay, MAX_CAPACITY, newId, now, photoOf, photoRecord, SIDES, shelves, slotKey, stamp, stored, wineIdFor, wineKey, wishes } from './records.js';
+import { bottlesOf, bySlot, canonical, COLORS, freeShelfName, grapesOf, isAway, isDay, isOutside, LEVELS, localDay, MAX_CAPACITY, newId, now, outings, photoOf, photoRecord, SIDES, shelves, slotKey, stamp, stored, wineIdFor, wineKey, wishes } from './records.js';
 import { fold, spaced } from './text.js';
 
 const TEXT_FIELDS = ['name', 'producer', 'appellation', 'notes'];
@@ -292,6 +292,21 @@ export function changeOutside(state, id, fields, all = false) {
   if (!isOutside(findBottle(state, id))) throw new AppError('noBottle');
   updateBottle(state, id, fields, all);
   changeDrink(state, id, fields);
+}
+
+// Corrects the day, the place and the occasion of all the wines of an outing.
+/**
+ * @param {Cellar} state
+ * @param {string} key
+ * @param {Fields} fields "day", "place" and "occasion"
+ */
+export function changeOuting(state, key, fields) {
+  const outing = outings(state).get(key);
+  if (!outing) throw new AppError('noOuting');
+  for (const { id } of outing.bottles) {
+    changeDrinkDate(state, id, typed(fields.day), typed(fields.occasion));
+    assign(findBottle(state, id), { place: typed(fields.place) });
+  }
 }
 
 // Corrects what is told of a bottle that was drunk, from the cellar or elsewhere.

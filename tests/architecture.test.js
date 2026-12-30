@@ -18,7 +18,7 @@ await test('no import escapes these checks', () => {
 // From the lowest layer to the highest, as in the table of docs/technical.md. A module only uses its own layer and those below.
 const LAYERS = {
   base: ['errors', 'version', 'text', 'grapes', 'appellations', 'agingtable'],
-  logic: ['records', 'merge', 'format', 'model', 'filters', 'label', 'backlabel', 'details', 'completion', 'wines', 'aging', 'flatten', 'darklabel'],
+  logic: ['records', 'merge', 'format', 'model', 'filters', 'sorting', 'label', 'backlabel', 'details', 'completion', 'wines', 'aging', 'flatten', 'darklabel'],
   services: ['store', 'album', 'sync', 'syncer'],
   tools: ['dom', 'i18n', 'components', 'photo'],
   shared: ['context'],
@@ -45,7 +45,7 @@ await test('the diagram of the layers in docs/technical.md is the one of the cod
 await test('the logic knows nothing about the interface or the language', () => {
   const allowed = {
     errors: [], version: [], dom: [], i18n: [],
-    text: [], records: ['text'], filters: ['records', 'text'], merge: ['records', 'text'],
+    text: [], records: ['text'], filters: ['records', 'text'], sorting: ['records', 'text'], merge: ['records', 'text'],
     format: ['errors', 'merge', 'records', 'text'], model: ['errors', 'format', 'records', 'text'],
     agingtable: [], aging: ['agingtable', 'text'],
     appellations: [], flatten: [], darklabel: ['text'], grapes: [], label: ['appellations', 'text'], backlabel: ['grapes', 'records', 'text'], details: ['backlabel', 'records', 'text'], wines: ['text'],

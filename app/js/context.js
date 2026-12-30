@@ -4,6 +4,7 @@ import { AppError } from './errors.js';
 import { matchesGone } from './filters.js';
 import { language, locale, t } from './i18n.js';
 import { address, awayFor, grapesOf } from './records.js';
+import { SORTS } from './sorting.js';
 import { createStore, deviceStorage } from './store.js';
 import { branches, download, publish, synchronize, synchronizePhotos } from './sync.js';
 import { createSyncer } from './syncer.js';
@@ -17,6 +18,9 @@ export const syncer = createSyncer({
   photos: (state, config, branch, stop) => synchronizePhotos(state, album, config, branch, stop),
 });
 
+const SORT_KEY = 'cave-a-vin-sort'; // on this device only: each person chooses their own
+const savedSort = storage.getItem(SORT_KEY) ?? '';
+
 /** @type {Interface} */
 export const ui = {
   view: 'plan',
@@ -24,11 +28,19 @@ export const ui = {
   highlight: null, // id of the bottle or wine to point out on the map
   filters: { query: '', due: false, values: {} },
   journal: { query: '', due: false, values: {} }, // apart, so that a search in the journal does not empty the list of wines
+  sort: SORTS.includes(savedSort) ? savedSort : SORTS[0],
   // All are set by main.js.
   go: () => {},
   refresh: () => {},
   changeLanguage: () => {},
 };
+
+/** @param {string} sort */
+export function chooseSort(sort) {
+  ui.sort = sort;
+  tried(() => storage.setItem(SORT_KEY, sort));
+  ui.refresh();
+}
 
 export const inJournal = () => ui.view === 'history';
 // The search and the filters of the screen shown.
@@ -82,6 +94,11 @@ export const mealDetails = (bottle) => {
   const { day, place: where, occasion } = awayFor(bottle);
   return [day && formatDay(day), where, occasion].filter(Boolean).join(' · ');
 };
+// An outing is named after its place, or else its occasion. The rest comes below, with its day.
+/** @param {Meal} outing */
+export const outingName = ({ place: where, occasion }) => where || occasion || t('outing.one');
+/** @param {Outing} outing */
+export const outingDetails = ({ day, place: where, occasion, bottles }) => [formatDay(day), where && occasion, t('header.wines', bottles.length)].filter(Boolean).join(' · ');
 // The main variety first, one per line.
 /** @param {{ grapes?: unknown }} wine */
 export const formatGrapes = (wine) => grapesOf(wine).map(({ name, percent }) => (percent === null ? name : `${name} ${percent.toLocaleString(locale())} %`)).join('\n');
@@ -92,9 +109,9 @@ export const formatAlcohol = (alcohol) => t('bottle.alcoholValue', alcohol.toLoc
 /** @param {number} size in cl */
 export const formatVolume = (size) => `${size.toLocaleString(locale())} cl`;
 /** @param {number} size in cl */
-export const formatSize = (size) => {
+export const formatSize = (size, glass = false) => {
   const volume = formatVolume(size);
-  return size === 37.5 ? `${t('size.half')} (${volume})` : size === 150 ? `${t('size.magnum')} (${volume})` : volume;
+  return glass ? `${t('size.glass')} (${volume})` : size === 37.5 ? `${t('size.half')} (${volume})` : size === 150 ? `${t('size.magnum')} (${volume})` : volume;
 };
 /** @param {number} rating */
 export const formatRating = (rating) => rating.toLocaleString(locale(), { maximumFractionDigits: 1 });

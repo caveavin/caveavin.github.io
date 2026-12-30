@@ -5,8 +5,24 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+## 0.22.0 - 2026-12-30
+
+### Added
+
+- The wines drunk during the same outing are gathered in the journal. After saving a wine, another one can be added without typing the date, the
+  place and the occasion again, which can be corrected for all of them at once.
+  ([#183](https://github.com/caveavin/caveavin.github.io/issues/183))
+- The wines can be sorted by color, by the year to drink them, by appellation or by name, under headings. They are sorted by color at first. The
+  choice is kept on the device.
+  ([#188](https://github.com/caveavin/caveavin.github.io/issues/188))
+- A wine drunk outside the cellar can be recorded as served by the glass, of 12.5 cl or any other volume.
+  ([#184](https://github.com/caveavin/caveavin.github.io/issues/184))
+
 ### Changed
 
+- The list of wines is easier to read: the name stands out, with the number of bottles in the cellar on its right. The bottles consumed, given or
+  drunk elsewhere are only in the sheet of the wine.
+  ([#187](https://github.com/caveavin/caveavin.github.io/issues/187))
 - In Safari, a test command damaged by safaridriver, which never ran, is sent again once. One that got lost is noticed at once, not after a minute.
   A run in Safari has 20 minutes instead of 10.
   ([#179](https://github.com/caveavin/caveavin.github.io/issues/179))

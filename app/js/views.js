@@ -1,8 +1,8 @@
 // The screens. Each function returns the elements to display.
 import { cap, goneDetails, goneMark, group, icon, iconButton, row, rowText, shortVintage } from './components.js';
-import { attempt, cellarNamed, chosenInJournal, compareNames, errorText, FIRST, formatDate, formatMonth, formatPrice, formatRating, isFiltering, label, mealDetails, place, store, syncer, tried, ui } from './context.js';
+import { attempt, cellarNamed, chooseSort, chosenInJournal, compareNames, errorText, FIRST, formatDate, formatMonth, formatPrice, formatRating, isFiltering, label, mealDetails, outingDetails, outingName, place, store, syncer, tried, ui } from './context.js';
 import { openCellarName, openSyncForm } from './cellardialogs.js';
-import { openAway, openBottle, openForm, openGone, openWine, openWish } from './dialogs.js';
+import { openAway, openBottle, openForm, openGone, openOuting, openWine, openWish } from './dialogs.js';
 import { ask } from './sheets.js';
 import { button, compact, el, toast } from './dom.js';
 import { LANGUAGES, language, t } from './i18n.js';
@@ -11,6 +11,7 @@ import { adopt, backup, parseBackup } from './format.js';
 import { merge } from './merge.js';
 import * as cave from './model.js';
 import * as records from './records.js';
+import { SORTS, sortWines } from './sorting.js';
 import { slug } from './text.js';
 import { VERSION } from './version.js';
 
@@ -103,42 +104,67 @@ function awayList(bottles) {
 // One line per wine: those in the cellar, then those with no bottle left.
 function renderList() {
   const { due } = ui.filters;
-  const all = records.wines(store.state).sort((a, b) => compareNames(a.wine, b.wine));
+  const all = records.wines(store.state);
   // A bottle taken along is not one to drink soon in the cellar.
   const present = all.filter(({ stock, away }) => stock.some(chosen) || (!due && away.some(chosen)));
   // A wine that was only drunk elsewhere is not one of the cellar.
   const finished = all.filter(({ stock, away, drunk, given }) => !stock.length && !away.length && !due && [...drunk, ...given].some(chosen));
-  const shown = [...present, ...finished];
-  if (!shown.length) return [empty(t('list.empty'))];
+  if (!present.length && !finished.length) return [empty(t('list.empty'))];
+  const bottles = present.reduce((sum, { stock }) => sum + stock.length, 0);
   return compact([
-    present.length > 0 && section(counts({ stock: present.flatMap(({ stock }) => stock), away: present.flatMap(({ away }) => away), drunk: shown.flatMap(({ drunk }) => drunk), given: shown.flatMap(({ given }) => given) }).join(' · ')),
-    present.length > 0 && group(...present.map(renderWine)),
+    present.length > 0 && el('div', { className: 'sorting' },
+      el('p', { textContent: compact([t('header.wines', present.length), bottles > 0 && t('list.stock', bottles)]).join(' · ') }), sortChoice()),
+    ...sortWines(present, ui.sort).flatMap(({ key, wines }) => [section(sortHeading(key, wines)), group(...wines.map(renderWine))]),
     finished.length > 0 && section(t('wine.finished')),
-    finished.length > 0 && group(...finished.map(renderWine)),
+    finished.length > 0 && group(...sortWines(finished, ui.sort).flatMap(({ wines }) => wines).map(renderWine)),
   ]);
 }
 
-// How many bottles are in the cellar, and how many were taken along, consumed, given or drunk elsewhere.
-/** @param {Omit<WineView, 'wine' | 'outside'> & { outside?: BottleView[] }} bottles */
-const counts = ({ stock, away, drunk, given, outside = [] }) => compact([stock.length > 0 && t('wine.stock', stock.length),
-  away.length > 0 && t('wine.away', away.length), drunk.length > 0 && t('wine.drunk', drunk.length),
-  given.length > 0 && t('wine.given', given.length), outside.length > 0 && t('wine.outside', outside.length)]);
+function sortChoice() {
+  const choice = el('select', { onchange: () => chooseSort(choice.value) }, ...SORTS.map((sort) => el('option', { value: sort, textContent: t(`sort.${sort}`) })));
+  choice.value = ui.sort;
+  choice.dataset.key = 'sort'; // it keeps the focus when the list is drawn again
+  return el('label', {}, el('span', { textContent: t('sort.title') }), choice);
+}
 
+// What the wines below have in common, and how many bottles they are. A letter says enough.
+/**
+ * @param {string} key as given by "sortWines"
+ * @param {WineView[]} wines
+ */
+function sortHeading(key, wines) {
+  if (ui.sort === 'name') return key;
+  const bottles = wines.reduce((sum, { stock }) => sum + stock.length, 0);
+  const name = ui.sort === 'color' ? t(`color.${key}`) : ui.sort === 'due' ? t(`due.${key}`) : key || t('sort.noAppellation');
+  return compact([name, bottles > 0 && t('header.count', bottles)]).join(' · ');
+}
+
+// Only what helps to choose a wine: what became of its other bottles is in its sheet.
 /** @param {WineView} view */
-function renderWine({ wine, stock, away, drunk, given, outside }) {
+function renderWine({ wine, stock, away, drunk, outside }) {
   const average = records.averageRating([...drunk, ...outside]);
-  const rating = average && el('span', { className: 'stars', textContent: `★ ${formatRating(average.value)}` });
-  if (average && rating) {
-    rating.setAttribute('role', 'img');
-    rating.setAttribute('aria-label', t('wine.averageValue', formatRating(average.value), average.count));
-  }
+  const more = compact([
+    average && spoken('stars', `★ ${formatRating(average.value)}`, t('wine.averageValue', formatRating(average.value), average.count)),
+    stock.length > 0 && records.isDue(wine) && el('span', { className: 'tag', textContent: t('list.due') }),
+    away.length > 0 && el('span', { textContent: t('wine.away', away.length) }),
+  ]);
+  const text = rowText(label(wine), [wine.appellation, wine.producer !== wine.name && wine.producer].filter(Boolean).join(' · '));
+  if (more.length) text.append(el('span', { className: 'more' }, ...more));
   return el('button', { type: 'button', className: 'row wine', onclick: () => openWine(wine.id) },
-    cap(wine),
-    rowText(label(wine), [wine.appellation, wine.producer, stock.length === 1 && place(stock[0].position)].filter(Boolean).join(' · ')),
-    el('span', { className: 'amount' },
-      stock.length > 0 && records.isDue(wine) && el('span', { className: 'tag', textContent: t('list.due') }),
-      ...counts({ stock, away, drunk, given, outside }).map((text) => el('span', { textContent: text })),
-      rating));
+    cap(wine), text, stock.length > 0 && spoken('number', String(stock.length), t('wine.stock', stock.length)));
+}
+
+// A short text or a sign, and what a screen reader says instead.
+/**
+ * @param {string} className
+ * @param {string} text
+ * @param {string} said
+ */
+function spoken(className, text, said) {
+  const node = el('span', { className, textContent: text });
+  node.setAttribute('role', 'img');
+  node.setAttribute('aria-label', said);
+  return node;
 }
 
 function renderWishes() {
@@ -169,14 +195,20 @@ function renderHistory() {
   }
   return compact([
     isFiltering(ui.journal) && el('p', { className: 'help', textContent: t('header.count', found.length) }),
-    ...[...months].flatMap(([month, bottles]) => [section(month), group(...bottles.map(renderGone))]),
+    ...[...months].flatMap(([month, bottles]) => [section(month),
+      ...records.byOuting(store.state, bottles).map(({ outing, bottles: together }) => (outing
+        ? group(row('history', outingName(outing), outingDetails(outing), () => openOuting(outing.key), { className: 'outing' }), ...together.map((b) => renderGone(b, true)))
+        : group(...together.map((b) => renderGone(b)))))]),
   ]);
 }
 
-/** @param {BottleView} b */
-function renderGone(b) {
+/**
+ * @param {BottleView} b
+ * @param {boolean} apart whether its day, place and occasion are already shown, for the whole outing
+ */
+function renderGone(b, apart = false) {
   return el('button', { type: 'button', className: 'row drunk', onclick: () => openGone(b) }, cap(b),
-    rowText(label(b), [formatDate(b.consumedAt ?? ''), goneDetails(b)].filter(Boolean).join(' · ')), goneMark(b));
+    rowText(label(b), [!apart && formatDate(b.consumedAt ?? ''), goneDetails(b, apart)].filter(Boolean).join(' · ')), goneMark(b));
 }
 
 const currentName = () => cellarNamed(store.current);

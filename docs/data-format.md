@@ -42,7 +42,8 @@ The local copy, the exports and the shared `cave.json` file use the same format,
 - A wine can have `town`, the one of the estate, and `pairings`. They are optional: versions before 0.15 keep them without showing
   them.
 - A wine can have `alcohol`, in % of the volume, and a bottle can have `size`, in cl: the same wine can be in the cellar in several
-  sizes. They are optional: versions before 0.16 keep them without showing them. A missing size is unknown, not 75 cl.
+  sizes. They are optional: versions before 0.16 keep them without showing them. A missing size is unknown, not 75 cl. A bottle drunk elsewhere
+  with a `size` under 18.7, the smallest usual bottle, is shown as served by the glass: versions before 0.22 only show the volume.
 - A drunk bottle has `consumedAt`, and optionally `rating` (1 to 5), `comment` and `occasion`. A day chosen by the person, other than today,
   is saved at noon in UTC: devices show the same day from UTC-12 to UTC+11.
 - A drunk bottle can have `dishes`, in free text: what was eaten with it, unlike the `pairings` of its wine, which are advice. It can also have
@@ -52,6 +53,8 @@ The local copy, the exports and the shared `cave.json` file use the same format,
 - A bottle drunk elsewhere, which never was in the cellar, has the fields of a drunk bottle and `"outside": true`, and optionally `place`.
   Its `position` is `null`. Versions before 0.19 keep both fields without showing them, so they show it as drunk from the cellar. If one of
   them puts it "back" in the cellar, it is then a bottle like the others: without `consumedAt`, `outside` means nothing.
+- An outing is not saved. It is made of the bottles drunk elsewhere, or drunk with a `place`, that have the same day, `place` and `occasion`, ignoring
+  case and accents. Versions before 0.22 show them one by one.
 - A bottle taken along to a meal, and not drunk yet, has `"away": { "day", "place", "occasion" }`, each of them possibly empty, and its `position` is
   `null`. `day` is such as `2026-12-31`, without a time. `away` means nothing with a `position` or `consumedAt`. Once drunk, the bottle keeps the
   place in `place`, without `outside`. Versions before 0.20 keep these fields without showing them, so they show the bottle as unplaced. If one of
@@ -109,6 +112,7 @@ bottles in one slot.
 | `cave-a-vin-caves` | List of the other cellars, their branch, and the cellar displayed |
 | `cave-a-vin-synchro` | Repository and token, never exported |
 | `cave-a-vin-language` | Language chosen on this device |
+| `cave-a-vin-sort` | Order of the wines chosen on this device |
 | `cave-a-vin-vN` | Copy of the data in format N, before migration |
 | `cave-a-vin-illisible` | Copy of data the app could not read |
 | `cave-a-vin-caves-illisible` | Copy of a list of cellars the app could not read |

@@ -189,7 +189,7 @@ def everyday_use(browser):
         page.js(given + ".click(); press('Modifier le cadeau'); " + day + ".value = '2024-01-31'; $('dialog [name=occasion]').value = 'Mariage'; press('Enregistrer')")
         equal(page.js("return " + given + ".textContent.includes('Camille · Mariage')"), True)
         equal(page.js("return [...document.querySelectorAll('main .section')].map((s) => s.textContent)"), ['février 2024', 'janvier 2024'])
-        equal(page.js("tab('list'); return [...document.querySelectorAll('main .row')].find((r) => r.textContent.includes('Domaine Fictif')).querySelector('.amount').textContent"), 'à boire4 en cave1 consommée1 offerte★ 4')
+        equal(page.js("tab('list'); const line = [...document.querySelectorAll('main .row')].find((r) => r.textContent.includes('Domaine Fictif')); return [...line.querySelectorAll('.more > *, .number')].map((n) => n.textContent)"), ['★ 4', 'à boire', '4'])
 
         # Drunk or given by mistake: both come back.
         for left in (1, 0):
@@ -203,7 +203,7 @@ def everyday_use(browser):
 
         # The search and the filters are in the list and on the map.
         page.js("tab('list'); typed('#search', 'imagin', 'input')")
-        equal(page.js("return [document.querySelectorAll('main .row').length, $('main .section').textContent]"), [1, '3 en cave'])
+        equal(page.js("return [document.querySelectorAll('main .row').length, $('main .sorting p').textContent]"), [1, '1 vin · 3 bouteilles en cave'])
         page.js("tab('plan')")
         marked = "[document.querySelectorAll('.found').length, document.querySelectorAll('.dimmed').length]"
         equal(page.js("return [$('#search').checkVisibility(), $('#search').value, ..." + marked + "]"), [True, 'imagin', 3, 5])
@@ -332,7 +332,7 @@ def everyday_use(browser):
         equal(page.js("const off = $('dialog [name=drinkTo]').disabled; press('Enregistrer'); return off"), True)
         page.js("slot(3).click(); press('Modifier'); $('dialog [name=appellation]').value = 'Partout'; press('Enregistrer')")
         lines = "tab('list'); return [...document.querySelectorAll('main .row')].map((r) => r.textContent)"
-        equal([any('Ici' in line and '1 en cave' in line for line in page.js(lines)), any('Partout' in line and '4 en cave1 consommée' in line for line in page.js(lines))], [True, True])
+        equal([any('Ici' in line and line.endswith('1') for line in page.js(lines)), any('Partout' in line and line.endswith('4') for line in page.js(lines))], [True, True])
         page.js("tab('plan'); slot(2).click(); press('Modifier')")
         equal(page.js("return $('dialog .check')"), None)
         page.js("$('dialog [name=appellation]').value = 'Partout'; press('Enregistrer')")
@@ -778,7 +778,7 @@ def wines(browser):
         page.open(first)
         equal(page.js("return JSON.parse(localStorage.getItem('cave-a-vin-v1')).bottles.length"), 4)
         equal(page.js("tab('list'); return [...document.querySelectorAll('main .row .name, main .section')].map((n) => n.textContent)"),
-              ['2 en cave · 2 consommées', 'Vin ancien 2015', 'Vins épuisés', 'Vin bu 2015'])
+              ['Rouge · 2 bouteilles', 'Vin ancien 2015', 'Vins épuisés', 'Vin bu 2015'])
         equal(page.js("return [...document.querySelectorAll('main .row .stars')].map((n) => n.textContent)"), ['★ 4', '★ 5'])
         page.js(SET_UP)
         page.status('Synchronisé', 'the conversion of the shared file')
@@ -824,7 +824,7 @@ def wines(browser):
         page.js("$('dialog .field input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true })); $('dialog .field input').blur()")
         equal(page.js("const f = $('dialog form').elements; return [f.name.value, f.vintage.value, f.color.value, f.price.value, f.quantity.value]"), ['Vin corrigé', '2015', 'rouge', '', '1'])
         page.js("$('dialog [name=price]').value = '20'; press('Enregistrer'); tab('list')")
-        equal(page.js("return [document.querySelectorAll('main .row').length, $('main .row .amount').textContent]"), [2, '3 en cave1 consommée★ 4'])
+        equal(page.js("return [document.querySelectorAll('main .row').length, $('main .row .more').textContent, $('main .row .number').textContent]"), [2, '★ 4', '3'])
         page.js("$('main .row').click(); [...document.querySelectorAll('dialog .bottle')].find((b) => b.textContent.includes('A-1-06')).click(); press('Supprimer')")
         page.confirm('Supprimer')
 
@@ -942,11 +942,11 @@ def drunk_elsewhere(browser):
         # Neither in the cellar, nor among its wines, but it can be chosen again.
         equal(page.names(), ['Vin maison 2020'])
         page.count(1, 'the cellar without it')
-        equal(page.js("tab('list'); return [...document.querySelectorAll('main .name, main .section')].map((n) => n.textContent)"), ['1 en cave', 'Vin maison 2020'])
+        equal(page.js("tab('list'); return [...document.querySelectorAll('main .name, main .section')].map((n) => n.textContent)"), ['Rouge · 1 bouteille', 'Vin maison 2020'])
         page.js(fill + """tab('history'); $('#add').click(); const search = $('dialog input[placeholder]'); search.value = 'maison'; search.dispatchEvent(new Event('input'));
           [...document.querySelectorAll('dialog .options button')].find((b) => b.textContent.includes('Vin maison')).click();
           fill({ day: '2024-03-01', place: 'Bar Fictif', price: 45 }); $('dialog [name=rating][value="2"]').click(); press('Enregistrer')""")
-        equal(page.js("tab('list'); return [...document.querySelectorAll('main .amount')].map((n) => n.textContent)"), ['1 en cave1 hors cave★ 2'])
+        equal(page.js("tab('list'); return [...document.querySelectorAll('main .more, main .number')].map((n) => n.textContent)"), ['★ 2', '1'])
 
         # Corrected for itself only: the bottle of the cellar keeps its vintage and its price.
         page.js(fill + "tab('history'); press('Vin maison 2020', 'main'); press('Modifier'); fill({ vintage: 2018, place: 'Bar corrigé' }); $('dialog [name=rating][value=\"\"]').click()")
@@ -954,6 +954,17 @@ def drunk_elsewhere(browser):
         page.js("press('Enregistrer')")
         equal(page.js(f"return {rows}[0]"), ['Vin maison 2018', '1 mars · Bar corrigé', 'Hors cave', ''])
         equal(page.names(), ['Vin maison 2020'])
+
+        # By the glass, which the form for a bottle of the cellar does not suggest.
+        chips = "[...document.querySelectorAll('dialog .size button')].map((b) => b.textContent)"
+        page.js("tab('history'); press('Vin maison 2018', 'main'); press('Modifier'); press('Au verre')")
+        equal(page.js(f"return [$('dialog [name=size]').value, {chips}[0]]"), ['12.5', 'Au verre'])
+        page.js("press('Enregistrer')")
+        equal(page.js(f"return {rows}[0][1]"), '1 mars · Bar corrigé · Au verre')
+        page.js("press('Vin maison 2018', 'main')")
+        equal(page.js("return [...document.querySelectorAll('dialog dd')].some((d) => d.textContent === 'Au verre (12,5 cl)')"), True)
+        equal(page.js(f"tab('plan'); slot(5).click(); return {chips}"), ['37,5 cl', '50 cl', '75 cl', '150 cl'])
+        page.js("press('Annuler')")
 
         # It cannot go "back" in the cellar. Its wine can be wished for, and shows its photo.
         page.js("tab('history'); press('Vin du restaurant 2019', 'main')")
@@ -978,6 +989,43 @@ def drunk_elsewhere(browser):
         browser.wait("document.querySelectorAll('main .drunk').length === 1", 'the removal on the first device')
 
 
+def outing(browser):
+    """Several wines drunk during a visit are recorded one after the other, shown together and corrected together."""
+    page = Page(browser)
+    fill = "const fill = (fields) => { for (const [k, v] of Object.entries(fields)) $(`dialog [name=${k}]`).value = v; };"
+    groups = "[...document.querySelectorAll('main .group')].map((g) => [...g.querySelectorAll('.row')].map((r) => [title(r), r.querySelector('small')?.textContent ?? '']))"
+    values = "['day', 'place', 'occasion', 'name'].map((k) => $(`dialog [name=${k}]`).value)"
+    more = "press('Enregistrer et ajouter un autre vin')"
+    with closing(static(ROOT / 'app')) as site:
+        page.open(f'http://127.0.0.1:{site.port}/')
+        page.js(fill + f"tab('history'); $('#add').click(); fill({{ day: '2024-02-28', place: 'Domaine Fictif', occasion: 'Visite', comment: 'Frais' }}); {more}")
+        equal(page.js("return [$('dialog').open, $('dialog h2').textContent]"), [True, 'Bouteille bue hors de la cave'])  # without a name, it is refused
+        page.js(fill + f"fill({{ name: 'Premier' }}); {more}")
+        equal(page.js(f"return [$('dialog').open, $('dialog h2').textContent, {values}, $('dialog [name=comment]').value]"),
+              [True, 'Autre vin de la même sortie', ['2024-02-28', 'Domaine Fictif', 'Visite', ''], ''])
+        page.js(fill + "fill({ name: 'Deuxième' }); press('Enregistrer')")
+        equal(page.js("return $('dialog').open"), False)
+        equal(page.js(f"return {groups}"), [[['Domaine Fictif', '28 février · Visite · 2 vins'], ['Premier', 'Frais'], ['Deuxième', '']]])
+
+        # A wine recorded alone stays a simple line, until another one is added to its outing.
+        page.js(fill + "$('#add').click(); fill({ name: 'Seul', day: '2024-02-10', place: 'Bar Fictif' }); press('Enregistrer')")
+        equal(page.js(f"return {groups}[1]"), [['Seul', '10 février · Bar Fictif']])
+        page.js("press('Seul', 'main'); press('Voir la sortie'); press('Ajouter un vin à cette sortie')")
+        equal(page.js(f"return {values}"), ['2024-02-10', 'Bar Fictif', '', ''])
+        page.js(fill + "fill({ name: 'Suivant' }); press('Enregistrer')")
+        equal(page.js(f"return {groups}[1]"), [['Bar Fictif', '10 février · 2 vins'], ['Seul', ''], ['Suivant', '']])
+
+        # A search only leaves the wines found, and the outing still has them all.
+        page.js("typed('#search', 'deuxieme', 'input')")
+        equal(page.js(f"return {groups}"), [[['Domaine Fictif', '28 février · Visite · 2 vins'], ['Deuxième', '']]])
+        page.js("press('Domaine Fictif', 'main')")
+        equal(page.js("return [...document.querySelectorAll('dialog .row')].map(title)"), ['Premier', 'Deuxième'])
+
+        # Corrected for all its wines.
+        page.js(fill + "press('Modifier la sortie'); fill({ day: '2024-03-02', place: 'Chai Fictif' }); press('Enregistrer'); typed('#search', '', 'input')")
+        equal(page.js(f"return [$('dialog').open, {groups}[0]]"), [False, [['Chai Fictif', '2 mars · Visite · 2 vins'], ['Premier', 'Frais'], ['Deuxième', '']]])
+
+
 def taken_along(browser):
     """A bottle leaves the cellar for a meal, then it is told on the other device what became of it."""
     page = Page(browser)
@@ -995,7 +1043,7 @@ def taken_along(browser):
         page.count(0, 'the cellar without them')
         equal(page.js(f"return [$('main > .section').textContent, {rows}[0]]"), ['Emportées (3)', ['Vin maison 2020', '28 février · Chez Fictif · Dîner']])
         equal(page.js("tab('history'); return document.querySelectorAll('main .row').length"), 0)
-        equal(page.js("tab('list'); return [...document.querySelectorAll('main .section, main .amount')].map((n) => n.textContent)"), ['3 emportées'] + ['1 emportée'] * 3)
+        equal(page.js("tab('list'); return [...document.querySelectorAll('main .sorting p, main .section, main .more, main .number')].map((n) => n.textContent)"), ['3 vins', 'Rouge'] + ['1 emportée'] * 3)
 
         shared = lambda: json.loads(base64.b64decode(hub.content))['bottles']
         wait_for(lambda: sum('away' in b for b in shared()) == 3, 'the bottles taken along to be sent')
@@ -1020,6 +1068,24 @@ def taken_along(browser):
         wait_for(lambda: not any('away' in b for b in shared()), 'the outcome to be sent')
         page.open(first)
         browser.wait("document.querySelectorAll('main .bottle').length === 1 && !document.querySelector('main .away')", 'the outcome on the first device')
+
+
+def sorting(browser):
+    """The order of the wines is chosen, told by headings, and kept on the device."""
+    page = Page(browser)
+    seen = "[...document.querySelectorAll('main .section, main .name')].map((n) => n.textContent)"
+    sort = lambda key: page.js(f"const s = $('.sorting select'); s.focus(); s.value = '{key}'; s.dispatchEvent(new Event('change')); return {seen}")
+    with closing(static(ROOT / 'app')) as site:
+        address = f'http://127.0.0.1:{site.port}/'
+        page.open(address)
+        page.js("add(0, { name: 'Zeste', color: 'blanc', appellation: 'Chablis' }); add(1, { name: 'Rubis', drinkTo: 2020 }); add(2, { name: 'Ambre', appellation: 'Madiran', quantity: 2 }); tab('list')")
+        equal(page.js(f"return {seen}"), ['Rouge · 3 bouteilles', 'Ambre', 'Rubis', 'Blanc · 1 bouteille', 'Zeste'])
+        equal(sort('due'), ['En retard · 1 bouteille', 'Rubis', 'Sans date · 3 bouteilles', 'Zeste', 'Ambre'])
+        equal(sort('appellation'), ['Chablis · 1 bouteille', 'Zeste', 'Madiran · 2 bouteilles', 'Ambre', 'Sans appellation · 1 bouteille', 'Rubis'])
+        equal(sort('name'), ['A', 'Ambre', 'R', 'Rubis', 'Z', 'Zeste'])
+        equal(page.js("return document.activeElement === $('.sorting select')"), True)  # the arrows of the keyboard still change it
+        page.open(address)
+        equal(page.js(f"tab('list'); return [$('.sorting select').value, {seen}]"), ['name', ['A', 'Ambre', 'R', 'Rubis', 'Z', 'Zeste']])
 
 
 def journal_search(browser):
@@ -1534,7 +1600,7 @@ def run(browser_class, scenario, again=''):
     return text if ok else f'{text}\n{reason}', ok
 
 
-SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, damaged_storage, wishlist, drunk_elsewhere, taken_along, journal_search, wine_colors, updates, wines, two_photos)
+SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, damaged_storage, wishlist, drunk_elsewhere, outing, taken_along, sorting, journal_search, wine_colors, updates, wines, two_photos)
 
 
 def main(names):

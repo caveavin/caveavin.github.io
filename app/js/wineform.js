@@ -40,9 +40,10 @@ export const PRICE = { min: 0, step: '0.01', inputMode: 'decimal' };
  * @param {(input: ReturnType<typeof inputs>, grapes: Node) => Node[]} options.more fields under "more details", after the usual ones
  * @param {string[]} options.details names of the fields under "more details", opened if one is filled in
  * @param {Node | null} [options.after] shown just before the buttons
+ * @param {{ text: string, open: (fields: Fields) => void } | null} [options.another] a second button, which saves and then opens another form
  * @param {(fields: Fields) => boolean} options.save returns true to close the form
  */
-export function openWineForm({ title, current, before = [], known = [], scan = false, keep = false, quantity = true, quantityText = t('bottle.quantity'), notesText = t('bottle.notes'), main = () => [], more, details, after = null, save }) {
+export function openWineForm({ title, current, before = [], known = [], scan = false, keep = false, quantity = true, quantityText = t('bottle.quantity'), notesText = t('bottle.notes'), main = () => [], more, details, after = null, another = null, save }) {
   const input = inputs(current);
   const grapes = grapePicker(current);
   /** @type {(name: string) => any} */
@@ -92,6 +93,7 @@ export function openWineForm({ title, current, before = [], known = [], scan = f
     top.tabIndex = -1;
     top.autofocus = true;
   }
+  let goesOn = false;
   const form = el('form', {
     onsubmit: (e) => {
       e.preventDefault();
@@ -101,7 +103,9 @@ export function openWineForm({ title, current, before = [], known = [], scan = f
       const other = back.read();
       if (other) Object.assign(fields, { backPhoto: other, backBetter: back.later() });
       fields.read = labels.untouched();
-      if (save(grapes.node.isConnected && !grapes.node.disabled ? { ...fields, grapes: grapes.read() } : fields)) closeDialog();
+      if (!save(grapes.node.isConnected && !grapes.node.disabled ? { ...fields, grapes: grapes.read() } : fields)) return;
+      closeDialog();
+      if (goesOn) another?.open(fields);
     },
   },
   top,
@@ -141,6 +145,8 @@ export function openWineForm({ title, current, before = [], known = [], scan = f
   ...main(input),
   hidden,
   after,
+  // Not a submit button: the first one of a form is what the Enter key uses. The form is sent, or refused, before "requestSubmit" returns.
+  another && button(another.text, () => { goesOn = true; form.requestSubmit(); goesOn = false; }, 'tonal wide'),
   actions(t('common.save')));
   // Wines of the reference list, close to what was read or typed. Only a tap fills in the form.
   let latest = 0;
@@ -211,20 +217,25 @@ const windowFields = (input) => el('div', { className: 'pair' }, input('drinkFro
 export const wineFields = (input, grapes) => [grapes, windowFields(input), input('pairings', t('bottle.pairings')), input('town', t('bottle.town')), input('alcohol', t('bottle.alcoholInput'), 'number', ALCOHOL)];
 
 // The usual sizes are one tap away, any other one can be typed.
-/** @param {ReturnType<typeof inputs>} input */
-function sizeField(input) {
+/**
+ * @param {ReturnType<typeof inputs>} input
+ * @param {boolean} glass whether the wine can have been served by the glass
+ */
+function sizeField(input, glass) {
   const field = input('size', t('bottle.sizeInput'), 'number', SIZE);
   const typed = /** @type {HTMLInputElement} */ (field.querySelector('input'));
   return el('div', { className: 'size' }, field, el('div', { className: 'choices' },
+    glass && button(t('size.glass'), () => { typed.value = String(records.GLASS); }, 'chip'),
     ...records.SIZES.map((size) => button(formatVolume(size), () => { typed.value = String(size); }, 'chip'))));
 }
 
 /**
  * @param {ReturnType<typeof inputs>} input
  * @param {Node} grapes
+ * @param {boolean} glass whether the wine can have been served by the glass
  */
-export const bottleDetails = (input, grapes) => [
+export const bottleDetails = (input, grapes, glass = false) => [
   ...wineFields(input, grapes),
-  sizeField(input),
+  sizeField(input, glass),
   input('price', t('bottle.priceInput'), 'number', PRICE),
 ];

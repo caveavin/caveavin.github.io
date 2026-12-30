@@ -1,10 +1,12 @@
 // What a cellar holds, and how to read it. Every record carries "updatedAt", and deletions are marked ("deletedAt"), so that two
 // phones can be merged. Records are only changed in model.js, and by merging.
 
-import { compare, fold } from './text.js';
+import { compare, fold, spaced } from './text.js';
 
 export const COLORS = ['rouge', 'blanc', 'rose', 'bulles', 'autre']; // stored values, translated by the interface
 export const SIZES = [37.5, 50, 75, 150]; // usual bottles, in cl
+export const GLASS = 12.5; // the usual glass, in cl
+const SMALLEST_BOTTLE = 18.7; // in cl
 export const LEVELS = 4;
 export const MAX_CAPACITY = 20;
 
@@ -131,10 +133,65 @@ export const away = (state) => describe(state, state.bottles.filter((b) => !b.de
 /** @param {Bottle} bottle */
 export const isOutside = ({ outside, consumedAt, given }) => Boolean(outside && consumedAt && !given);
 
+// Whether a wine drunk elsewhere was served by the glass: there is less of it than in any usual bottle.
+/** @param {Bottle} bottle */
+export const isGlass = (bottle) => isOutside(bottle) && Boolean(bottle.size && bottle.size < SMALLEST_BOTTLE);
+
 // The bottles that left the cellar, drunk or given away, and those drunk elsewhere.
 /** @param {Cellar} state */
 export const history = (state) => describe(state, state.bottles.filter((b) => !b.deletedAt && b.consumedAt))
   .sort((a, b) => compare(b.consumedAt ?? '', a.consumedAt ?? ''));
+
+// Whether a bottle was drunk during an outing: it was drunk elsewhere, or taken from the cellar to a place.
+/** @param {Bottle} bottle */
+export const isOnOuting = (bottle) => isOutside(bottle) || Boolean(bottle.consumedAt && !bottle.given && spaced(bottle.place));
+
+// Outings are not saved: the same day, place and occasion make one, whatever the capitals, accents and spaces.
+/** @param {Bottle} bottle */
+export const outingKey = ({ consumedAt, place, occasion }) => JSON.stringify([localDay(new Date(consumedAt ?? '')), ...[place, occasion].map((text) => fold(spaced(text)))]);
+
+// The outings of the journal, even those of a single wine, with their wines in the order they were recorded.
+/**
+ * @param {Cellar} state
+ * @returns {Map<string, Outing>}
+ */
+export function outings(state) {
+  /** @type {Map<string, Outing>} */
+  const found = new Map();
+  for (const bottle of describe(state, state.bottles.filter((b) => !b.deletedAt && isOnOuting(b))).sort((a, b) => compare(a.consumedAt ?? '', b.consumedAt ?? ''))) {
+    const key = outingKey(bottle);
+    const outing = found.get(key);
+    if (outing) outing.bottles.push(bottle);
+    else found.set(key, { key, day: localDay(new Date(bottle.consumedAt ?? '')), place: spaced(bottle.place), occasion: spaced(bottle.occasion), bottles: [bottle] });
+  }
+  return found;
+}
+
+// Bottles of the journal in the same order, except that those of an outing of several wines are together, where the first one was.
+/**
+ * @param {Cellar} state
+ * @param {BottleView[]} bottles
+ * @returns {{ outing: Outing | null, bottles: BottleView[] }[]}
+ */
+export function byOuting(state, bottles) {
+  const all = outings(state);
+  const shown = new Set(bottles.map((b) => b.id));
+  const done = new Set();
+  /** @type {{ outing: Outing | null, bottles: BottleView[] }[]} */
+  const parts = [];
+  for (const bottle of bottles) {
+    const outing = isOnOuting(bottle) ? all.get(outingKey(bottle)) : null;
+    if (!outing || outing.bottles.length < 2) {
+      const last = parts.at(-1);
+      if (last && !last.outing) last.bottles.push(bottle);
+      else parts.push({ outing: null, bottles: [bottle] });
+    } else if (!done.has(outing.key)) {
+      done.add(outing.key);
+      parts.push({ outing, bottles: outing.bottles.filter((b) => shown.has(b.id)) });
+    }
+  }
+  return parts;
+}
 
 /** @param {Cellar} state */
 export const unplaced = (state) => stock(state).filter((b) => !b.position);

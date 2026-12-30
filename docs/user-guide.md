@@ -33,7 +33,7 @@ Five tabs, at the bottom of the screen on a phone and on the left on a computer:
 | Tab | Content |
 |---|---|
 | "Cellar" | The map of the wine shelves, with the number of bottles and those to drink soon, the bottles taken along, and the search |
-| "Wines" | The wines, with their number of bottles in the cellar, taken along, consumed, given and drunk elsewhere, their average rating, and the search |
+| "Wines" | The wines, with their number of bottles in the cellar, their average rating, those to drink soon or taken along, and the search. Tap one for all its bottles |
 | "Wishes" | The wines you would like to buy |
 | "Journal" | The bottles that left the cellar, drunk or given away, and those drunk elsewhere, by month, and the search |
 | "Settings" | Cellar, wine shelves, synchronization, backups, language and "About" |
@@ -131,11 +131,28 @@ A bottle drunk at a restaurant, with friends or at a tasting can be kept in the 
 
 - **Record**: in "Journal", tap "Add". Enter the tasting date, the place and the occasion, then the wine, by hand or with a photo of its
   label, a rating, impressions and the dishes eaten with it. Only the name of the wine and the date are required. With several cellars, the bottle goes in the journal of the one shown.
+- **By the glass**: under "More details", tap "By the glass" among the sizes. It fills in 12.5 cl, which you can change, for example to 5 cl
+  for a tasting. The journal then shows "By the glass".
 - **Recognize**: it is marked "Elsewhere" in the journal. It counts neither in the cellar nor as consumed, and a wine that was never in the
   cellar is not in "Wines". If the wine is also one of the cellar, its rating counts in the average.
 - **Correct or delete**: tap it in "Journal", then "Edit" or "Delete". A correction is only for this bottle, unless you check the box
   that applies it to the other bottles of the wine. The price and the notes always stay those of this bottle.
 - **Find the wine again**: tap it, then "Add to the wishes". When you add a bottle to the cellar, "Use a wine already known" offers it too.
+
+#### Several wines during an outing
+
+The wines drunk on the same day, at the same place and for the same occasion make an outing, shown as one block in the journal: a band
+of color with the place, then its wines, set back below it.
+
+- **Record**: add the first wine as above, then tap "Save and add another wine" instead of "Save". The date, the place and the occasion are
+  already filled in.
+- **Add a wine later**: tap the outing in "Journal", then "Add a wine to this outing". For an outing with a single wine, tap this wine, then "See the
+  outing".
+- **Correct**: tap the outing, then "Edit the outing", to change the date, the place or the occasion of all its wines. Changing them in one wine
+  takes it out of the outing.
+- **Your own bottles**: a bottle taken along to a meal and drunk there joins the outing, if its day, place and occasion are the same.
+
+Capitals and accents do not matter. Wines recorded before version 0.22 are gathered too.
 
 Update every device: a version before 0.19 keeps these bottles, but shows them as drunk from the cellar, without the place.
 
@@ -169,6 +186,16 @@ its bottles, in the cellar or gone, and its average rating. From a bottle, use "
   private repository. Devices with an earlier version of the app do not show photos, and lose nothing.
 - **Finished wines**: those with only bottles that left the cellar are at the end of the list. "Put back in the wishes" adds one to
   the wishlist.
+
+## Sorting the wines
+
+Above the list, in "Wines", choose the order. The headings follow it:
+
+- **Color**, at first: red, white, rosé, sparkling, other. Within a color, the wines are sorted by appellation, name and vintage.
+- **Drink first**: overdue, this year, next year, later, and those without a date. Only the "Drink before" year you typed counts, not the estimate.
+- **Appellation** and **Name**: in alphabetical order.
+
+Finished wines stay at the end. The choice only applies to this device.
 
 ## Finding a bottle
 

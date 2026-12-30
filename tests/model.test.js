@@ -337,6 +337,51 @@ await test('correcting a bottle drunk elsewhere leaves the cellar alone, unless 
   equal(b.updatedAt, before); // nothing changed, nothing to send
   throws(() => cave.changeOutside(c, mine.id, evening), 'noBottle');
 });
+await test('a wine drunk elsewhere is by the glass when there is less than in the smallest bottle', () => {
+  const c = cave.createCellar();
+  const glass = (size) => cave.isGlass(cave.addOutside(c, { ...evening, size }));
+  equal([cave.GLASS, '5', '18.6', '18.7', 20, 75, '', 0].map(glass), [true, true, true, false, false, false, false, false]);
+  // A small bottle of the cellar is not a glass, even once drunk.
+  const [mine] = cave.addBottles(c, { ...wine, size: 10 });
+  cave.drinkBottle(c, mine.id);
+  equal(cave.isGlass(mine), false);
+});
+await test('the wines of the same day, place and occasion make an outing', () => {
+  const c = cave.createCellar();
+  const visit = { ...evening, place: 'Domaine Fictif', occasion: 'Visite' };
+  const a = cave.addOutside(c, visit);
+  const other = cave.addOutside(c, { ...visit, name: 'Autre jour', day: '2026-02-27' });
+  const b = cave.addOutside(c, { ...visit, name: 'Deuxième', place: ' domaine  fictif', occasion: 'VISITE' });
+  // One's own bottle, brought there. The one given away, or drunk at home, is not of the outing.
+  const [mine, given, home] = cave.addBottles(c, wine, 3);
+  cave.drinkBottle(c, mine.id, null, '', evening.day, 'Visite', { place: 'Domaine Fictif' });
+  cave.giveBottle(c, given.id, 'Camille', 'Visite', evening.day);
+  cave.drinkBottle(c, home.id, null, '', evening.day, 'Visite');
+  const seen = () => [...cave.outings(c).values()].map((o) => [o.day, o.place, o.occasion, o.bottles.map((x) => x.id)]);
+  equal(seen(), [['2026-02-27', 'Domaine Fictif', 'Visite', [other.id]], ['2026-02-28', 'Domaine Fictif', 'Visite', [a.id, b.id, mine.id]]]);
+  // In the journal, they are together. A single wine stays among the others, and a search only leaves what it found.
+  const parts = (keep = () => true) => cave.byOuting(c, cave.history(c).filter(keep)).map(({ outing, bottles }) => [outing?.bottles.length ?? 0, bottles.map((x) => x.id)]);
+  equal(parts(), [[3, [a.id, b.id, mine.id]], [0, [given.id, home.id, other.id]]]);
+  equal(parts((x) => x.id === b.id), [[3, [b.id]]]);
+  equal(parts((x) => x.id !== a.id && x.id !== given.id), [[3, [b.id, mine.id]], [0, [home.id, other.id]]]);
+  cave.deleteBottle(c, b.id);
+  cave.deleteBottle(c, mine.id);
+  equal(parts(), [[0, [a.id, given.id, home.id, other.id]]]);
+});
+await test('an outing is corrected for all its wines, and for them only', () => {
+  const c = cave.createCellar();
+  const [a, b] = ['Un', 'Deux'].map((name) => cave.addOutside(c, { ...evening, name }));
+  const other = cave.addOutside(c, { ...evening, occasion: 'Autre' });
+  const key = cave.outingKey(a);
+  const before = [a, b, other].map((x) => x.updatedAt);
+  cave.changeOuting(c, key, { day: evening.day, place: 'Chez Fictif', occasion: 'Anniversaire' });
+  equal([a, b, other].map((x) => x.updatedAt), before); // nothing changed, nothing to send
+  cave.changeOuting(c, key, { day: '2026-03-01', place: ' Ailleurs ', occasion: '' });
+  equal([a, b].map((x) => [x.consumedAt, x.place, x.occasion, x.rating, x.comment, x.outside]), Array(2).fill(['2026-03-01T12:00:00.000Z', 'Ailleurs', '', 4, 'Très frais', true]));
+  equal([other.place, other.occasion, other.updatedAt], ['Chez Fictif', 'Autre', before[2]]);
+  throws(() => cave.changeOuting(c, key, evening), 'noOuting'); // it is another one now
+  throws(() => cave.changeOuting(c, cave.outingKey(a), { ...evening, day: '2999-01-01' }), 'drinkDate');
+});
 const dinner = { day: '2026-03-07', place: ' Chez Camille ', occasion: ' Dîner ' };
 await test('a bottle taken along leaves its slot, and is neither in the cellar nor in the journal', () => {
   const c = cave.createCellar(1, 8);

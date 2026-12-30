@@ -129,9 +129,25 @@ h1 small { display: block; font-size: .9rem; font-weight: 400; color: var(--soft
 .row:not(:first-child) { border-top: 1px solid var(--line); }
 .row:focus-visible { outline-offset: -3px; border-radius: 1.25rem; }
 .row > svg { color: var(--soft); }
+/* An outing is a band of color, with its wines hanging from it. */
+.row.outing { background: var(--tint); }
+.row.outing > svg:first-child { width: 2.4rem; }
+.row.outing > svg { color: var(--accent); }
+.row.outing .name { font-weight: 650; }
+.row.outing small { color: inherit; }
+.row.outing ~ .row { width: calc(100% - 1.25rem); margin-left: 1.25rem; border-left: 3px solid var(--tint); }
 .row > .text { flex: 1; overflow-wrap: anywhere; }
 .row .name { display: block; }
 .row small { display: block; font-size: .9rem; color: var(--soft); }
+.sorting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 .75rem; margin: 1rem .25rem 0; font-size: .95rem; color: var(--soft); }
+.sorting label { display: flex; align-items: center; gap: .25rem; }
+.sorting select { min-height: 2.75rem; padding: 0 .25rem; border: 0; border-radius: .6rem; background: none; color: var(--accent); font-weight: 650; }
+.sorting + .section { margin-top: .5rem; }
+.wine .text { min-width: 0; }
+.wine .name { font-weight: 600; }
+.wine small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wine .more { display: flex; flex-wrap: wrap; gap: 0 .75rem; font-size: .9rem; }
+.wine .number { flex: none; font-size: 1.25rem; font-weight: 700; }
 .row select { max-width: 50%; padding: .5rem; border: 0; border-radius: .6rem; background: var(--bg); }
 .row.danger, .row.danger > svg { background: none; color: var(--bad); }
 .cap { flex: none; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; font-size: .85rem; font-weight: 650; }
