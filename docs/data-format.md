@@ -53,6 +53,8 @@ The local copy, the exports and the shared `cave.json` file use the same format,
 - A bottle drunk elsewhere, which never was in the cellar, has the fields of a drunk bottle and `"outside": true`, and optionally `place`.
   Its `position` is `null`. Versions before 0.19 keep both fields without showing them, so they show it as drunk from the cellar. If one of
   them puts it "back" in the cellar, it is then a bottle like the others: without `consumedAt`, `outside` means nothing.
+- An outing is not saved. It is made of the bottles drunk elsewhere, or drunk with a `place`, that have the same day, `place` and `occasion`, ignoring
+  case and accents. Versions before 0.22 show them one by one.
 - A bottle taken along to a meal, and not drunk yet, has `"away": { "day", "place", "occasion" }`, each of them possibly empty, and its `position` is
   `null`. `day` is such as `2026-12-31`, without a time. `away` means nothing with a `position` or `consumedAt`. Once drunk, the bottle keeps the
   place in `place`, without `outside`. Versions before 0.20 keep these fields without showing them, so they show the bottle as unplaced. If one of

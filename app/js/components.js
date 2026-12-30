@@ -80,8 +80,9 @@ export function goneMark(bottle) {
 }
 
 // Where, for whom, for what occasion, whether by the glass, with what dishes, and the impressions.
+// "apart" leaves out the place and the occasion, already told of the whole outing.
 /** @param {Bottle} bottle */
-export const goneDetails = (bottle) => [!bottle.given && bottle.place, bottle.givenTo, bottle.occasion, isGlass(bottle) && t('size.glass'), !bottle.given && bottle.dishes, bottle.comment].filter(Boolean).join(' · ');
+export const goneDetails = (bottle, apart = false) => [!apart && !bottle.given && bottle.place, bottle.givenTo, !apart && bottle.occasion, isGlass(bottle) && t('size.glass'), !bottle.given && bottle.dishes, bottle.comment].filter(Boolean).join(' · ');
 
 /** @param {Bottle} bottle */
 function starRating(bottle) {

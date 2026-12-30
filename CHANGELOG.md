@@ -7,6 +7,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ### Added
 
+- The wines drunk during the same outing are gathered in the journal. After saving a wine, another one can be added without typing the date, the
+  place and the occasion again, which can be corrected for all of them at once.
+  ([#183](https://github.com/caveavin/caveavin.github.io/issues/183))
 - A wine drunk outside the cellar can be recorded as served by the glass, of 12.5 cl or any other volume.
   ([#184](https://github.com/caveavin/caveavin.github.io/issues/184))
 

@@ -1,8 +1,8 @@
 // The screens. Each function returns the elements to display.
 import { cap, goneDetails, goneMark, group, icon, iconButton, row, rowText, shortVintage } from './components.js';
-import { attempt, cellarNamed, chosenInJournal, compareNames, errorText, FIRST, formatDate, formatMonth, formatPrice, formatRating, isFiltering, label, mealDetails, place, store, syncer, tried, ui } from './context.js';
+import { attempt, cellarNamed, chosenInJournal, compareNames, errorText, FIRST, formatDate, formatMonth, formatPrice, formatRating, isFiltering, label, mealDetails, outingDetails, outingName, place, store, syncer, tried, ui } from './context.js';
 import { openCellarName, openSyncForm } from './cellardialogs.js';
-import { openAway, openBottle, openForm, openGone, openWine, openWish } from './dialogs.js';
+import { openAway, openBottle, openForm, openGone, openOuting, openWine, openWish } from './dialogs.js';
 import { ask } from './sheets.js';
 import { button, compact, el, toast } from './dom.js';
 import { LANGUAGES, language, t } from './i18n.js';
@@ -169,14 +169,20 @@ function renderHistory() {
   }
   return compact([
     isFiltering(ui.journal) && el('p', { className: 'help', textContent: t('header.count', found.length) }),
-    ...[...months].flatMap(([month, bottles]) => [section(month), group(...bottles.map(renderGone))]),
+    ...[...months].flatMap(([month, bottles]) => [section(month),
+      ...records.byOuting(store.state, bottles).map(({ outing, bottles: together }) => (outing
+        ? group(row('history', outingName(outing), outingDetails(outing), () => openOuting(outing.key), { className: 'outing' }), ...together.map((b) => renderGone(b, true)))
+        : group(...together.map((b) => renderGone(b)))))]),
   ]);
 }
 
-/** @param {BottleView} b */
-function renderGone(b) {
+/**
+ * @param {BottleView} b
+ * @param {boolean} apart whether its day, place and occasion are already shown, for the whole outing
+ */
+function renderGone(b, apart = false) {
   return el('button', { type: 'button', className: 'row drunk', onclick: () => openGone(b) }, cap(b),
-    rowText(label(b), [formatDate(b.consumedAt ?? ''), goneDetails(b)].filter(Boolean).join(' · ')), goneMark(b));
+    rowText(label(b), [!apart && formatDate(b.consumedAt ?? ''), goneDetails(b, apart)].filter(Boolean).join(' · ')), goneMark(b));
 }
 
 const currentName = () => cellarNamed(store.current);
