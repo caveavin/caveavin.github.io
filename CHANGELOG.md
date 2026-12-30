@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+## 0.22.0 - 2026-12-30
+
 ### Added
 
 - The wines drunk during the same outing are gathered in the journal. After saving a wine, another one can be added without typing the date, the
