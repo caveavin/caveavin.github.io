@@ -86,7 +86,7 @@ export const mealDetails = (bottle) => {
 /** @param {Meal} outing */
 export const outingName = ({ place: where, occasion }) => where || occasion || t('outing.one');
 /** @param {Outing} outing */
-export const outingDetails = ({ day, place: where, occasion, bottles }) => [formatDay(day), where && occasion, t('outing.wines', bottles.length)].filter(Boolean).join(' · ');
+export const outingDetails = ({ day, place: where, occasion, bottles }) => [formatDay(day), where && occasion, t('header.wines', bottles.length)].filter(Boolean).join(' · ');
 // The main variety first, one per line.
 /** @param {{ grapes?: unknown }} wine */
 export const formatGrapes = (wine) => grapesOf(wine).map(({ name, percent }) => (percent === null ? name : `${name} ${percent.toLocaleString(locale())} %`)).join('\n');

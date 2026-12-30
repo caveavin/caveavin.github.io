@@ -108,37 +108,42 @@ function renderList() {
   const present = all.filter(({ stock, away }) => stock.some(chosen) || (!due && away.some(chosen)));
   // A wine that was only drunk elsewhere is not one of the cellar.
   const finished = all.filter(({ stock, away, drunk, given }) => !stock.length && !away.length && !due && [...drunk, ...given].some(chosen));
-  const shown = [...present, ...finished];
-  if (!shown.length) return [empty(t('list.empty'))];
+  if (!present.length && !finished.length) return [empty(t('list.empty'))];
+  const bottles = present.reduce((sum, { stock }) => sum + stock.length, 0);
   return compact([
-    present.length > 0 && section(counts({ stock: present.flatMap(({ stock }) => stock), away: present.flatMap(({ away }) => away), drunk: shown.flatMap(({ drunk }) => drunk), given: shown.flatMap(({ given }) => given) }).join(' · ')),
+    present.length > 0 && section(compact([t('header.wines', present.length), bottles > 0 && t('list.stock', bottles)]).join(' · ')),
     present.length > 0 && group(...present.map(renderWine)),
     finished.length > 0 && section(t('wine.finished')),
     finished.length > 0 && group(...finished.map(renderWine)),
   ]);
 }
 
-// How many bottles are in the cellar, and how many were taken along, consumed, given or drunk elsewhere.
-/** @param {Omit<WineView, 'wine' | 'outside'> & { outside?: BottleView[] }} bottles */
-const counts = ({ stock, away, drunk, given, outside = [] }) => compact([stock.length > 0 && t('wine.stock', stock.length),
-  away.length > 0 && t('wine.away', away.length), drunk.length > 0 && t('wine.drunk', drunk.length),
-  given.length > 0 && t('wine.given', given.length), outside.length > 0 && t('wine.outside', outside.length)]);
-
+// Only what helps to choose a wine: what became of its other bottles is in its sheet.
 /** @param {WineView} view */
-function renderWine({ wine, stock, away, drunk, given, outside }) {
+function renderWine({ wine, stock, away, drunk, outside }) {
   const average = records.averageRating([...drunk, ...outside]);
-  const rating = average && el('span', { className: 'stars', textContent: `★ ${formatRating(average.value)}` });
-  if (average && rating) {
-    rating.setAttribute('role', 'img');
-    rating.setAttribute('aria-label', t('wine.averageValue', formatRating(average.value), average.count));
-  }
+  const more = compact([
+    average && spoken('stars', `★ ${formatRating(average.value)}`, t('wine.averageValue', formatRating(average.value), average.count)),
+    stock.length > 0 && records.isDue(wine) && el('span', { className: 'tag', textContent: t('list.due') }),
+    away.length > 0 && el('span', { textContent: t('wine.away', away.length) }),
+  ]);
+  const text = rowText(label(wine), [wine.appellation, wine.producer !== wine.name && wine.producer].filter(Boolean).join(' · '));
+  if (more.length) text.append(el('span', { className: 'more' }, ...more));
   return el('button', { type: 'button', className: 'row wine', onclick: () => openWine(wine.id) },
-    cap(wine),
-    rowText(label(wine), [wine.appellation, wine.producer, stock.length === 1 && place(stock[0].position)].filter(Boolean).join(' · ')),
-    el('span', { className: 'amount' },
-      stock.length > 0 && records.isDue(wine) && el('span', { className: 'tag', textContent: t('list.due') }),
-      ...counts({ stock, away, drunk, given, outside }).map((text) => el('span', { textContent: text })),
-      rating));
+    cap(wine), text, stock.length > 0 && spoken('number', String(stock.length), t('wine.stock', stock.length)));
+}
+
+// A short text or a sign, and what a screen reader says instead.
+/**
+ * @param {string} className
+ * @param {string} text
+ * @param {string} said
+ */
+function spoken(className, text, said) {
+  const node = el('span', { className, textContent: text });
+  node.setAttribute('role', 'img');
+  node.setAttribute('aria-label', said);
+  return node;
 }
 
 function renderWishes() {
