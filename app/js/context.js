@@ -92,9 +92,9 @@ export const formatAlcohol = (alcohol) => t('bottle.alcoholValue', alcohol.toLoc
 /** @param {number} size in cl */
 export const formatVolume = (size) => `${size.toLocaleString(locale())} cl`;
 /** @param {number} size in cl */
-export const formatSize = (size) => {
+export const formatSize = (size, glass = false) => {
   const volume = formatVolume(size);
-  return size === 37.5 ? `${t('size.half')} (${volume})` : size === 150 ? `${t('size.magnum')} (${volume})` : volume;
+  return glass ? `${t('size.glass')} (${volume})` : size === 37.5 ? `${t('size.half')} (${volume})` : size === 150 ? `${t('size.magnum')} (${volume})` : volume;
 };
 /** @param {number} rating */
 export const formatRating = (rating) => rating.toLocaleString(locale(), { maximumFractionDigits: 1 });

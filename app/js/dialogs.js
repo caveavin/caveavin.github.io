@@ -181,7 +181,7 @@ export function openGone(bottle) {
       [t('gone.occasion'), bottle.occasion],
       [t('drink.dishes'), !bottle.given && bottle.dishes],
       [t('drink.comment'), bottle.comment],
-      [t('bottle.size'), bottle.size != null && formatSize(bottle.size)],
+      [t('bottle.size'), bottle.size != null && formatSize(bottle.size, records.isGlass(bottle))],
       [t('bottle.price'), bottle.price != null && formatPrice(bottle.price)],
       [t('bottle.notes'), bottle.notes],
     ]),
@@ -394,7 +394,7 @@ export function openOutside(bottle) {
       el('label', { className: 'field', textContent: t('drink.comment') }, commentInput(bottle?.comment)),
       dishesField(bottle?.dishes),
     ],
-    more: bottleDetails,
+    more: (input, grapes) => bottleDetails(input, grapes, true),
     details: ['grapes', 'price', 'size', ...COMPLETED],
     after: others,
     save: (fields) => {

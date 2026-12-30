@@ -42,7 +42,8 @@ The local copy, the exports and the shared `cave.json` file use the same format,
 - A wine can have `town`, the one of the estate, and `pairings`. They are optional: versions before 0.15 keep them without showing
   them.
 - A wine can have `alcohol`, in % of the volume, and a bottle can have `size`, in cl: the same wine can be in the cellar in several
-  sizes. They are optional: versions before 0.16 keep them without showing them. A missing size is unknown, not 75 cl.
+  sizes. They are optional: versions before 0.16 keep them without showing them. A missing size is unknown, not 75 cl. A bottle drunk elsewhere
+  with a `size` under 18.7, the smallest usual bottle, is shown as served by the glass: versions before 0.22 only show the volume.
 - A drunk bottle has `consumedAt`, and optionally `rating` (1 to 5), `comment` and `occasion`. A day chosen by the person, other than today,
   is saved at noon in UTC: devices show the same day from UTC-12 to UTC+11.
 - A drunk bottle can have `dishes`, in free text: what was eaten with it, unlike the `pairings` of its wine, which are advice. It can also have

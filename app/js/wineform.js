@@ -211,20 +211,25 @@ const windowFields = (input) => el('div', { className: 'pair' }, input('drinkFro
 export const wineFields = (input, grapes) => [grapes, windowFields(input), input('pairings', t('bottle.pairings')), input('town', t('bottle.town')), input('alcohol', t('bottle.alcoholInput'), 'number', ALCOHOL)];
 
 // The usual sizes are one tap away, any other one can be typed.
-/** @param {ReturnType<typeof inputs>} input */
-function sizeField(input) {
+/**
+ * @param {ReturnType<typeof inputs>} input
+ * @param {boolean} glass whether the wine can have been served by the glass
+ */
+function sizeField(input, glass) {
   const field = input('size', t('bottle.sizeInput'), 'number', SIZE);
   const typed = /** @type {HTMLInputElement} */ (field.querySelector('input'));
   return el('div', { className: 'size' }, field, el('div', { className: 'choices' },
+    glass && button(t('size.glass'), () => { typed.value = String(records.GLASS); }, 'chip'),
     ...records.SIZES.map((size) => button(formatVolume(size), () => { typed.value = String(size); }, 'chip'))));
 }
 
 /**
  * @param {ReturnType<typeof inputs>} input
  * @param {Node} grapes
+ * @param {boolean} glass whether the wine can have been served by the glass
  */
-export const bottleDetails = (input, grapes) => [
+export const bottleDetails = (input, grapes, glass = false) => [
   ...wineFields(input, grapes),
-  sizeField(input),
+  sizeField(input, glass),
   input('price', t('bottle.priceInput'), 'number', PRICE),
 ];

@@ -5,6 +5,8 @@ import { compare, fold } from './text.js';
 
 export const COLORS = ['rouge', 'blanc', 'rose', 'bulles', 'autre']; // stored values, translated by the interface
 export const SIZES = [37.5, 50, 75, 150]; // usual bottles, in cl
+export const GLASS = 12.5; // the usual glass, in cl
+const SMALLEST_BOTTLE = 18.7; // in cl
 export const LEVELS = 4;
 export const MAX_CAPACITY = 20;
 
@@ -130,6 +132,10 @@ export const away = (state) => describe(state, state.bottles.filter((b) => !b.de
 // cellar: it is then a bottle like the others.
 /** @param {Bottle} bottle */
 export const isOutside = ({ outside, consumedAt, given }) => Boolean(outside && consumedAt && !given);
+
+// Whether a wine drunk elsewhere was served by the glass: there is less of it than in any usual bottle.
+/** @param {Bottle} bottle */
+export const isGlass = (bottle) => isOutside(bottle) && Boolean(bottle.size && bottle.size < SMALLEST_BOTTLE);
 
 // The bottles that left the cellar, drunk or given away, and those drunk elsewhere.
 /** @param {Cellar} state */
