@@ -34,6 +34,7 @@
   "js/photo.js",
   "js/records.js",
   "js/sheets.js",
+  "js/sorting.js",
   "js/store.js",
   "js/sync.js",
   "js/syncer.js",

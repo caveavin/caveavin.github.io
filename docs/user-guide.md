@@ -186,6 +186,16 @@ its bottles, in the cellar or gone, and its average rating. From a bottle, use "
 - **Finished wines**: those with only bottles that left the cellar are at the end of the list. "Put back in the wishes" adds one to
   the wishlist.
 
+## Sorting the wines
+
+Above the list, in "Wines", choose the order. The headings follow it:
+
+- **Color**, at first: red, white, rosé, sparkling, other. Within a color, the wines are sorted by appellation, name and vintage.
+- **Drink first**: overdue, this year, next year, later, and those without a date. Only the "Drink before" year you typed counts, not the estimate.
+- **Appellation** and **Name**: in alphabetical order.
+
+Finished wines stay at the end. The choice only applies to this device.
+
 ## Finding a bottle
 
 In "Cellar", each bottle shows the last two digits of its vintage. An orange dot marks the bottles to drink by the end of

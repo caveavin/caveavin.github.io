@@ -1,5 +1,6 @@
 // Translations: every language must cover every text used by the app.
 import { LANGUAGES, MESSAGES, preferredLanguage, setLanguage, t } from '../app/js/i18n.js';
+import { DUE, SORTS } from '../app/js/sorting.js';
 import * as cave from './cave.js';
 import { modules } from './modules.js';
 import { equal, read, test } from './harness.js';
@@ -16,6 +17,8 @@ await test('every message used exists, and every message is used', async () => {
   for (const [, code] of sources.matchAll(/new AppError\('(\w+)'/g)) used.add(`error.${code}`);
   for (const color of cave.COLORS) used.add(`color.${color}`);
   for (const side of cave.SIDES) used.add(`photo.${side}`);
+  for (const sort of SORTS) used.add(`sort.${sort}`);
+  for (const due of DUE) used.add(`due.${due}`);
   equal([...used].sort(), Object.keys(MESSAGES.en).sort());
 });
 await test('language chosen from the preferences, English by default', () => {

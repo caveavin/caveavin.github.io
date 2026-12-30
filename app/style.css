@@ -133,6 +133,10 @@ h1 small { display: block; font-size: .9rem; font-weight: 400; color: var(--soft
 .row > .text { flex: 1; overflow-wrap: anywhere; }
 .row .name { display: block; }
 .row small { display: block; font-size: .9rem; color: var(--soft); }
+.sorting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 .75rem; margin: 1rem .25rem 0; font-size: .95rem; color: var(--soft); }
+.sorting label { display: flex; align-items: center; gap: .25rem; }
+.sorting select { min-height: 2.75rem; padding: 0 .25rem; border: 0; border-radius: .6rem; background: none; color: var(--accent); font-weight: 650; }
+.sorting + .section { margin-top: .5rem; }
 .wine .text { min-width: 0; }
 .wine .name { font-weight: 600; }
 .wine small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
