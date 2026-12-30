@@ -15,6 +15,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ### Changed
 
+- The list of wines is easier to read: the name stands out, with the number of bottles in the cellar on its right. The bottles consumed, given or
+  drunk elsewhere are only in the sheet of the wine.
+  ([#187](https://github.com/caveavin/caveavin.github.io/issues/187))
 - In Safari, a test command damaged by safaridriver, which never ran, is sent again once. One that got lost is noticed at once, not after a minute.
   A run in Safari has 20 minutes instead of 10.
   ([#179](https://github.com/caveavin/caveavin.github.io/issues/179))
