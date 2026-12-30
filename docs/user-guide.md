@@ -141,7 +141,8 @@ A bottle drunk at a restaurant, with friends or at a tasting can be kept in the 
 
 #### Several wines during an outing
 
-The wines drunk on the same day, at the same place and for the same occasion make an outing, shown as one block in the journal.
+The wines drunk on the same day, at the same place and for the same occasion make an outing, shown as one block in the journal: a band
+of color with the place, then its wines, set back below it.
 
 - **Record**: add the first wine as above, then tap "Save and add another wine" instead of "Save". The date, the place and the occasion are
   already filled in.
