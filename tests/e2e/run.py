@@ -989,6 +989,43 @@ def drunk_elsewhere(browser):
         browser.wait("document.querySelectorAll('main .drunk').length === 1", 'the removal on the first device')
 
 
+def outing(browser):
+    """Several wines drunk during a visit are recorded one after the other, shown together and corrected together."""
+    page = Page(browser)
+    fill = "const fill = (fields) => { for (const [k, v] of Object.entries(fields)) $(`dialog [name=${k}]`).value = v; };"
+    groups = "[...document.querySelectorAll('main .group')].map((g) => [...g.querySelectorAll('.row')].map((r) => [title(r), r.querySelector('small')?.textContent ?? '']))"
+    values = "['day', 'place', 'occasion', 'name'].map((k) => $(`dialog [name=${k}]`).value)"
+    more = "press('Enregistrer et ajouter un autre vin')"
+    with closing(static(ROOT / 'app')) as site:
+        page.open(f'http://127.0.0.1:{site.port}/')
+        page.js(fill + f"tab('history'); $('#add').click(); fill({{ day: '2024-02-28', place: 'Domaine Fictif', occasion: 'Visite', comment: 'Frais' }}); {more}")
+        equal(page.js("return [$('dialog').open, $('dialog h2').textContent]"), [True, 'Bouteille bue hors de la cave'])  # without a name, it is refused
+        page.js(fill + f"fill({{ name: 'Premier' }}); {more}")
+        equal(page.js(f"return [$('dialog').open, $('dialog h2').textContent, {values}, $('dialog [name=comment]').value]"),
+              [True, 'Autre vin de la même sortie', ['2024-02-28', 'Domaine Fictif', 'Visite', ''], ''])
+        page.js(fill + "fill({ name: 'Deuxième' }); press('Enregistrer')")
+        equal(page.js("return $('dialog').open"), False)
+        equal(page.js(f"return {groups}"), [[['Domaine Fictif', '28 février · Visite · 2 vins'], ['Premier', 'Frais'], ['Deuxième', '']]])
+
+        # A wine recorded alone stays a simple line, until another one is added to its outing.
+        page.js(fill + "$('#add').click(); fill({ name: 'Seul', day: '2024-02-10', place: 'Bar Fictif' }); press('Enregistrer')")
+        equal(page.js(f"return {groups}[1]"), [['Seul', '10 février · Bar Fictif']])
+        page.js("press('Seul', 'main'); press('Voir la sortie'); press('Ajouter un vin à cette sortie')")
+        equal(page.js(f"return {values}"), ['2024-02-10', 'Bar Fictif', '', ''])
+        page.js(fill + "fill({ name: 'Suivant' }); press('Enregistrer')")
+        equal(page.js(f"return {groups}[1]"), [['Bar Fictif', '10 février · 2 vins'], ['Seul', ''], ['Suivant', '']])
+
+        # A search only leaves the wines found, and the outing still has them all.
+        page.js("typed('#search', 'deuxieme', 'input')")
+        equal(page.js(f"return {groups}"), [[['Domaine Fictif', '28 février · Visite · 2 vins'], ['Deuxième', '']]])
+        page.js("press('Domaine Fictif', 'main')")
+        equal(page.js("return [...document.querySelectorAll('dialog .row')].map(title)"), ['Premier', 'Deuxième'])
+
+        # Corrected for all its wines.
+        page.js(fill + "press('Modifier la sortie'); fill({ day: '2024-03-02', place: 'Chai Fictif' }); press('Enregistrer'); typed('#search', '', 'input')")
+        equal(page.js(f"return [$('dialog').open, {groups}[0]]"), [False, [['Chai Fictif', '2 mars · Visite · 2 vins'], ['Premier', 'Frais'], ['Deuxième', '']]])
+
+
 def taken_along(browser):
     """A bottle leaves the cellar for a meal, then it is told on the other device what became of it."""
     page = Page(browser)
@@ -1545,7 +1582,7 @@ def run(browser_class, scenario, again=''):
     return text if ok else f'{text}\n{reason}', ok
 
 
-SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, damaged_storage, wishlist, drunk_elsewhere, taken_along, journal_search, wine_colors, updates, wines, two_photos)
+SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, damaged_storage, wishlist, drunk_elsewhere, outing, taken_along, journal_search, wine_colors, updates, wines, two_photos)
 
 
 def main(names):

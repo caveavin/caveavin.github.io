@@ -2,7 +2,7 @@
 
 import { estimate } from './aging.js';
 import { cap, goneDetails, goneMark, group, iconButton, rowText } from './components.js';
-import { album, attempt, cellarNamed, cellarNames, compareNames, errorText, FIRST, formatAlcohol, formatDate, formatDay, formatGrapes, formatPrice, formatRating, formatSize, label, mealDetails, origin, place, store, tried, ui } from './context.js';
+import { album, attempt, cellarNamed, cellarNames, compareNames, errorText, FIRST, formatAlcohol, formatDate, formatDay, formatGrapes, formatPrice, formatRating, formatSize, label, mealDetails, origin, outingName, place, store, tried, ui } from './context.js';
 import { missing, readDetails } from './details.js';
 import { $, button, closeDialog, compact, el, toast } from './dom.js';
 import { t } from './i18n.js';
@@ -191,6 +191,7 @@ export function openGone(bottle) {
     !outside && button(t('gone.putBack'), () => ask(bottle.given ? t('gift.confirmPutBack') : t('drink.confirmPutBack'), t('gone.putBack'), () => {
       if (attempt((state) => cave.putBack(state, bottle.id))) toast(t('gone.isBack'));
     }), 'tonal wide'),
+    records.isOnOuting(bottle) && button(t('outing.show'), () => openOuting(records.outingKey(bottle)), 'tonal wide'),
     outside && el('div', { className: 'tools' },
       iconButton('edit', t('common.edit'), () => openOutside(bottle)),
       iconButton('remove', t('common.delete'), () => ask(t('outside.confirmDelete'), t('common.delete'),
@@ -370,25 +371,67 @@ export function openForm(bottle, position = null) {
   });
 }
 
+// An outing, with all its wines. A wine drunk alone is an outing too: this is where another one is added to it.
+/** @param {string} key */
+export function openOuting(key) {
+  const outing = records.outings(store.state).get(key);
+  if (!outing) return; // changed on another device
+  const { day, place: where, occasion, bottles } = outing;
+  showSheet({ color: '' }, ...compact([
+    heading(outingName(outing)),
+    terms([
+      [t('outside.date'), formatDay(day, true)],
+      [t('outside.place'), where],
+      [t('gone.occasion'), occasion],
+    ]),
+    group(...bottles.map((b) => el('button', { type: 'button', className: 'row drunk', onclick: () => openGone(b) },
+      cap(b), rowText(label(b), goneDetails(b, true)), goneMark(b)))),
+    button(t('outing.add'), () => openOutside(null, outing), 'primary wide'),
+    button(t('outing.change'), () => openOutingChange(outing), 'tonal wide'),
+  ]));
+}
+
+/** @param {Outing} outing */
+function openOutingChange({ key, day, place: where, occasion, bottles }) {
+  const form = el('form', {
+    onsubmit: (e) => {
+      e.preventDefault();
+      const fields = Object.fromEntries(new FormData(form));
+      if (attempt((state) => cave.changeOuting(state, key, fields))) closeDialog();
+    },
+  },
+  heading(t('outing.change')),
+  el('p', { className: 'help', textContent: t('outing.help', bottles.length) }),
+  ...outingFields({ day, place: where, occasion }),
+  actions(t('common.save')));
+  showSheet({ color: '' }, form);
+}
+
+/** @param {Meal} meal */
+const outingFields = ({ day, place: where, occasion }) => [
+  el('div', { className: 'pair' },
+    el('label', { className: 'field', textContent: t('outside.date') }, dayInput(day)),
+    el('label', { className: 'field', textContent: t('outside.place') }, placeInput(where))),
+  el('label', { className: 'field', textContent: t('gone.occasion') }, occasionInput(occasion)),
+];
+
 // A bottle drunk outside the cellar: a new one, or one to correct.
-/** @param {BottleView | null} bottle */
-export function openOutside(bottle) {
-  const day = dayInput(records.localDay(bottle ? new Date(bottle.consumedAt ?? '') : undefined));
+/**
+ * @param {BottleView | null} bottle
+ * @param {Meal | null} outing the one a new bottle is added to
+ */
+export function openOutside(bottle, outing = null) {
+  const meal = bottle ? { day: records.localDay(new Date(bottle.consumedAt ?? '')), place: bottle.place ?? '', occasion: bottle.occasion ?? '' } : outing ?? { day: records.localDay(), place: '', occasion: '' };
   const others = bottle && othersField(bottle, false); // correcting what was drunk elsewhere must not change the cellar by surprise
   openWineForm({
-    title: bottle ? t('common.edit') : t('outside.new'),
+    title: bottle ? t('common.edit') : outing ? t('outing.next') : t('outside.new'),
     current: bottle ?? {},
     known: bottle ? [] : knownWines(),
     scan: !bottle,
     keep: !bottle,
     quantity: false,
     // First, as the photo of a label pushes what follows below the screen.
-    before: [
-      el('div', { className: 'pair' },
-        el('label', { className: 'field', textContent: t('outside.date') }, day),
-        el('label', { className: 'field', textContent: t('outside.place') }, placeInput(bottle?.place))),
-      el('label', { className: 'field', textContent: t('gone.occasion') }, occasionInput(bottle?.occasion)),
-    ],
+    before: outingFields(meal),
     main: () => [
       ratingField(bottle ? records.stars(bottle) : 0),
       el('label', { className: 'field', textContent: t('drink.comment') }, commentInput(bottle?.comment)),
@@ -397,6 +440,7 @@ export function openOutside(bottle) {
     more: (input, grapes) => bottleDetails(input, grapes, true),
     details: ['grapes', 'price', 'size', ...COMPLETED],
     after: others,
+    another: bottle ? null : { text: t('outing.another'), open: ({ day, place: where, occasion }) => openOutside(null, { day: String(day), place: String(where), occasion: String(occasion) }) },
     save: (fields) => {
       let wineId = '';
       const saved = attempt((state) => {

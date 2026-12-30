@@ -139,6 +139,20 @@ A bottle drunk at a restaurant, with friends or at a tasting can be kept in the 
   that applies it to the other bottles of the wine. The price and the notes always stay those of this bottle.
 - **Find the wine again**: tap it, then "Add to the wishes". When you add a bottle to the cellar, "Use a wine already known" offers it too.
 
+#### Several wines during an outing
+
+The wines drunk on the same day, at the same place and for the same occasion make an outing, shown as one block in the journal.
+
+- **Record**: add the first wine as above, then tap "Save and add another wine" instead of "Save". The date, the place and the occasion are
+  already filled in.
+- **Add a wine later**: tap the outing in "Journal", then "Add a wine to this outing". For an outing with a single wine, tap this wine, then "See the
+  outing".
+- **Correct**: tap the outing, then "Edit the outing", to change the date, the place or the occasion of all its wines. Changing them in one wine
+  takes it out of the outing.
+- **Your own bottles**: a bottle taken along to a meal and drunk there joins the outing, if its day, place and occasion are the same.
+
+Capitals and accents do not matter. Wines recorded before version 0.22 are gathered too.
+
 Update every device: a version before 0.19 keeps these bottles, but shows them as drunk from the cellar, without the place.
 
 ## Wines

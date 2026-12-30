@@ -45,6 +45,9 @@ interface Bottle {
 /** A bottle as displayed, with the details of its wine. */
 interface BottleView extends Bottle, WineDetails { wineNotes: string }
 
+/** The wines drunk at the same place, for the same occasion, on the same day. "key" tells two outings apart. */
+interface Outing extends Meal { key: string; bottles: BottleView[] }
+
 interface WineView { wine: Wine; stock: BottleView[]; away: BottleView[]; drunk: BottleView[]; given: BottleView[]; outside: BottleView[] }
 
 /** A wine to buy. "price" is the maximum price. */
