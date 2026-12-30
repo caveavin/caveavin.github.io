@@ -337,6 +337,15 @@ await test('correcting a bottle drunk elsewhere leaves the cellar alone, unless 
   equal(b.updatedAt, before); // nothing changed, nothing to send
   throws(() => cave.changeOutside(c, mine.id, evening), 'noBottle');
 });
+await test('a wine drunk elsewhere is by the glass when there is less than in the smallest bottle', () => {
+  const c = cave.createCellar();
+  const glass = (size) => cave.isGlass(cave.addOutside(c, { ...evening, size }));
+  equal([cave.GLASS, '5', '18.6', '18.7', 20, 75, '', 0].map(glass), [true, true, true, false, false, false, false, false]);
+  // A small bottle of the cellar is not a glass, even once drunk.
+  const [mine] = cave.addBottles(c, { ...wine, size: 10 });
+  cave.drinkBottle(c, mine.id);
+  equal(cave.isGlass(mine), false);
+});
 const dinner = { day: '2026-03-07', place: ' Chez Camille ', occasion: ' Dîner ' };
 await test('a bottle taken along leaves its slot, and is neither in the cellar nor in the journal', () => {
   const c = cave.createCellar(1, 8);

@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+### Added
+
+- A wine drunk outside the cellar can be recorded as served by the glass, of 12.5 cl or any other volume.
+  ([#184](https://github.com/caveavin/caveavin.github.io/issues/184))
+
 ### Changed
 
 - In Safari, a test command damaged by safaridriver, which never ran, is sent again once. One that got lost is noticed at once, not after a minute.

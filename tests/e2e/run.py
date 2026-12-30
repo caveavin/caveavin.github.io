@@ -955,6 +955,17 @@ def drunk_elsewhere(browser):
         equal(page.js(f"return {rows}[0]"), ['Vin maison 2018', '1 mars · Bar corrigé', 'Hors cave', ''])
         equal(page.names(), ['Vin maison 2020'])
 
+        # By the glass, which the form for a bottle of the cellar does not suggest.
+        chips = "[...document.querySelectorAll('dialog .size button')].map((b) => b.textContent)"
+        page.js("tab('history'); press('Vin maison 2018', 'main'); press('Modifier'); press('Au verre')")
+        equal(page.js(f"return [$('dialog [name=size]').value, {chips}[0]]"), ['12.5', 'Au verre'])
+        page.js("press('Enregistrer')")
+        equal(page.js(f"return {rows}[0][1]"), '1 mars · Bar corrigé · Au verre')
+        page.js("press('Vin maison 2018', 'main')")
+        equal(page.js("return [...document.querySelectorAll('dialog dd')].some((d) => d.textContent === 'Au verre (12,5 cl)')"), True)
+        equal(page.js(f"tab('plan'); slot(5).click(); return {chips}"), ['37,5 cl', '50 cl', '75 cl', '150 cl'])
+        page.js("press('Annuler')")
+
         # It cannot go "back" in the cellar. Its wine can be wished for, and shows its photo.
         page.js("tab('history'); press('Vin du restaurant 2019', 'main')")
         equal(page.js("return [...document.querySelectorAll('dialog button')].map(title).filter((text) => /cave|envies/.test(text))"), ['Ajouter aux envies'])
